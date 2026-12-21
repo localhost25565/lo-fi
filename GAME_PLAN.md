@@ -248,7 +248,7 @@ lo-fi/
 │   │   ├── world.ts        the whole game: step(dt) updates everything
 │   │   ├── clock.ts        day/night, game time
 │   │   ├── random.ts       seeded random (never Math.random)
-│   │   ├── living/         LivingThing, Animal, Plant, Need
+│   │   ├── entities/       Entity, Animal, Plant, Need
 │   │   ├── traits/         Trait and each trait (Exercise, Company, ColdBlooded…)
 │   │   ├── habitats/       Habitat, House, Yard, Cage, Tank
 │   │   ├── build/          Layout, Surface, Item, Decor, Interactable, placement rules
@@ -264,7 +264,7 @@ lo-fi/
 │   ├── render/             THREE.JS ONLY: draws the sim's state, never changes it
 │   │   ├── scene.ts, camera.ts
 │   │   ├── quality.ts      graphics settings (low must hold 60 fps)
-│   │   └── views/          LivingThingView, AnimalView, PlantView, HabitatView, ItemView…
+│   │   └── views/          EntityView, AnimalView, PlantView, HabitatView, ItemView…
 │   ├── ui/                 mobile-first screens: HUD, shop, build mode, pet panel, first launch, settings
 │   ├── input/              touch first, plus mouse and keyboard → actions
 │   ├── audio/
@@ -318,7 +318,7 @@ lo-fi/
 ### Main classes
 
 ```
-LivingThing (base)        health, age, needs, alive → struggling → dead
+Entity (base)             health, age, needs, alive → struggling → dead
 ├── Animal                eats, behaves, trusts the player, built from traits
 └── Plant                 grows, needs light and water, wilts
 
