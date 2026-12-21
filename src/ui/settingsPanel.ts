@@ -1,8 +1,9 @@
+import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
 import type { QualityLevel } from "../render/quality.ts";
 import type { Settings } from "../save/settings.ts";
 import { icon } from "./icons.ts";
-import type { Panel } from "./panel.ts";
-import { TEXT } from "./text.ts";
+import { type Panel, escape } from "./panel.ts";
+import { LAUNCH_TEXT, NAME_TEXT, TEXT } from "./text.ts";
 
 export type SettingsContext = {
   settings(): Settings;
@@ -10,6 +11,13 @@ export type SettingsContext = {
   change(settings: Settings): void;
   toast(message: string): void;
   startOver(): void;
+  /** The player's in-game name, and renaming through the name filter. */
+  playerName(): string;
+  rename(name: string): NameCheck;
+  /** Opens the character screen. */
+  editCharacter(): void;
+  /** Starts the tour again. */
+  replayTour(): void;
 };
 
 function segmented<T extends string>(
@@ -28,20 +36,36 @@ function segmented<T extends string>(
 /** This device's settings (kept apart from the save): graphics, sound, reduce motion. */
 export class SettingsPanel implements Panel {
   #ctx: SettingsContext;
+  #nameError = "";
 
   constructor(ctx: SettingsContext) {
     this.#ctx = ctx;
   }
 
   signature(): string {
-    return JSON.stringify(this.#ctx.settings());
+    return `${JSON.stringify(this.#ctx.settings())}:${this.#ctx.playerName()}:${this.#nameError}`;
   }
 
   render(): string {
     const s = this.#ctx.settings();
     const close = `<button type="button" class="icon-button" data-action="close" aria-label="${TEXT.close}">${icon("x")}</button>`;
     const motion = s.reduceMotion === null ? "system" : s.reduceMotion ? "on" : "off";
+    const note = this.#nameError
+      ? `<strong class="error">${escape(this.#nameError)}</strong>`
+      : LAUNCH_TEXT.nameNote;
     return `<div class="sheet-head"><h2>${TEXT.settings}</h2>${close}</div>
+      <h3>${LAUNCH_TEXT.character}</h3>
+      <form class="rename" data-form="player-name" novalidate>
+        <input name="name" data-keep="player-name" autocomplete="off" maxlength="${NAME_MAX + 8}" enterkeyhint="done" value="${escape(this.#ctx.playerName())}" aria-label="${LAUNCH_TEXT.playerName}" aria-invalid="${Boolean(this.#nameError)}" />
+        <button type="submit" class="primary small">${TEXT.save}</button>
+      </form>
+      <p class="field-note">${note}</p>
+      <button type="button" class="card" data-action="edit-character">
+        <span class="card-icon">${icon("userRound")}</span>
+        <span class="card-text"><strong>${LAUNCH_TEXT.editCharacter}</strong></span>${icon("chevronRight")}</button>
+      <button type="button" class="card" data-action="replay-tour">
+        <span class="card-icon">${icon("rotateCcw")}</span>
+        <span class="card-text"><strong>${LAUNCH_TEXT.replayTour}</strong></span>${icon("chevronRight")}</button>
       <h3>${TEXT.graphics}</h3>
       ${segmented("set-graphics", s.graphics ?? "auto", [
         ["auto", TEXT.auto],
@@ -81,10 +105,27 @@ export class SettingsPanel implements Panel {
         settings.reduceMotion = value === "system" ? null : value === "on";
         this.#ctx.change(settings);
         return true;
+      case "edit-character":
+        this.#ctx.editCharacter();
+        return true;
+      case "replay-tour":
+        this.#ctx.replayTour();
+        return true;
       case "start-over":
         if (confirm(TEXT.startOverConfirm)) this.#ctx.startOver();
         return true;
     }
     return false;
+  }
+
+  submit(form: HTMLFormElement): void {
+    if (form.dataset.form !== "player-name") return;
+    const input = form.elements.namedItem("name") as HTMLInputElement | null;
+    const check = this.#ctx.rename(input?.value ?? "");
+    this.#nameError = check.ok ? "" : NAME_TEXT[check.reason];
+    if (check.ok) {
+      if (input) input.value = check.name;
+      this.#ctx.toast(LAUNCH_TEXT.nameSaved);
+    }
   }
 }

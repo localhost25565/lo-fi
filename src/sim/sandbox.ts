@@ -20,13 +20,14 @@ import { Yard } from "./habitats/yard.ts";
 import { freeCells } from "./home/home.ts";
 import { World } from "./world.ts";
 
-/** The prototype's fixed starting seed. */
+/** The sandbox's fixed seed. */
 export const SANDBOX_SEED = 20261221;
 
 /**
- * The starting world for now (first launch comes in a later phase): all eight
- * starting animals, each grown up and in a habitat that suits it, laid out on
- * the home map, with starting coins and some of each food.
+ * A test world (tests, and `?sandbox=1` in dev builds; a real new game starts
+ * at first launch, see newGame.ts): all eight starting animals, each grown up
+ * and in a habitat that suits it, laid out on the home map, with starting
+ * coins and some of each food.
  */
 export function createSandbox(seed = SANDBOX_SEED): World {
   const world = new World(seed);

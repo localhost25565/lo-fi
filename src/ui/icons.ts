@@ -34,6 +34,10 @@ import mars from "./icons/mars.svg" with { type: "text" };
 import venus from "./icons/venus.svg" with { type: "text" };
 import x from "./icons/x.svg" with { type: "text" };
 import zap from "./icons/zap.svg" with { type: "text" };
+import check from "./icons/check.svg" with { type: "text" };
+import userRound from "./icons/user-round.svg" with { type: "text" };
+import rotateCcw from "./icons/rotate-ccw.svg" with { type: "text" };
+import chevronRight from "./icons/chevron-right.svg" with { type: "text" };
 
 /** Every icon the game uses: Lucide's, plus our own in Lucide's style (src/ui/icons/). */
 const SVG = {
@@ -73,6 +77,10 @@ const SVG = {
   utensils,
   x,
   zap,
+  check,
+  userRound,
+  rotateCcw,
+  chevronRight,
 } as const;
 
 export type IconName = keyof typeof SVG;

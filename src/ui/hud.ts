@@ -3,6 +3,7 @@ import { FOODS } from "../content/shop/catalog.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
 import type { Cell } from "../sim/home/home.ts";
+import { tipFor } from "../sim/onboarding.ts";
 import { xpForLevel } from "../sim/progress/progress.ts";
 import type { WorldEvent } from "../sim/step.ts";
 import type { World } from "../sim/world.ts";
@@ -14,11 +15,13 @@ import {
   HABITAT_ICON,
   HABITAT_KIND_TEXT,
   KIND_ICON,
+  LAUNCH_TEXT,
   NAME_TEXT,
   NEED_ICON,
   NEED_NAME,
   STATE_NAME,
   TEXT,
+  TIP_TEXT,
   ageText,
   causeText,
   clockText,
@@ -42,9 +45,13 @@ export type HudActions = {
   changed(habitatId?: string): void;
   /** Loads a panel's code on demand (the shop, settings). */
   loadPanel(kind: "shop" | "settings"): Promise<Panel>;
+  /** A sheet opened or closed ("none"), for the tour. */
+  opened(kind: Sheet["kind"] | "none"): void;
+  /** Whether one-time tips may show now (not during the tour). */
+  tipsAllowed(): boolean;
 };
 
-type Sheet =
+export type Sheet =
   | { kind: "pets" }
   | { kind: "pet"; id: string; renaming?: boolean; error?: string }
   | { kind: "shop" }
@@ -100,6 +107,7 @@ export class Hud {
     toasts: HTMLElement;
     hint: HTMLElement;
     settings: HTMLElement;
+    tip: HTMLElement;
   };
 
   constructor(parent: HTMLElement, world: World, actions: HudActions) {
@@ -120,6 +128,7 @@ export class Hud {
       </header>
       <button type="button" class="icon-button floating settings-button" data-action="settings" aria-label="${TEXT.settings}">${icon("settings")}</button>
       <div class="hint" hidden></div>
+      <div class="tip-card" role="status" hidden></div>
       <section class="sheet" hidden aria-modal="false" role="dialog">
         <div class="sheet-body"></div>
       </section>
@@ -155,6 +164,7 @@ export class Hud {
       toasts: find(".toasts"),
       hint: find(".hint"),
       settings: find(".settings-button"),
+      tip: find(".tip-card"),
     };
     root.addEventListener("click", (event) => this.#click(event));
     root.addEventListener("submit", (event) => this.#submit(event));
@@ -213,6 +223,13 @@ export class Hud {
     }, TOAST_MS);
   }
 
+  /** A one-time tip, until the player taps Got it (a newer tip replaces it). */
+  showTip(text: string): void {
+    const tip = this.#el.tip;
+    tip.innerHTML = `${icon("info")}<p>${escape(text)}</p><button type="button" class="primary small" data-action="tip-ok">${LAUNCH_TEXT.gotIt}</button>`;
+    tip.hidden = false;
+  }
+
   /** Opens the sheet for adding a habitat in a free cell of the home map. */
   openAdd(cell: Cell): void {
     this.#openSheet({ kind: "add", cell });
@@ -245,6 +262,12 @@ export class Hud {
     };
     let changed = false;
     for (const event of events) {
+      // The first time something new happens, a one-time tip explains it.
+      const tip = tipFor(event);
+      if (tip && this.#actions.tipsAllowed() && this.#world.player.tip(tip)) {
+        this.showTip(TIP_TEXT[tip]);
+        changed = true;
+      }
       if (event.type === "sign") {
         // "Full" is a first sign, not news; "getting hungry" is.
         if (!event.low && event.level < 2) continue;
@@ -370,7 +393,9 @@ export class Hud {
         return;
       }
     }
-    if (action === "tool") {
+    if (action === "tip-ok") {
+      this.#el.tip.hidden = true;
+    } else if (action === "tool") {
       const tool = target.dataset.tool as Tool;
       this.#actions.selectTool(this.#tool === tool ? null : tool);
     } else if (action === "pets") {
@@ -479,6 +504,7 @@ export class Hud {
     this.#refresh(true);
     this.#el.sheet.scrollTop = 0;
     this.#el.sheet.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    this.#actions.opened(sheet.kind);
   }
 
   /** Closes any open sheet. */
@@ -487,12 +513,14 @@ export class Hud {
   }
 
   #closeSheet(): void {
+    const was = this.#sheet;
     this.#sheet = null;
     this.#sheetKey = "";
     this.#el.sheet.hidden = true;
     for (const button of this.#el.root.querySelectorAll<HTMLElement>("[aria-expanded]")) {
       button.setAttribute("aria-expanded", "false");
     }
+    if (was) this.#actions.opened("none");
   }
 
   /** Changes when a sheet's structure needs redrawing (values update in place). */

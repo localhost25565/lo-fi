@@ -1,4 +1,4 @@
-import type { NameCheck } from "../../shared/nameFilter.ts";
+import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import type { LifeState } from "../sim/entities/entity.ts";
@@ -119,13 +119,76 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   unknown: "Something went wrong",
 };
 
-/** Why a name can't be used. */
+/** Why a name can't be used: what to do instead, kindly. */
 export const NAME_TEXT: Record<Exclude<NameCheck, { ok: true }>["reason"], string> = {
-  empty: "Type a name.",
-  "too-long": "That name is too long.",
-  characters: "Use letters and numbers only.",
-  "not-allowed": "Please pick a kinder name.",
-  contact: "Names can't include numbers or addresses to contact someone.",
+  empty: "Type a name to continue.",
+  "too-long": `That's a little long. Names can be up to ${NAME_MAX} letters.`,
+  characters: "Use letters, numbers, spaces, hyphens and apostrophes.",
+  "not-allowed": "That name isn't allowed here. Please pick a kinder one.",
+  contact: "Names can't include phone numbers, emails or web addresses.",
+};
+
+/** First launch, character customization and onboarding. */
+export const LAUNCH_TEXT = {
+  welcome: "Welcome to lo-fi",
+  nameTitle: "What should we call you?",
+  nameLabel: "Your name in the game",
+  namePlaceholder: "Your in-game name",
+  nameNote: "Don't use your real name. Friends may see this name later.",
+  continue: "Continue",
+  back: "Back",
+  kindTitle: "Which pets do you like best?",
+  kindNote: "Your first pet will be one of these. You can get more later in the shop.",
+  kinds: {
+    cat: "Cats",
+    dog: "Dogs",
+    bird: "Birds",
+    fish: "Fish",
+  } satisfies Record<Kind, string>,
+  or: (breeds: readonly string[]) => breeds.join(" or "),
+  customizeTitle: "Make your character",
+  customizeNote: "Drag to turn. You can change this any time in Settings.",
+  looks: "Starting looks",
+  look: (n: number) => `Look ${n}`,
+  style: "Style",
+  color: "Color",
+  done: "Done",
+  save: "Save",
+  cancel: "Cancel",
+  character: "Your character",
+  editCharacter: "Change your look",
+  playerName: "Your name",
+  replayTour: "Replay the tour",
+  tourNext: "Next",
+  tourSkip: "Skip tour",
+  tourDone: "Done",
+  tourStep: (n: number, of: number) => `${n} of ${of}`,
+  gotIt: "Got it",
+  nameSaved: "Name saved.",
+};
+
+/** The product tour: one short sentence a step (two parts for steps that pick a tool first). */
+export const TOUR_TEXT = {
+  look: (pet: string, breed: string) =>
+    `Meet ${pet}, your ${breed}! Drag to look around; pinch or scroll to zoom.`,
+  feedPick: "Select Feed.",
+  feedDrop: "Tap the floor to drop a little food. Not too much: overfeeding harms pets.",
+  cleanPick: "Select Clean.",
+  cleanScrub: "Drag across the floor to scrub it clean.",
+  petsOpen: (pet: string) => `Open Pets, then tap ${pet} to see its needs and care guide.`,
+  petsPick: (pet: string) => `Tap ${pet} to see its needs and care guide.`,
+  shop: "The Shop sells food, medicine, new pets and bigger homes, paid with your allowance.",
+  home: "Home takes you to your home map, where new habitats go as you level up.",
+};
+
+/** One-time tips, the first time something new happens. */
+export const TIP_TEXT = {
+  hunger: "Pets get hungry a few times a day. Select Feed and drop a little food near them.",
+  dirty: "Homes get dirty as pets live in them. Select Clean and scrub to keep pets healthy.",
+  sick: "A sick pet gets better when you fix the cause. Open Pets to see what it needs; medicine from the shop helps.",
+  allowance:
+    "Your parents pay an allowance once a day. Healthier pets and cleaner homes earn more. Spend it in the Shop.",
+  unlock: "You unlocked a new habitat! Go to your home map and tap + to choose where it goes.",
 };
 
 /** A habitat kind's name when adding one, and what it's for. */

@@ -753,20 +753,49 @@ body.loading #game {
   transition: width 0.4s ease-out;
 }
 
-/* A new habitat is ready to add: the stats pill says so (a dot, not only color). */
+/* A new habitat is ready to add: a "+" badge on the stats pill's corner (a mark, not only
+   color). It sits over the corner, so it never takes room from the coins or the time. */
+.stats {
+  position: relative;
+}
+
 .stats[data-ready="true"]::after {
   content: "+";
+  position: absolute;
+  top: -5px;
+  right: -5px;
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: 0 0 0 2px #fff;
   color: #fff;
   font-size: 15px;
+  line-height: 1;
 }
 
-/* Narrow phones: the place shrinks to its icon so level, coins and time fit. */
+/* The place gives way first: its name shortens (then only its icon shows) so level, coins
+   and the time always fit, even with a 4- or 5-digit coin count. */
+.place {
+  flex: 0 1 auto;
+  min-width: 44px;
+  overflow: hidden;
+}
+
+.place span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats,
+.clock {
+  flex: none;
+}
+
 @media (max-width: 430px) {
   .top-bar {
     left: 8px;
@@ -781,12 +810,8 @@ body.loading #game {
     font-size: 14px;
   }
 
-  .place span {
-    display: inline-block;
-    max-width: 20vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .place {
+    gap: 6px;
   }
 
   .stats {
@@ -798,13 +823,21 @@ body.loading #game {
     display: none;
   }
 
-  .place span {
-    max-width: 13vw;
+  .stats .icon,
+  .clock .icon {
+    width: 18px;
+    height: 18px;
   }
 
+  .clock {
+    gap: 5px;
+  }
+}
+
+/* The narrowest phones: the clock drops its sun or moon (the sky shows day and night). */
+@media (max-width: 359px) {
   .clock .icon {
-    width: 20px;
-    height: 20px;
+    display: none;
   }
 }
 
@@ -1082,4 +1115,493 @@ body.loading #game {
 /* With a sheet open, only the newest message shows, so the sheet's header stays readable. */
 .sheet:not([hidden]) ~ .toasts .toast:not(:last-child) {
   display: none;
+}
+
+/* ---------- First launch and the character screen ---------- */
+
+body.launching .hud,
+body.launching .map-labels,
+body.launching .signs,
+body.launching .tour {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.launch {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+  pointer-events: none;
+  color: var(--label);
+}
+
+.launch-card {
+  box-sizing: border-box;
+  width: min(100%, 440px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 20px;
+  border-radius: 28px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 10px 44px rgb(0 0 0 / 0.16);
+  pointer-events: auto;
+}
+
+.launch-card.entering {
+  animation: sheet-in 0.45s var(--spring);
+}
+
+/* The character screen: the card leaves room to see the character (bottom on phones, right
+   on wide screens); drag the open space to turn the camera. */
+.launch[data-screen="look"] {
+  align-items: flex-end;
+}
+
+.launch[data-screen="look"] .launch-card {
+  max-height: 56%;
+  padding-top: 10px;
+}
+
+@media (min-width: 760px) {
+  .launch[data-screen="look"] {
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 24px;
+  }
+
+  .launch[data-screen="look"] .launch-card {
+    width: min(45vw, 420px);
+    max-height: 100%;
+  }
+}
+
+.launch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.launch-spacer {
+  width: 44px;
+}
+
+.launch-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.launch-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.15);
+}
+
+.launch-dots span.on {
+  width: 20px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.launch h1 {
+  margin: 4px 0 6px;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.launch[data-screen="look"] h1 {
+  font-size: 22px;
+}
+
+.launch-kicker {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.launch-note {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--label-2);
+}
+
+.launch h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--label-2);
+}
+
+.launch input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 14px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.06);
+  font: inherit;
+  font-size: 19px;
+  color: var(--label);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.launch input:focus-visible {
+  outline: 3px solid var(--accent);
+}
+
+.launch input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--urgent);
+}
+
+.launch .field-note {
+  min-height: 36px;
+  line-height: 1.35;
+}
+
+.launch .field-note .icon {
+  color: var(--urgent);
+}
+
+.kind-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kind-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 116px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgb(0 0 0 / 0.045);
+  text-align: left;
+  transition:
+    transform 0.25s var(--spring),
+    box-shadow 0.2s;
+}
+
+.kind-card:active {
+  transform: scale(0.97);
+}
+
+.kind-card strong {
+  margin-top: 6px;
+  font-size: 17px;
+}
+
+.kind-card small {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--label-2);
+}
+
+.kind-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kind-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* Picked: a thick ring and a check mark (not only color). */
+.kind-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+
+.kind-check .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.kind-card[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.kind-card[aria-pressed="true"] .kind-check {
+  display: grid;
+}
+
+.presets {
+  display: flex;
+  gap: 8px;
+}
+
+.preset {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.05);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.preset[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.preset-swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.slot-tabs {
+  margin-top: 14px;
+}
+
+.slot-tabs button {
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.05);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.choice-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  color: #fff;
+}
+
+.swatch .icon {
+  display: none;
+  width: 22px;
+  height: 22px;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.7));
+}
+
+/* Picked: a ring around it and a check mark (not only color). */
+.swatch[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 5px var(--accent);
+}
+
+.swatch[aria-pressed="true"] .icon {
+  display: block;
+}
+
+.launch-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* The character screen's Done stays in reach while the choices scroll. */
+.launch-footer {
+  position: sticky;
+  bottom: -20px;
+  margin: 6px -20px -20px;
+  padding: 2px 20px 16px;
+  background: var(--material-strong);
+  border-radius: 0 0 28px 28px;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 50px;
+  margin: 12px 0 4px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.06);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.launch-actions .primary {
+  flex: 1;
+}
+
+/* ---------- Onboarding: the tour and one-time tips ---------- */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The spotlight: a soft hole in a gentle dim. Visual only: taps go through to the game. */
+.tour-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 0.9),
+    0 0 0 200vmax rgb(24 28 36 / 0.28);
+  transition:
+    transform 0.4s var(--spring),
+    width 0.4s var(--spring),
+    height 0.4s var(--spring);
+}
+
+.tour-bubble {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(calc(100vw - 24px), 400px);
+  padding: 14px 16px 10px;
+  border-radius: 20px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  animation: toast-in 0.4s var(--spring);
+}
+
+.tour-bubble p {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.tour-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tour-count {
+  flex: 1;
+  font-size: 13px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tour-skip {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.tour-row .primary.small {
+  margin: 0;
+}
+
+.tip-card {
+  position: absolute;
+  top: calc(var(--safe-top) + 62px);
+  left: 50%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  width: min(calc(100vw - 24px), 420px);
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 6px 26px rgb(0 0 0 / 0.16);
+  transform: translateX(-50%);
+  animation: toast-in 0.4s var(--spring);
+  z-index: 1;
+}
+
+.tip-card .icon {
+  color: var(--accent);
+}
+
+.tip-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.tip-card .primary.small {
+  grid-column: 2;
+  justify-self: end;
+  margin: 4px 0 0;
 }

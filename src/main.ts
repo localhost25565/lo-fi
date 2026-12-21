@@ -15,10 +15,12 @@ import { Clock } from "./sim/clock.ts";
 import { FrameTimer } from "./sim/frameTimer.ts";
 import type { HabitatKind } from "./sim/habitats/habitat.ts";
 import { type Cell, freeCells } from "./sim/home/home.ts";
-import { createSandbox } from "./sim/sandbox.ts";
+import { createNewGame } from "./sim/newGame.ts";
 import type { World } from "./sim/world.ts";
+import type { FirstLaunch, LaunchHost } from "./ui/firstLaunch.ts";
+import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
-import { Hud, type Tool } from "./ui/hud.ts";
+import { Hud, type Sheet, type Tool } from "./ui/hud.ts";
 import { MapLabels } from "./ui/mapLabels.ts";
 import type { Panel } from "./ui/panel.ts";
 import { SignLayer } from "./ui/signs.ts";
@@ -54,15 +56,52 @@ const quality = QUALITY[level];
 const renderer = new GameRenderer(canvas, quality);
 const camera = new OrbitCamera();
 const scene = new GameScene(quality);
-const gestures = new CameraGestures(canvas, camera);
+/** The product tour while it runs (its own chunk, loaded only when needed). */
+let tour: Tour | null = null;
+function tourSignal(signal: TourSignal): void {
+  tour?.signal(signal);
+}
+
+// Turning and zooming also tell the tour the player has looked around.
+const gestures = new CameraGestures(canvas, {
+  orbit(dx, dy) {
+    camera.orbit(dx, dy);
+    tourSignal("look");
+  },
+  zoom(factor) {
+    camera.zoom(factor);
+    tourSignal("look");
+  },
+});
 applySettings();
 systemReduceMotion.addEventListener("change", applySettings);
 
+function resize(): void {
+  const width = canvas?.clientWidth || innerWidth;
+  const height = canvas?.clientHeight || innerHeight;
+  renderer.resize(width, height, devicePixelRatio);
+  camera.resize(width / height);
+}
+window.addEventListener("resize", resize);
+resize();
+
 // ---------- Loading and saving (on this device) ----------
 
-/** The saved game, or a new one. A save that can't be read is kept aside, never overwritten silently. */
-async function loadWorld(): Promise<World> {
-  if (DEV && params.has("new")) return createSandbox();
+/**
+ * The saved game, or null for a new one. A save that can't be read is kept
+ * aside, never overwritten silently. Dev builds: `?new=1` starts a new game
+ * (first launch) and `?sandbox=1` the eight-animal test world, ignoring the save.
+ */
+async function loadWorld(): Promise<World | null> {
+  if (DEV && params.has("new")) return null;
+  // Written out (not DEV) so the production build leaves the sandbox out entirely.
+  if (process.env.NODE_ENV !== "production" && params.has("sandbox")) {
+    const { createSandbox } = await import("./sim/sandbox.ts");
+    const sandbox = createSandbox();
+    sandbox.player.setName("Tester");
+    sandbox.player.skipTour();
+    return sandbox;
+  }
   try {
     const bytes = await readSave();
     if (bytes) return fromSave(await decode(bytes));
@@ -74,10 +113,96 @@ async function loadWorld(): Promise<World> {
       // Nothing more to do.
     }
   }
-  return createSandbox();
+  return null;
 }
 
-const world = await loadWorld();
+// ---------- First launch and the character screen ----------
+
+/** The character stage on screen (first launch, or changing the look from Settings). */
+let launch: FirstLaunch | null = null;
+
+/** Frames the character in the space the screen's card leaves free. */
+function frameStage(): void {
+  const stage = launch?.stage;
+  if (!stage) return;
+  const wide = innerWidth >= 760;
+  const yaw = 0.32;
+  camera.setYaw(yaw, true);
+  if (wide) {
+    // The card is on the right: center the character in the rest.
+    const distance = 2.7;
+    const halfWidth = Math.tan((45 * Math.PI) / 360) * distance * (innerWidth / innerHeight);
+    const free = (innerWidth - Math.min(440, innerWidth * 0.45)) / innerWidth;
+    const shift = (1 - free) * halfWidth;
+    const target = new Vector3(Math.cos(yaw) * shift, 0.78, -Math.sin(yaw) * shift);
+    camera.frame(target, distance, 1.6, 4.5, true, 0, 0.14);
+  } else {
+    // The card is at the bottom: the character stands in the top part.
+    camera.frame(new Vector3(0, -0.43, 0), 4.5, 2.5, 6, true, 0, 0.14);
+  }
+}
+
+const launchHost: LaunchHost = {
+  quality,
+  showStage(stage) {
+    if (!stage) return;
+    scene.show(stage);
+    scene.setDaylight(1);
+    frameStage();
+    renderer.compile(scene.scene, camera.camera);
+    renderer.shadowsChanged();
+  },
+};
+window.addEventListener("resize", frameStage);
+
+/** Draws the character stage before the game exists (first launch only). */
+function launchLoop(now: number): void {
+  if (!launch) return;
+  const elapsed = Math.min(0.1, (now - lastLaunchFrame) / 1000);
+  lastLaunchFrame = now;
+  launch.stage?.update(now / 1000, reduceMotion());
+  camera.update(elapsed);
+  renderer.shadowsChanged();
+  renderer.render(scene.scene, camera.camera);
+  requestAnimationFrame(launchLoop);
+}
+let lastLaunchFrame = performance.now();
+
+/** A fresh seed for a new game (the browser picks it; the game itself only uses the seeded random). */
+function newSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+}
+
+/**
+ * First launch: the name, a favorite kind of pet and the character, then a
+ * new game with one pet of that kind. A save from before first launch keeps
+ * its pets and only asks for the name and look.
+ */
+async function firstLaunch(old: World | null): Promise<World> {
+  document.body.classList.add("launching");
+  const { FirstLaunch } = await import("./ui/firstLaunch.ts");
+  launch = new FirstLaunch(launchHost);
+  const screens = launch;
+  requestAnimationFrame(launchLoop);
+  const result = await screens.run(!old, old?.player.name, old?.player.look);
+  launch = null;
+  document.body.classList.remove("launching");
+  if (old) {
+    old.player.setName(result.name);
+    old.player.look = result.look;
+    return old;
+  }
+  return createNewGame({
+    seed: newSeed(),
+    kind: result.kind ?? "cat",
+    name: result.name,
+    look: result.look,
+  });
+}
+
+const loaded = await loadWorld();
+const isNewGame = !loaded || !loaded.player.name;
+const world = isNewGame ? await firstLaunch(loaded) : loaded;
 /** Dev builds only: the save as loaded and as last saved, to check saving by hand. */
 const devState = { loaded: DEV ? JSON.stringify(toSave(world)) : "", lastSaved: "" };
 let saving: Promise<unknown> = Promise.resolve();
@@ -102,7 +227,7 @@ function save(): Promise<unknown> {
 let view: HabitatView | null = null;
 let opening = false;
 const map = new HomeMapView(quality.detail);
-let mode: "start" | "map" | "habitat" = "start";
+let mode: "start" | "map" | "habitat" | "character" = "start";
 let speed = DEV ? Math.max(1, Number(params.get("speed") ?? 1)) : 1;
 let clock = new Clock({ maxStepsPerFrame: 5 * speed });
 const timer = new FrameTimer();
@@ -141,6 +266,19 @@ const panels = {
             startingOver = true;
             void saving.then(deleteSave).finally(() => location.reload());
           },
+          playerName: () => world.player.name,
+          rename(name) {
+            const check = world.player.setName(name);
+            if (check.ok) void save();
+            return check;
+          },
+          editCharacter: () => void editCharacter(),
+          replayTour: () => {
+            world.player.replayTour();
+            void save();
+            hud.closeSheet();
+            void startTour();
+          },
         }),
     ),
 } satisfies Record<string, () => Promise<Panel>>;
@@ -152,6 +290,8 @@ const hud = new Hud(document.body, world, {
   addHabitat,
   changed,
   loadPanel: (kind) => panels[kind](),
+  opened: (kind: Sheet["kind"] | "none") => tourSignal(`sheet:${kind}`),
+  tipsAllowed: () => !tour,
 });
 
 /** Something changed through the HUD: save, and redraw a habitat that was rebuilt. */
@@ -184,7 +324,7 @@ function syncMap(): void {
 
 /** The home map: every habitat drawn simply. */
 function showMap(): void {
-  if (mode === "map" || opening) return;
+  if (mode === "map" || opening || launch) return;
   mode = "map";
   view?.dispose();
   view = null;
@@ -199,6 +339,7 @@ function showMap(): void {
   labels.visible = true;
   gestures.tool = mapTool;
   hud.setHabitat(null);
+  tourSignal("home");
 }
 
 /**
@@ -300,7 +441,8 @@ const tools: Record<Tool, PointerTool> = {
     tap(x, y) {
       if (!view || !pickFloor(x, y)) return;
       const result = world.feed(view.habitat.id, hit.x, hit.z);
-      if (result === "full") hud.toast(TEXT.plentyOfFood);
+      if (result === "fed") tourSignal("fed");
+      else if (result === "full") hud.toast(TEXT.plentyOfFood);
       else if (result === "no-pets") hud.toast(TEXT.noPetsToFeed);
       else if (result === "no-food") {
         const kind = world.foodKind(view.habitat);
@@ -334,6 +476,7 @@ const tools: Record<Tool, PointerTool> = {
     },
     dragEnd() {
       scrubber.hidden = true;
+      if (scrubbing) tourSignal("scrubbed");
       if (view && dirtAtStart > 0.05 && view.habitat.dirt === 0) hud.toast(TEXT.cleanDone);
       scrubbing = false;
     },
@@ -345,16 +488,8 @@ function selectTool(tool: Tool | null): void {
   canvas?.classList.toggle("tool-feed", tool === "feed");
   canvas?.classList.toggle("tool-clean", tool === "clean");
   hud.setTool(tool);
+  tourSignal(`tool:${tool ?? "none"}`);
 }
-
-function resize(): void {
-  const width = canvas?.clientWidth || innerWidth;
-  const height = canvas?.clientHeight || innerHeight;
-  renderer.resize(width, height, devicePixelRatio);
-  camera.resize(width / height);
-}
-window.addEventListener("resize", resize);
-resize();
 
 // ---------- Pausing while closed ----------
 
@@ -407,10 +542,12 @@ function frame(now: number): void {
 
   clock.advance(elapsed * speed, step);
   if (world.events.length > 0) hud.readEvents(world.events);
-  scene.setDaylight(world.daylight);
+  if (mode !== "character") scene.setDaylight(world.daylight);
   const width = canvas?.clientWidth ?? 0;
   const height = canvas?.clientHeight ?? 0;
-  if (mode === "habitat") {
+  if (mode === "character") {
+    launch?.stage?.update(now / 1000, reduceMotion());
+  } else if (mode === "habitat") {
     view?.update(clock.alpha, elapsed, now / 1000, world.daylight);
   } else {
     if (now - lastMapSync > 500) {
@@ -426,14 +563,66 @@ function frame(now: number): void {
   renderer.render(scene.scene, camera.camera);
   signs.update(mode === "habitat" ? view : null, camera.camera, width, height);
   hud.update(now);
+  tour?.update(now);
   if (!timer.paused && now - lastSave > AUTOSAVE_SECONDS * 1000) void save();
 
   overlay?.frame(now, performance.now() - now, renderer.stats);
   requestAnimationFrame(frame);
 }
 
+// ---------- Onboarding: the tour ----------
+
+/** The first habitat with a living pet: where the tour (and a new game) starts. */
+function firstHome(): string | undefined {
+  return world.habitats.find((h) => h.animals.some((a) => a.alive))?.id;
+}
+
+/** Starts (or carries on) the tour in the player's first home, unless it's done. */
+async function startTour(): Promise<void> {
+  if (tour || world.player.tourStep === null) return;
+  const home = firstHome();
+  if (!home) return;
+  await openHabitat(home);
+  const { Tour } = await import("./ui/tour.ts");
+  tour = new Tour({
+    player: world.player,
+    pet() {
+      const pet = view?.habitat.animals.find((a) => a.alive);
+      return pet ? { name: pet.name, breed: pet.breed.name } : null;
+    },
+    changed: () => void save(),
+    done: () => {
+      tour = null;
+    },
+  });
+}
+
+/** The character screen from Settings: the game waits on the map behind it. */
+async function editCharacter(): Promise<void> {
+  if (launch) return;
+  hud.closeSheet();
+  const { FirstLaunch } = await import("./ui/firstLaunch.ts");
+  launch = new FirstLaunch(launchHost);
+  const screens = launch;
+  mode = "character";
+  labels.visible = false;
+  gestures.tool = null;
+  document.body.classList.add("launching");
+  const look = await screens.edit(world.player.name, world.player.look);
+  launch = null;
+  document.body.classList.remove("launching");
+  if (look) {
+    world.player.look = look;
+    void save();
+  }
+  showMap();
+}
+
 const startHabitat = DEV ? world.habitats[Number(params.get("habitat") ?? -1)] : undefined;
 lastSave = performance.now();
+// A new game is saved at once, so a reload never asks again.
+if (isNewGame) void save();
 if (startHabitat) await openHabitat(startHabitat.id);
+else if (world.player.tourStep !== null) await startTour();
 else showMap();
 requestAnimationFrame(frame);
