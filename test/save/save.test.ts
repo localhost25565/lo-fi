@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import v1Save from "./fixtures/v1.json" with { type: "json" };
 import { decode, encode, fromSave, toSave } from "../../src/save/codec.ts";
 import { SAVE_VERSION } from "../../src/save/format.ts";
 import { type Migration, SaveError, migrate } from "../../src/save/migrate.ts";
@@ -100,6 +101,26 @@ describe("save versions", () => {
     });
   });
 
+  test("a version 1 save (before first launch) loads with every pet, and asks for a name", () => {
+    const old = JSON.parse(JSON.stringify(v1Save));
+    const loaded = fromSave(old);
+    expect(loaded.habitats).toHaveLength(old.habitats.length);
+    const pets = loaded.habitats.flatMap((h) => h.animals.map((a) => [a.id, a.name, h.id]));
+    expect(pets).toEqual(
+      old.pets.map((p: { id: string; name: string; habitat: string }) => [p.id, p.name, p.habitat]),
+    );
+    expect(loaded.wallet.coins).toBe(old.coins);
+    expect(loaded.time).toBe(old.time);
+    // No name yet: the game asks for one (and a look), then shows the tour.
+    expect(loaded.player.name).toBe("");
+    expect(loaded.player.tourStep).toBe("look");
+    const saved = toSave(loaded);
+    expect(saved.v).toBe(SAVE_VERSION);
+    expect(saved.player).toBeUndefined();
+    loaded.player.setName("Robin");
+    expect(fromSave(toSave(loaded)).player.name).toBe("Robin");
+  });
+
   test("a save already at this version loads as it is", () => {
     const save = toSave(playedGame());
     expect(migrate(save)).toBe(save as unknown as ReturnType<typeof migrate>);
@@ -109,6 +130,7 @@ describe("save versions", () => {
     expect(() => migrate(null)).toThrow(SaveError);
     expect(() => migrate({ coins: 1 })).toThrow(SaveError);
     expect(() => migrate({ v: SAVE_VERSION + 1 })).toThrow(SaveError);
+    expect(() => fromSave({ v: 1, random: 1 })).toThrow(SaveError);
     // A missing step stops the load instead of skipping a version.
     expect(() => migrate({ v: 1 }, {}, 3)).toThrow(SaveError);
     // A step that skips a version is caught.

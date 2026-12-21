@@ -14,6 +14,7 @@ import { createHabitat, habitatFromJSON } from "./habitats/factory.ts";
 import type { Habitat, HabitatJSON, HabitatKind } from "./habitats/habitat.ts";
 import { Tank, type TankGear } from "./habitats/tank.ts";
 import { type Cell, canPlace } from "./home/home.ts";
+import { Player, type PlayerJSON } from "./player.ts";
 import { Progress, type ProgressJSON } from "./progress/progress.ts";
 import { Random } from "./random.ts";
 import type { StepContext, WorldEvent } from "./step.ts";
@@ -54,6 +55,8 @@ export type WorldJSON = {
   coins?: number;
   items?: Record<string, number>;
   progress?: ProgressJSON;
+  /** The player's name, look and onboarding (added in save version 2). */
+  player?: PlayerJSON;
   allowance: AllowanceJSON;
   habitats: HabitatJSON[];
   pets: AnimalJSON[];
@@ -77,6 +80,7 @@ export class World {
   readonly wallet: Wallet;
   readonly inventory: Inventory;
   readonly progress: Progress;
+  player = new Player();
   allowance: Allowance;
   /** Game time in seconds. */
   time = 0;
@@ -357,6 +361,8 @@ export class World {
     if (Object.keys(items).length > 0) json.items = items;
     const progress = this.progress.toJSON();
     if (Object.keys(progress).length > 0) json.progress = progress;
+    const player = this.player.toJSON();
+    if (Object.keys(player).length > 0) json.player = player;
     return json;
   }
 
@@ -371,6 +377,7 @@ export class World {
     const progress = Progress.fromJSON(json.progress ?? {});
     world.progress.earn(progress.xp);
     world.progress.habitatsAdded = progress.habitatsAdded;
+    world.player = Player.fromJSON(json.player);
     world.allowance = Allowance.fromJSON(json.allowance);
     for (const habitatJson of json.habitats) world.addHabitat(habitatFromJSON(habitatJson));
     let index = 0;

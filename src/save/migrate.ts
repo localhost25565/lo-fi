@@ -4,11 +4,22 @@ import { type AnySave, SAVE_VERSION, type SaveFile } from "./format.ts";
 export type Migration = (save: AnySave) => AnySave;
 
 /**
- * Migration steps, by the version they start from: MIGRATIONS[1] would turn a
- * version 1 save into version 2. Only version 1 exists so far, so there are no
- * steps yet. Steps are never changed once shipped; a new format adds one.
+ * Migration steps, by the version they start from: MIGRATIONS[1] turns a
+ * version 1 save into version 2. Steps are never changed once shipped; a new
+ * format adds one.
  */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  /**
+   * 1 → 2: saves gain a `player`. A version 1 game was started before first
+   * launch existed, so its player has no name, the default look and hasn't
+   * seen the tour: the game asks for a name and a look when it loads (not a
+   * favorite kind: their pets are already home), then shows the tour.
+   */
+  1: (save) => {
+    const { player: _none, ...rest } = save;
+    return { ...rest, v: 2 };
+  },
+};
 
 export class SaveError extends Error {}
 
