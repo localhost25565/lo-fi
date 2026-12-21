@@ -146,8 +146,40 @@ The prototype has **all eight**, each kept simple at first (see Roadmap).
 - **Color:** flat or softly blended colors from a small palette rather than detailed textures.
 - **Light:** soft lighting with a warm day and a calm night, to match the chill pace.
 - **Performance:** low polygon counts and few textures help hold 60 fps on the low graphics setting.
-- **Not decided:** whether models are built in code or made in a 3D tool (such as Blender) and loaded as files,
-  and how animals are animated.
+
+### Models built in code
+
+Every model is built in code: no model or texture files. To make that look and move well:
+
+- **A modeling kit** of reusable builders in `src/render/kit/`: lofted bodies (a smooth spine with cross-sections),
+  tubes for legs, tails and necks, shells, fins and wings, ears and beaks. Each breed is the kit plus numbers:
+  proportions, colors and markings live in the breed's data file.
+- **Markings painted in code:** masks, patches, stripes and spots are colors on the model's vertices, worked out
+  from where each vertex sits on the body.
+- **Detail scales with the graphics setting:** the same builder makes fewer facets on low and more on high.
+- **One shape per breed is built once** and shared by every pet of that breed.
+
+### Animation in code
+
+Animals are animated by rules, not keyframes, so they react to what's happening instead of replaying clips:
+
+- **Skeletons built in code:** each model gets bones (spine, neck, tail, legs) and bends smoothly around them.
+- **Gaits from rhythm:** each leg moves on its own timing (a dog's trot, a cat's walk, a bird's hop); feet are
+  placed on the ground with simple inverse kinematics so they don't slide.
+- **Swimming as a wave:** fish bend in a wave that travels from head to tail, faster when they swim faster.
+- **Follow-through:** tails, ears, fins and long coats trail and settle on springs, so motion looks soft and alive.
+- **Small life details:** breathing, blinking, ear twitches, looking at the player or at a toy, stretching after
+  sleep.
+- **Moods and actions blend:** idle, walk, run, eat, play, sleep and sick each have a pose and a way of moving, and
+  the animal blends smoothly between them.
+- **Driven by the simulation:** `sim/` says what the animal is doing and how it feels (hungry, sick, playful);
+  `render/` decides how that looks. Animation lives only in `render/`, so it never affects game results.
+
+### Checking the art
+
+- **A gallery page** (a dev-only page) shows every animal, plant and item from all sides, playing each animation,
+  at each graphics setting. Every model is checked there before it goes in the game.
+- **Work from real photos and videos** of each breed: silhouette first, then face and markings, then movement.
 
 ## Controls and platforms
 
@@ -172,16 +204,16 @@ Each one adds its data to What the game sends to its server, and comes with repo
 
 ## Tech stack
 
-| Part                         | Choice                                | Notes                                                                                       |
-| ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                      |
-| 3D                           | **three.js** (latest release)         | No external engine. Stylized low-poly 3D (see Art style); how models are made: not decided. |
-| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                              |
-| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                  |
-| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                |
-| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                       |
-| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).               |
-| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                              |
+| Part                         | Choice                                | Notes                                                                                          |
+| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                         |
+| 3D                           | **three.js** (latest release)         | No external engine. Stylized low-poly models and animation, all built in code (see Art style). |
+| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                                 |
+| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                     |
+| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                   |
+| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                          |
+| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                  |
+| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                                 |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
@@ -277,6 +309,8 @@ lo-fi/
 │   ├── render/             THREE.JS ONLY: draws the sim's state, never changes it
 │   │   ├── scene.ts, camera.ts
 │   │   ├── quality.ts      graphics settings (low must hold 60 fps)
+│   │   ├── kit/            modeling kit: lofted bodies, tubes, fins, wings, skeletons
+│   │   ├── animation/      gaits, swimming, springs, poses and blending
 │   │   └── views/          EntityView, AnimalView, PlantView, HabitatView, ItemView…
 │   ├── ui/                 mobile-first screens: HUD, shop, build mode, pet panel, first launch, settings
 │   ├── input/              touch first, plus mouse and keyboard → actions
@@ -544,7 +578,6 @@ All not decided yet.
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
-- Art: models built in code or loaded from files? How are animals animated?
 - The player: a young kid or a teen? And the setting.
 - What happens to pets while the game is closed?
 - First launch: what picking favorite pets does; character customization or not.
