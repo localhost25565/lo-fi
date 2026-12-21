@@ -1,0 +1,45 @@
+import type { BirdLook } from "../../../render/models/looks.ts";
+import type { Breed } from "../../../sim/entities/breed.ts";
+
+export const cockatiel: Breed = {
+  id: "cockatiel",
+  name: "Cockatiel",
+  kind: "bird",
+  moves: "flies",
+  length: 0.3,
+  speed: { walk: 0.35, run: 1 },
+  food: { name: "pellets, seed and fresh greens", mealsPerDay: 2 },
+  mess: 0.15,
+  space: { unit: "m²", min: 0.4, comfortable: 0.6 },
+  needsFeatures: ["perches"],
+  traits: { company: { with: "bird" } },
+  care: [
+    "Social: needs company and time out of the cage every day.",
+    "Can panic in the dark (\u201cnight frights\u201d), so a dim light at night helps.",
+    "Lives many years: 15 to 20 or more.",
+  ],
+};
+
+export const cockatielLook: BirdLook = {
+  model: "bird",
+  body: { length: 0.11, radius: 0.042 },
+  head: { radius: 0.031 },
+  beak: { size: 0.015, color: "beakGrey" },
+  crest: { length: 0.06, color: "cockatielYellow" },
+  tail: { length: 0.15, width: 0.026 },
+  wing: { length: 0.12 },
+  colors: {
+    back: "cockatielGrey",
+    belly: "cockatielLight",
+    head: "cockatielYellow",
+    nape: "cockatielGrey",
+    wing: "cockatielGrey",
+    wingMark: "featherWhite",
+    wingMarkStyle: "patch",
+    cheek: "cockatielCheek",
+    cheekSize: 0.45,
+    tail: "cockatielGrey",
+    legs: "birdLegs",
+    iris: "irisDark",
+  },
+};

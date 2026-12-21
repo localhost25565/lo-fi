@@ -96,3 +96,88 @@ export class Clock {
     return clock;
   }
 }
+
+/** Saved form of a {@link DayNight}: nothing, it is all config. */
+export type DayNightOptions = {
+  /** Seconds of game time from dawn to dusk. Default: 300 (5 minutes). */
+  dayLength?: number;
+  /** Seconds of game time from dusk to dawn. Default: 300 (5 minutes). */
+  nightLength?: number;
+  /** Hour of the day at game time 0 (dawn is 6, dusk is 18). Default: 8. */
+  startHour?: number;
+};
+
+/** How many seconds the light takes to fade at dawn and at dusk. */
+const TWILIGHT = 30;
+
+/**
+ * Day and night, worked out from game time: about 5 minutes of day (6:00 to
+ * 18:00 on the in-game clock) and 5 minutes of night (18:00 to 6:00).
+ * Pure functions of time, so nothing about it needs saving.
+ */
+export class DayNight {
+  readonly dayLength: number;
+  readonly nightLength: number;
+  #offset: number;
+
+  constructor(options: DayNightOptions = {}) {
+    this.dayLength = options.dayLength ?? 300;
+    this.nightLength = options.nightLength ?? 300;
+    if (!(this.dayLength > 0) || !(this.nightLength > 0)) {
+      throw new RangeError("DayNight: day and night must be longer than 0");
+    }
+    const startHour = options.startHour ?? 8;
+    this.#offset = this.#secondsAfterDawn(startHour);
+  }
+
+  /** Seconds in one whole day and night. */
+  get cycle(): number {
+    return this.dayLength + this.nightLength;
+  }
+
+  /** Seconds since the last dawn. */
+  sinceDawn(time: number): number {
+    const t = (time + this.#offset) % this.cycle;
+    return t < 0 ? t + this.cycle : t;
+  }
+
+  /** Days begun since game time 0 (the first day is 0). */
+  day(time: number): number {
+    return Math.floor((time + this.#offset) / this.cycle);
+  }
+
+  isNight(time: number): boolean {
+    return this.sinceDawn(time) >= this.dayLength;
+  }
+
+  /** The in-game clock, from 0 up to 24 (6 is dawn, 18 is dusk). */
+  hour(time: number): number {
+    const t = this.sinceDawn(time);
+    const hours =
+      t < this.dayLength
+        ? 6 + (t / this.dayLength) * 12
+        : 18 + ((t - this.dayLength) / this.nightLength) * 12;
+    return hours % 24;
+  }
+
+  /**
+   * How much daylight there is, from 0 (night) to 1 (day), fading smoothly over
+   * the twilight around dawn and dusk.
+   */
+  daylight(time: number): number {
+    const t = this.sinceDawn(time);
+    const fade = Math.min(TWILIGHT, this.dayLength / 2, this.nightLength / 2);
+    // Distance into the day from the nearest dawn or dusk (negative at night).
+    const intoDay =
+      t < this.dayLength
+        ? Math.min(t, this.dayLength - t)
+        : -Math.min(t - this.dayLength, this.cycle - t);
+    const x = Math.min(1, Math.max(0, (intoDay + fade) / (2 * fade)));
+    return x * x * (3 - 2 * x);
+  }
+
+  #secondsAfterDawn(hour: number): number {
+    const h = (((hour - 6) % 24) + 24) % 24;
+    return h < 12 ? (h / 12) * this.dayLength : this.dayLength + ((h - 12) / 12) * this.nightLength;
+  }
+}

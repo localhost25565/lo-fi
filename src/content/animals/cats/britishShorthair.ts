@@ -1,0 +1,43 @@
+import type { QuadrupedLook } from "../../../render/models/looks.ts";
+import type { Breed } from "../../../sim/entities/breed.ts";
+
+export const britishShorthair: Breed = {
+  id: "britishShorthair",
+  name: "British Shorthair",
+  kind: "cat",
+  moves: "walks",
+  length: 0.48,
+  speed: { walk: 0.5, run: 2 },
+  food: { name: "cat food", mealsPerDay: 2, weightGain: 1.5 },
+  mess: 0.15,
+  space: { unit: "m²", min: 10, comfortable: 15 },
+  needsFeatures: ["indoors"],
+  traits: {},
+  care: [
+    "Easygoing and calm.",
+    "Its dense coat needs brushing once a week.",
+    "Prone to weight gain, so portions matter.",
+  ],
+};
+
+export const britishShorthairLook: QuadrupedLook = {
+  model: "quadruped",
+  body: { length: 0.3, width: 0.105, height: 0.105, elevation: 0.2, chest: 1.12 },
+  neck: { length: 0.05, lean: 0.4 },
+  head: { radius: 0.08, muzzle: 0.025, muzzleWidth: 0.62 },
+  ears: { shape: "cat", size: 0.045 },
+  tail: { length: 0.26, radius: 0.03, curl: 0.1, plume: 0.008 },
+  legs: { radius: 0.028 },
+  fluff: 0.012,
+  colors: {
+    back: "blueCoat",
+    belly: "blueCoatLight",
+    face: "blueCoat",
+    legs: "blueCoat",
+    nose: "blueCoat",
+    iris: "irisCopper",
+    innerEar: "innerEar",
+    crisp: 0,
+    bellyLine: 0.35,
+  },
+};
