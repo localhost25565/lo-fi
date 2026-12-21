@@ -1,0 +1,22 @@
+{
+  "name": "lo-fi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot ./index.html",
+    "build": "bun scripts/build.ts",
+    "preview": "bun scripts/preview.ts",
+    "typecheck": "bunx tsc --noEmit",
+    "lint": "bun lint --no-script",
+    "fmt": "bun fmt --no-script",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2"
+  }
+}
