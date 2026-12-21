@@ -102,7 +102,7 @@ like every other fact.
 | Cat  | Persian             | Long coat needs daily brushing; flat face means daily eye cleaning and care in hot weather; a calm indoor cat.                                                              |
 | Cat  | British Shorthair   | Easygoing; dense coat needs weekly brushing; prone to weight gain, so portions matter (ties into overfeeding).                                                              |
 
-The prototype starts with **one** of these (see Roadmap).
+The prototype has **all eight**, each kept simple at first (see Roadmap).
 
 ## Tech stack
 
@@ -270,12 +270,14 @@ No deadlines: each phase is done when it's done. Phases can change as the plan d
 itself: the game may never be released to the stores.
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
-2. **Prototype:** one animal, end to end: its home, needs, feeding (and overfeeding), sickness, death, day and night.
-   Playable on desktop and phone. Proves the core loop before anything else is built.
+2. **Prototype:** all eight starting animals, each simple: a basic home, a few core needs, feeding (and
+   overfeeding), sickness, death, day and night. Playable on desktop and phone. All animals share one pet system
+   (needs, health, life and death) so each new animal is mostly its own settings, not new code.
 3. **Core systems:** allowance from parents, the shop, saving and loading, the time-away rule.
 4. **First launch:** IGN with the name filter, favorite pets, and character customization if it's in.
-5. **More animals:** add the other kinds one at a time (cats, dogs, birds, goats, fish), each with its own home,
-   look, behavior and real-life needs, and each fact checked before it ships.
+5. **Deeper animals:** build on what's missing: more of each animal's real-life needs and behavior (grooming,
+   walks, out-of-cage time, water quality and so on), richer homes, then new animals such as goats. Each fact is
+   checked before it ships.
 6. **Online (optional):** friends and other online features, with report, block and delete account built at the same
    time.
 7. **Business and polish:** see Business and polish.
@@ -317,7 +319,6 @@ All not decided yet.
 
 - Core loop: confirm the draft in Concept.
 - The player: a young kid or a teen? And the setting.
-- Which animal comes first in the prototype?
 - What happens to pets while the game is closed?
 - First launch: what picking favorite pets does; character customization or not.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
