@@ -74,10 +74,10 @@ const tools: Record<Tool, PointerTool> = {
   },
   clean: {
     tap() {},
+    // With Clean selected, every one-finger drag scrubs (two fingers still turn and zoom).
     dragStart(x, y) {
-      if (!view || !pickFloor(x, y)) return false;
-      lastScrub.copy(hit);
-      scrubbing = true;
+      if (!view) return false;
+      scrubbing = false;
       dirtAtStart = view.habitat.dirt;
       this.drag(x, y);
       return true;
@@ -85,14 +85,17 @@ const tools: Record<Tool, PointerTool> = {
     drag(x, y) {
       scrubber.hidden = false;
       scrubber.style.transform = `translate(${x}px, ${y}px)`;
-      if (!view || !pickFloor(x, y)) return;
-      world.clean(view.habitat.id, hit.distanceTo(lastScrub));
+      if (!view || !pickFloor(x, y)) {
+        scrubbing = false;
+        return;
+      }
+      if (scrubbing) world.clean(view.habitat.id, hit.distanceTo(lastScrub));
       lastScrub.copy(hit);
+      scrubbing = true;
     },
     dragEnd() {
       scrubber.hidden = true;
-      if (scrubbing && view && dirtAtStart > 0.05 && view.habitat.dirt === 0)
-        hud.toast(TEXT.cleanDone);
+      if (view && dirtAtStart > 0.05 && view.habitat.dirt === 0) hud.toast(TEXT.cleanDone);
       scrubbing = false;
     },
   },
@@ -118,7 +121,7 @@ async function openHabitat(id: string): Promise<void> {
     view = next;
     scene.show(next);
     const { target, distance, minDistance, maxDistance } = next.framing;
-    camera.frame(target, distance, minDistance, maxDistance, true, next.displayWidth * 0.8);
+    camera.frame(target, distance, minDistance, maxDistance, true, next.displayWidth);
     scene.setDaylight(world.daylight);
     renderer.compile(scene.scene, camera.camera);
     renderer.shadowsChanged();
@@ -140,7 +143,7 @@ resize();
 
 // Dev builds only: the overlay and the speed control are their own chunks, left out of production.
 let overlay: DevOverlay | null = null;
-if (DEV) {
+if (process.env.NODE_ENV !== "production") {
   void import("./ui/devOverlay.ts").then(({ DevOverlay }) => {
     overlay = new DevOverlay(document.body, `quality: ${level}`);
   });

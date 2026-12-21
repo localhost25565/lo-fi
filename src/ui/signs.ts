@@ -6,6 +6,8 @@ import { NEED_ICON, signWord } from "./text.ts";
 type Bubble = { element: HTMLElement; key: string };
 
 const point = new Vector3();
+/** Bubbles placed so far this frame, to nudge overlapping ones apart (reused, no garbage). */
+const placed = new Float32Array(32);
 
 /**
  * Simple signs on or near each pet: a bubble above it with an icon and a word
@@ -25,6 +27,7 @@ export class SignLayer {
 
   update(view: HabitatView | null, camera: Camera, width: number, height: number): void {
     if (!view) return;
+    let count = 0;
     for (const animalView of view.animals) {
       const animal = animalView.animal;
       let bubble = this.#bubbles.get(animal.id);
@@ -61,7 +64,22 @@ export class SignLayer {
       point.project(camera);
       const visible = point.z < 1;
       const x = (point.x * 0.5 + 0.5) * width;
-      const y = (-point.y * 0.5 + 0.5) * height;
+      let y = (-point.y * 0.5 + 0.5) * height;
+      // Pets side by side: stack their bubbles instead of hiding one behind the other.
+      for (let i = 0; i < count; i++) {
+        if (
+          Math.abs((placed[i * 2] ?? 0) - x) < 90 &&
+          Math.abs((placed[i * 2 + 1] ?? 0) - y) < 30
+        ) {
+          y = (placed[i * 2 + 1] ?? y) - 32;
+          i = -1;
+        }
+      }
+      if (count < placed.length / 2) {
+        placed[count * 2] = x;
+        placed[count * 2 + 1] = y;
+        count++;
+      }
       bubble.element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       bubble.element.style.visibility = visible ? "visible" : "hidden";
     }

@@ -64,6 +64,7 @@ export class Hud {
   #sheet: Sheet | null = null;
   #sheetKey = "";
   #lastRefresh = -Infinity;
+  #wasSick = new Set<string>();
   #el: {
     place: HTMLElement;
     clock: HTMLElement;
@@ -154,17 +155,45 @@ export class Hud {
     }, TOAST_MS);
   }
 
-  /** Turns the world's news into messages. Call once a frame; it empties the list. */
+  /**
+   * Turns the world's news into messages. Call once a frame; it empties the
+   * list. News that happens at the same moment to several pets is grouped
+   * ("Earl, Kiwi and Pip are getting hungry.").
+   */
   readEvents(events: WorldEvent[]): void {
+    const groups = new Map<
+      string,
+      { names: string[]; make: (names: string[]) => string | null; urgent: boolean }
+    >();
+    const add = (
+      key: string,
+      name: string,
+      make: (names: string[]) => string | null,
+      urgent = false,
+    ) => {
+      const group = groups.get(key) ?? { names: [], make, urgent };
+      group.names.push(name);
+      groups.set(key, group);
+    };
     for (const event of events) {
       if (event.type === "sign") {
         // "Full" is a first sign, not news; "getting hungry" is.
         if (!event.low && event.level < 2) continue;
-        this.toast(signMessage(event.name, event.need, event.low));
+        add(`sign:${event.need}:${event.low}`, event.name, (names) =>
+          signMessage(names, event.need, event.low),
+        );
       } else if (event.type === "state") {
+        // Getting better is good news only after being sick.
         const animal = this.#world.animal(event.animalId);
-        const message = stateMessage(event.name, event.state, animal?.cause ?? null);
-        if (message) this.toast(message, event.state !== "sick");
+        if (event.state === "healthy" && !this.#wasSick.delete(event.animalId)) continue;
+        if (event.state === "sick" || event.state === "dying") this.#wasSick.add(event.animalId);
+        const why = animal ? causeText(animal) : "";
+        add(
+          `state:${event.state}:${why}`,
+          event.name,
+          (names) => stateMessage(names, event.state, why),
+          event.state === "dying" || event.state === "dead",
+        );
       } else if (event.type === "habitat" && event.dirty) {
         const tank = this.#world.habitat(event.habitatId)?.kind === "tank";
         this.toast(
@@ -173,6 +202,10 @@ export class Hud {
             : `The ${event.name.toLowerCase()} needs cleaning.`,
         );
       }
+    }
+    for (const group of groups.values()) {
+      const message = group.make(group.names);
+      if (message) this.toast(message, group.urgent);
     }
     events.length = 0;
   }
@@ -331,7 +364,7 @@ export class Hud {
       .join("");
     const memorial =
       animal.state === "dead"
-        ? `<p class="memorial">${escape(animal.name)} passed away${animal.cause ? `, from ${causeText(animal.cause)}` : ""}. Every pet depends on the right food in the right amount, a clean home and the right conditions.</p>`
+        ? `<p class="memorial">${escape(animal.name)} passed away${animal.cause ? `, from ${causeText(animal)}` : ""}. Every pet depends on the right food in the right amount, a clean home and the right conditions.</p>`
         : "";
     const care = animal.breed.care.map((line) => `<li>${escape(line)}</li>`).join("");
     return `<div class="sheet-head">${back}<h2>${escape(animal.name)}<small>${escape(animal.breed.fullName ?? animal.breed.name)}</small></h2>${close}</div>

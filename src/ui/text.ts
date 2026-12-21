@@ -24,10 +24,9 @@ export const TEXT = {
   habitats: "Your home",
   noPets: "No pets here.",
   plentyOfFood: "That's plenty of food for now.",
-  feedHint: "Tap the floor to drop a little food. Not too much!",
-  cleanHint: "Drag across the habitat to scrub it clean.",
+  feedHint: "Tap to drop a little food. Not too much!",
+  cleanHint: "Drag to scrub it clean.",
   cleanDone: "Sparkling clean.",
-  speed: "Game speed (dev only)",
   inMemory: "In memory",
 };
 
@@ -105,45 +104,82 @@ export const STATE_NAME: Record<LifeState, string> = {
   dead: "Passed away",
 };
 
-/** What a calm message says when a new sign appears. */
-export function signMessage(name: string, need: NeedId, low: boolean): string {
+/** "Kiwi", "Kiwi and Pip", "Earl, Kiwi and Pip". */
+export function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** Verbs and pronouns for one pet or several. */
+function grammar(count: number) {
+  const one = count === 1;
+  return {
+    is: one ? "is" : "are",
+    has: one ? "has" : "have",
+    needs: one ? "needs" : "need",
+    it: one ? "it" : "they",
+  };
+}
+
+/** What a calm message says when a new sign appears (for one pet or several at once). */
+export function signMessage(names: readonly string[], need: NeedId, low: boolean): string {
+  const who = nameList(names);
+  const g = grammar(names.length);
   switch (need) {
     case "food":
       return low
-        ? `${name} is getting hungry.`
-        : `${name} has eaten too much. Feed less next time.`;
+        ? `${who} ${g.is} getting hungry.`
+        : `${who} ${g.has} eaten too much. Feed less next time.`;
     case "rest":
-      return `${name} is tired.`;
+      return `${who} ${g.is} tired.`;
     case "clean":
-      return `${name}'s home needs cleaning.`;
+      return `${who}'s home needs cleaning.`;
     case "water":
-      return `${name}'s water is getting dirty.`;
+      return `${who}'s water is getting dirty.`;
     case "warmth":
-      return low ? `${name} is too cold.` : `${name} is too warm.`;
+      return low ? `${who} ${g.is} too cold.` : `${who} ${g.is} too warm.`;
     case "exercise":
-      return `${name} needs to run about.`;
+      return `${who} ${g.needs} to run about.`;
     case "company":
-      return `${name} is lonely.`;
+      return `${who} ${g.is} lonely.`;
     case "space":
-      return `${name} is cramped.`;
+      return `${who} ${g.is} cramped.`;
   }
 }
 
-/** What a calm message says when a pet's state changes. */
-export function stateMessage(name: string, state: LifeState, cause: NeedId | null): string | null {
-  const why = cause ? CAUSE[cause] : "";
+/** What a calm message says when pets' state changes, with what's causing it. */
+export function stateMessage(
+  names: readonly string[],
+  state: LifeState,
+  why: string,
+): string | null {
+  const who = nameList(names);
+  const g = grammar(names.length);
   switch (state) {
     case "sick":
-      return `${name} is sick${why ? `: ${why}` : ""}. Fix the cause and it will get better.`;
+      return `${who} ${g.is} sick${why ? ` from ${why}` : ""}. Fix the cause and ${g.it} will get better.`;
     case "dying":
-      return `${name} is dying${why ? `: ${why}` : ""}. It needs help now.`;
+      return `${who} ${g.is} dying${why ? ` from ${why}` : ""}. ${g.it === "it" ? "It needs" : "They need"} help now.`;
     case "dead":
-      return `${name} has died${why ? ` (${why})` : ""}. Pets depend on us for everything.`;
+      return `${who} ${g.has} died${why ? `, from ${why}` : ""}. Pets depend on us for everything.`;
     case "healthy":
-      return null;
+      return `${who} ${g.is} healthy again.`;
     case "unhappy":
       return null;
   }
+}
+
+/** What harmed a pet, in words ("not enough food", "too much food", "dirty water"). */
+export function causeText(animal: Animal): string {
+  const id = animal.cause;
+  if (!id) return "";
+  if (id === "food")
+    return animal.food.value > animal.food.high * 0.9 ? "too much food" : "not enough food";
+  if (id === "warmth")
+    return (animal.need("warmth")?.value ?? 0.5) > 0.5
+      ? "water that's too warm"
+      : "water that's too cold";
+  return CAUSE[id];
 }
 
 const CAUSE: Record<NeedId, string> = {
@@ -156,10 +192,6 @@ const CAUSE: Record<NeedId, string> = {
   company: "loneliness",
   space: "too little space",
 };
-
-export function causeText(need: NeedId): string {
-  return CAUSE[need];
-}
 
 /** A habitat's size, in its own units ("90 m²", "5 gal (19 L)"). */
 export function habitatSize(habitat: Habitat): string {

@@ -75,8 +75,8 @@ export class GameScene {
     this.#sun.color.lerpColors(moonColor, sunColor, daylight);
     // Night stays readable: dimmer and bluer, never black. Indoors, lamps keep it warmer.
     const lamp = indoor ? 1 - daylight : 0;
-    this.#hemi.intensity = 0.75 + 0.85 * daylight + 0.35 * lamp;
-    this.#sun.intensity = 0.5 + 1.7 * daylight;
+    this.#hemi.intensity = 0.95 + 0.65 * daylight + 0.35 * lamp;
+    this.#sun.intensity = 0.6 + 1.6 * daylight;
     if (lamp > 0) this.#hemi.color.lerp(lampColor, 0.35 * lamp);
     setRimLight(daylight);
   }

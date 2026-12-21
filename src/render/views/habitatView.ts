@@ -43,6 +43,7 @@ const turn = new Quaternion();
 const hidden = new Matrix4().makeScale(0, 0, 0);
 const plane = new Plane();
 const local = new Vector3();
+const UP = new Vector3(0, 1, 0);
 
 /**
  * Draws one habitat in full detail: its scenery (merged into a few meshes),
@@ -171,7 +172,7 @@ export abstract class HabitatView {
    * False if it misses or lands outside the habitat.
    */
   pick(ray: Ray, out: Vector3): boolean {
-    plane.set(new Vector3(0, 1, 0), -this.dropHeight * this.scale);
+    plane.set(UP, -this.dropHeight * this.scale);
     if (!ray.intersectPlane(plane, local)) return false;
     out.copy(local).divideScalar(this.scale);
     const { width, depth } = this.habitat.spec;

@@ -1,5 +1,4 @@
 import { icon } from "./icons.ts";
-import { TEXT } from "./text.ts";
 
 /** Game speeds the dev control cycles through, to check slow things (sickness, death) quickly. */
 const SPEEDS = [1, 10, 60] as const;
@@ -16,7 +15,7 @@ export class DevTools {
     this.#button = document.createElement("button");
     this.#button.type = "button";
     this.#button.className = "dev-speed";
-    this.#button.setAttribute("aria-label", TEXT.speed);
+    this.#button.setAttribute("aria-label", "Game speed (dev only)");
     this.#index = Math.max(0, SPEEDS.indexOf(start as (typeof SPEEDS)[number]));
     const show = () => {
       this.#button.innerHTML = `${icon("fastForward")}<span>${SPEEDS[this.#index]}×</span>`;
