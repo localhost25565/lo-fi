@@ -145,9 +145,10 @@ needs shows it, which teaches the player what to buy.
 - **Overcrowding harms pets:** too many animals for the space makes them stressed, then sick (and, in tanks,
   dirties the water faster). Players learn real stocking limits this way.
 - **Habitats can be upgraded** to bigger sizes in the shop.
-- **Tanks** grow in real sizes, in gallons and liters: about 5 gal (19 L), then 15 gal (57 L), 40 gal (151 L) and
-  125 gal (473 L) (not final). The smallest is a small tank, not a bowl, since the game teaches that bowls are
-  wrong for fish.
+- **Tanks** grow in real sizes, in gallons and liters: a round **5 gal (19 L) bowl**, then 15 gal (57 L), 40 gal
+  (151 L) and 125 gal (473 L) tanks (not final). The lesson is size and gear, not shape: a betta can live well in
+  the 5 gal bowl once it has a heater and a filter, but a goldfish's minimum size rules the bowl out, which is how
+  the game teaches that the small goldfish bowl is a myth.
 - **Other habitats** (house rooms, yards, cages): how they're upgraded is not decided.
 
 **Placement** is set per item:
