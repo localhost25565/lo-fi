@@ -358,6 +358,27 @@ Not allowed: `enum`, `namespace`, constructor parameter properties (`constructor
 
 `bunx tsc --noEmit` is the type check; it never produces output files.
 
+### Build and download size
+
+`Bun.build` splits the game into small files (chunks) so the first load is fast, using its built-in options:
+`splitting` (code splitting), `minify`, hashed chunk names, and `min-chunk-size` so it doesn't make many tiny files.
+
+- **Load first only what's needed to start:** the core of `sim/`, the renderer, the first-launch screens, and the
+  player's own habitats and animals.
+- **Load the rest when it's first needed**, with `import()`:
+  - each animal (its data, model builder and animations), loaded when the player owns or sees one;
+  - each habitat type, the shop, build mode, settings;
+  - physics, when a habitat with physics items is opened;
+  - the online client (`net/`), only once online features are used.
+- **three.js** goes in its own chunk. It changes rarely, so returning players keep it cached across updates. Import
+  only the parts the game uses, so unused parts are left out.
+- **Offline still works:** after the game starts, the service worker downloads the remaining chunks quietly in the
+  background, so everything is available offline (for example an animal unlocked with no connection).
+- **Hashed file names:** a chunk's name changes only when its code changes, so updates download only what changed.
+- **Compressed by the host** (gzip or Brotli); no extra build tools.
+- **Dev-only code** (the model gallery) is never in the production build.
+- **No model or texture files:** models are built in code, which keeps the download small to begin with.
+
 ## Codebase
 
 A fresh codebase, written in an **object-oriented** style with plain JavaScript classes, built to grow: new
