@@ -34,6 +34,12 @@ The core loop is what the player does over and over:
 3. **See it work:** pets get healthier and happier, show new behavior and trust the player more.
 4. **Grow:** earn money and knowledge, then add a new pet, a new kind of animal or new things for their homes.
 
+### Money
+
+Players earn an **allowance from their parents for taking good care of their pets**. Healthy, happy pets and clean
+homes earn more; neglect earns less. Money buys new pets, food, care items and things for the pets' homes in the
+shop.
+
 ### Life and death
 
 Pets are living beings, and the game shows it:
@@ -231,7 +237,7 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 
 - Core loop: confirm the draft in Concept.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
-- How do players earn money?
+- Allowance: how often parents come by, and how care turns into the amount they pay.
 - Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
 - Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
