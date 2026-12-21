@@ -71,7 +71,7 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 1. **In-game name (IGN):** asked first, checked by the name filter (see Player safety).
 2. **Favorite pets:** the player picks the pets they like (cats, dogs, birds, fish). This decides their first
    habitat; whether it also gives them a first pet is not decided.
-3. **Character customization:** maybe; not decided.
+3. **Character customization:** the player makes their character (see Customization). Changeable any time later.
 
 ### Time
 
@@ -79,6 +79,16 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 - **While the game is closed, the game pauses.** Nothing happens to pets while the player is away: no hunger, no
   sickness, no death, no allowance. Pets only change while the player can see them and act, which keeps the
   "warning signs first" rule fair.
+
+### Customization
+
+- **The player's character:** made at first launch and changeable any time: body, skin tone, face, hair, and
+  clothes in slots (hat, top, bottoms, shoes, full outfits). Shown in pose mode.
+- **Pet accessories:** some pets can wear accessories, such as collars, bandanas, hats and sweaters for dogs and
+  cats. Each species' data says which accessory slots it has (for example neck, head, body); fish have none.
+- **True to life:** accessories are only ones a real pet could safely wear, and never affect the pet's health or
+  needs. Sweaters are for looks (or warmth for short-coated dogs); nothing that hurts or restricts a pet.
+- **From the shop:** clothes and accessories are items, bought with allowance and tradeable with friends.
 
 ### Where pets come from
 
@@ -335,8 +345,8 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   and play offline.
 - **Camera:** the player moves a camera around the habitats (drag to turn, pinch or scroll to zoom, tap to select).
   There is no player character in the world for now.
-- **Pose mode (later):** the player's character appears with their pets for pictures and interactions. This is where
-  character customization would fit.
+- **Pose mode (later):** the player's character appears with their pets for pictures and interactions, wearing
+  the look the player made (see Customization).
 
 ### Saves
 
@@ -755,7 +765,7 @@ itself: the game may never be released to the stores.
    (needs, health, life and death) so each new animal is mostly its own settings, not new code.
 3. **Core systems:** allowance from parents, the shop, saving and loading on the device, pausing while closed,
    aging and babies.
-4. **First launch:** IGN with the name filter, favorite pets, and character customization if it's in.
+4. **First launch:** IGN with the name filter, favorite pets, character customization.
 5. **Deeper animals:** build on what's missing: more of each animal's real-life needs and behavior (grooming,
    walks, out-of-cage time, water quality and so on), richer homes, then new animals such as goats. Each fact is
    checked before it ships.
@@ -800,7 +810,7 @@ Not decided unless marked.
 ## Open questions
 
 - How the UI helps the player notice what pets need.
-- First launch: what picking favorite pets does; character customization (for pose mode) or not.
+- First launch: does picking favorite pets also give a first pet?
 - Babies: which species can breed in the game, and how much of real breeding to show.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
 - Allowance: how often parents come by, and how care turns into the amount they pay.
