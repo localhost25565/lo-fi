@@ -3,7 +3,7 @@ import { defaultSurface, surfaceData } from "../../content/surfaces/index.ts";
 import type { Item, ItemData, ItemJSON } from "../build/item.ts";
 import { makeItem } from "../build/item.ts";
 import { Layout } from "../build/layout.ts";
-import { type Room, footprintOf, inside, snap } from "../build/placement.ts";
+import { type Room, footprintOf, inside, quarterTurns, snap } from "../build/placement.ts";
 import type { SurfaceData, SurfaceSlot } from "../build/surface.ts";
 import type { Animal } from "../entities/animal.ts";
 import type { Breed, Feature, SizeUnit } from "../entities/breed.ts";
@@ -488,11 +488,14 @@ export class Habitat {
       const data = item.data;
       if (data.zone !== "floor" || data.placement !== "grid" || data.size.h < 0.3) continue;
       if (point.y - this.floorY > data.size.h * 0.9) continue;
-      const shape = footprintOf(data, item.x, item.z, item.turn);
-      const dx = point.x - shape.x;
-      const dz = point.z - shape.z;
-      const ox = shape.hw + radius - Math.abs(dx);
-      const oz = shape.hd + radius - Math.abs(dz);
+      // Half its size along x and z (worked out here, so nothing is made every step).
+      const sideways = quarterTurns(item.turn) % 2 === 1;
+      const hw = (sideways ? data.size.d : data.size.w) / 2;
+      const hd = (sideways ? data.size.w : data.size.d) / 2;
+      const dx = point.x - item.x;
+      const dz = point.z - item.z;
+      const ox = hw + radius - Math.abs(dx);
+      const oz = hd + radius - Math.abs(dz);
       if (ox <= 0 || oz <= 0) continue;
       // Out the nearest side.
       if (ox < oz) point.x += Math.sign(dx || 1) * ox;

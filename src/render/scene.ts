@@ -52,6 +52,17 @@ export class GameScene {
     this.#sun = sun;
   }
 
+  /** Changes the shadow map's size and softness for a new graphics setting. */
+  setQuality(quality: QualitySettings): void {
+    const shadow = this.#sun.shadow;
+    shadow.radius = quality.shadowRadius;
+    if (shadow.mapSize.x !== quality.shadowMapSize) {
+      shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+  }
+
   get view(): SceneView | null {
     return this.#view;
   }

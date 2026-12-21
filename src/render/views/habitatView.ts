@@ -23,7 +23,7 @@ import { type Animal, PORTION } from "../../sim/entities/animal.ts";
 import type { Habitat } from "../../sim/habitats/habitat.ts";
 import { Random } from "../../sim/random.ts";
 import { type Detail, paintGradient } from "../kit/paint.ts";
-import { materials } from "../materials.ts";
+import { depthMaterials, materials } from "../materials.ts";
 import { palette } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { AnimalView } from "./animalView.ts";
@@ -112,8 +112,9 @@ export abstract class HabitatView {
     // Food: one instanced mesh for every portion on the floor.
     const size = this.#residentLength() * 0.09;
     const pile = this.own(this.#pileGeometry(size));
-    this.#food = new InstancedMesh(pile, materials.smooth, habitat.food.length);
+    this.#food = new InstancedMesh(pile, materials.smoothInstanced, habitat.food.length);
     this.#food.castShadow = true;
+    this.#food.customDepthMaterial = depthMaterials.instanced;
     this.#food.frustumCulled = false;
     this.content.add(this.#food);
 
@@ -123,7 +124,7 @@ export abstract class HabitatView {
     blob.scale(1, 0.35, 1);
     paintGradient(blob, { bottom: this.messColor, top: this.messColor });
     blob.deleteAttribute("uv");
-    this.#mess = new InstancedMesh(this.own(blob), materials.smooth, MAX_MESS);
+    this.#mess = new InstancedMesh(this.own(blob), materials.smoothInstanced, MAX_MESS);
     this.#mess.frustumCulled = false;
     this.#mess.count = 0;
     const { width: w, depth: d } = habitat.spec;

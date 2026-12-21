@@ -41,6 +41,9 @@ export class TankView extends HabitatView {
         opacity: 0.28,
         depthWrite: false,
         side: DoubleSide,
+        // One pass: three.js otherwise draws double-sided see-through things twice,
+        // switching the material (and its shader choice) back and forth every frame.
+        forceSinglePass: true,
       }),
     );
   }

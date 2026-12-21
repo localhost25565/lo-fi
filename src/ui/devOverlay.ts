@@ -28,6 +28,7 @@ export class DevOverlay {
   #frames = 0;
   #frameTimeTotal = 0;
   #worstFrame = 0;
+  #split = { sim: 0, scene: 0, draw: 0 };
   #since = -1;
   #label: string;
 
@@ -46,11 +47,26 @@ export class DevOverlay {
     });
   }
 
+  /** The line under the numbers (the graphics setting). */
+  setLabel(label: string): void {
+    this.#label = label;
+  }
+
   /** Call once per frame with the time now and how long the frame took (ms). */
-  frame(now: number, frameMs: number, stats: Readonly<RenderStats>): void {
+  frame(
+    now: number,
+    frameMs: number,
+    stats: Readonly<RenderStats>,
+    split?: Readonly<{ sim: number; scene: number; draw: number }>,
+  ): void {
     if (this.#since < 0) this.#since = now;
     this.#frames++;
     this.#frameTimeTotal += frameMs;
+    if (split) {
+      this.#split.sim += split.sim;
+      this.#split.scene += split.scene;
+      this.#split.draw += split.draw;
+    }
     if (frameMs > this.#worstFrame) this.#worstFrame = frameMs;
 
     const elapsed = now - this.#since;
@@ -61,13 +77,16 @@ export class DevOverlay {
     const memory = (performance as Performance & { memory?: ChromeMemory }).memory;
     this.#text.data =
       `${fps.toFixed(0)} fps · ${average.toFixed(1)} ms (worst ${this.#worstFrame.toFixed(1)})\n` +
+      `JS: sim ${(this.#split.sim / this.#frames).toFixed(1)} · scene ${(this.#split.scene / this.#frames).toFixed(1)} · draw ${(this.#split.draw / this.#frames).toFixed(1)} ms\n` +
       `${stats.calls} draw calls · ${stats.triangles.toLocaleString("en")} triangles\n` +
       (memory ? `${(memory.usedJSHeapSize / 1048576).toFixed(0)} MB heap · ` : "") +
-      this.#label;
+      this.#label +
+      (stats.resolution < 1 ? ` · ${Math.round(stats.resolution * 100)}% res` : "");
 
     this.#since = now;
     this.#frames = 0;
     this.#frameTimeTotal = 0;
     this.#worstFrame = 0;
+    this.#split.sim = this.#split.scene = this.#split.draw = 0;
   }
 }

@@ -32,9 +32,9 @@ export class CharacterStage implements SceneView {
     this.#detail = quality.detail;
     this.#stage = new Mesh(buildStage(quality.detail), materials.smooth);
     this.#stage.receiveShadow = true;
-    this.#body = new Mesh(undefined, materials.animal);
+    this.#body = new Mesh(undefined, materials.figure);
     this.#body.castShadow = true;
-    this.#eyes = new Mesh(undefined, materials.gloss);
+    this.#eyes = new Mesh(undefined, materials.figureGloss);
     this.#figure.add(this.#body, this.#eyes);
     this.root.add(this.#stage, this.#figure);
   }

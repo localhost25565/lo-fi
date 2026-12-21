@@ -111,7 +111,6 @@ export class SettingsPanel implements Panel {
       case "set-graphics":
         settings.graphics = value === "auto" ? null : (value as QualityLevel);
         this.#ctx.change(settings);
-        this.#ctx.toast(TEXT.graphicsReload);
         return true;
       case "set-sound":
         settings.sound = value === "on";

@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshStandardMaterial } from "three";
+import { Color, DoubleSide, MeshDepthMaterial, MeshStandardMaterial } from "three";
 import { palette } from "./palette.ts";
 
 /**
@@ -34,6 +34,15 @@ export const materials = {
   faceted: new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }),
   /** Items and decor: smooth, matte, rounded. */
   smooth: new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+  /**
+   * The same look for instanced meshes (food, mess). A material shared by
+   * instanced and plain meshes makes three.js pick its shader again on every
+   * draw, so each kind of mesh gets its own.
+   */
+  smoothInstanced: new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+  /** The character on its stage (not skinned): its own copies of the animal looks, for the same reason. */
+  figure: withRim(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })),
+  figureGloss: new MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0 }),
   /** Glass (tanks, windows). */
   glass: new MeshStandardMaterial({
     color: palette.glass,
@@ -43,7 +52,20 @@ export const materials = {
     opacity: 0.18,
     depthWrite: false,
     side: DoubleSide,
+    // One pass (see the tank's water): no shader switching every frame.
+    forceSinglePass: true,
   }),
+};
+
+/**
+ * Shadow-pass materials. three.js draws every shadow caster with one depth
+ * material unless a mesh brings its own; shared by skinned, instanced and
+ * plain meshes, it would switch shaders on every draw. Skinned pets and
+ * instanced food each get theirs.
+ */
+export const depthMaterials = {
+  skinned: new MeshDepthMaterial(),
+  instanced: new MeshDepthMaterial(),
 };
 
 /** Dims the animals' rim light at night (0 night to 1 day). */

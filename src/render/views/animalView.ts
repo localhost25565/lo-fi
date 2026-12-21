@@ -4,7 +4,7 @@ import type { Animal } from "../../sim/entities/animal.ts";
 import type { Animator, PoseInput } from "../animation/animator.ts";
 import type { Detail } from "../kit/paint.ts";
 import { type RigModel, instantiate } from "../kit/rig.ts";
-import { materials } from "../materials.ts";
+import { depthMaterials, materials } from "../materials.ts";
 import type { Look } from "../models/looks.ts";
 import type { ModelModule } from "../models/module.ts";
 
@@ -62,6 +62,7 @@ export class AnimalView {
     }
     const { mesh, bones } = instantiate(model, [materials.animal, materials.gloss]);
     mesh.castShadow = true;
+    mesh.customDepthMaterial = depthMaterials.skinned;
     mesh.name = animal.name;
     this.mesh = mesh;
     this.adultHeight = model.height;

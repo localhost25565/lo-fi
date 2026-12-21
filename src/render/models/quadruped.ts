@@ -509,7 +509,9 @@ class QuadrupedAnimator implements Animator {
     // Tail: wags (a happy dog) or sways (a cat, with a flick of the tip); hangs low when unwell.
     const mood = (1 - this.#sick) * awake * alive;
     const wag = Math.sin(time * manner.wagSpeed + seed) * manner.wag * (0.3 + 0.7 * mood);
-    const [tail0, tail1, tail2] = this.#tail;
+    const tail0 = this.#tail[0];
+    const tail1 = this.#tail[1];
+    const tail2 = this.#tail[2];
     tail0.rotation.y = wag * alive;
     tail1.rotation.y = Math.sin(time * manner.wagSpeed + seed - 0.8) * manner.wag * 0.7 * alive;
     tail0.rotation.x = 0.5 * this.#sick + 0.3 * this.#sleep - 0.1 * walk;

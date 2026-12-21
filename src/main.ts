@@ -2,7 +2,8 @@ import { Raycaster, Vector2, Vector3 } from "three";
 import { FOODS } from "./content/shop/catalog.ts";
 import { CameraGestures, type PointerTool } from "./input/cameraGestures.ts";
 import { OrbitCamera } from "./render/camera.ts";
-import { QUALITY, pickQuality } from "./render/quality.ts";
+import { deviceLevel, lowerDeviceLevel } from "./render/benchmark.ts";
+import { QUALITY, type QualityLevel, pickQuality, stepDown } from "./render/quality.ts";
 import { GameRenderer } from "./render/renderer.ts";
 import { GameScene } from "./render/scene.ts";
 import type { HabitatView } from "./render/views/habitatView.ts";
@@ -75,13 +76,35 @@ function applySettings(): void {
   camera.instant = reduceMotion();
 }
 
-const level = pickQuality(
+const coarsePointer = matchMedia("(pointer: coarse)").matches;
+/** The graphics setting the device check picked (only checked when the player hasn't chosen one). */
+const autoLevel = (): QualityLevel => deviceLevel(coarsePointer).level;
+let level = pickQuality(
   location.search,
-  matchMedia("(pointer: coarse)").matches,
+  coarsePointer,
   settings.graphics,
+  settings.graphics ? null : autoLevel(),
 );
-const quality = QUALITY[level];
+let quality = QUALITY[level];
 const renderer = new GameRenderer(canvas, quality);
+// Still under 60 fps at the lowest resolution: on Auto, step the setting down (and remember it).
+renderer.onStruggle = () => {
+  if (settings.graphics !== null || level === "low") return;
+  const lower = stepDown(level);
+  lowerDeviceLevel(lower);
+  setGraphics(lower);
+};
+
+/** Switches the graphics setting while playing; the habitat on screen is rebuilt at its detail. */
+function setGraphics(next: QualityLevel): void {
+  if (next === level) return;
+  level = next;
+  quality = QUALITY[next];
+  renderer.setQuality(quality);
+  scene.setQuality(quality);
+  overlay?.setLabel(`quality: ${level}`);
+  if (view && mode === "habitat") void openHabitat(view.habitat.id, true);
+}
 const camera = new OrbitCamera();
 const scene = new GameScene(quality);
 /** The product tour while it runs (its own chunk, loaded only when needed). */
@@ -302,9 +325,17 @@ const panels = {
         new SettingsPanel({
           settings: () => settings,
           change(next) {
+            const graphicsBefore = settings.graphics;
             settings = next;
             saveSettings(settings);
             applySettings();
+            if (next.graphics !== graphicsBefore) {
+              const target = next.graphics ?? autoLevel();
+              // Smoothed edges (antialiasing) can only change when the game starts.
+              const restart = QUALITY[target].antialias !== renderer.startedAntialias;
+              setGraphics(target);
+              hud.toast(restart ? TEXT.graphicsRestart : TEXT.graphicsApplied);
+            }
           },
           toast: (message) => hud.toast(message),
           startOver() {
@@ -834,10 +865,18 @@ let lastMapSync = 0;
 let lastBuildSync = 0;
 let lastBadge = 0;
 
+let lastFrame = 0;
+const timings = { sim: 0, scene: 0, draw: 0 };
+
 function frame(now: number): void {
   const elapsed = timer.tick(now);
+  if (!document.hidden) renderer.frameTime(now - lastFrame);
+  lastFrame = now;
+  // Dev builds: how long the simulation, the scene update and the draw take (for the overlay).
+  const t0 = overlay ? performance.now() : 0;
 
   clock.advance(elapsed * speed, step);
+  const t1 = overlay ? performance.now() : 0;
   if (world.events.length > 0) hud.readEvents(world.events);
   if (mode !== "character") scene.setDaylight(world.daylight);
   const width = canvas?.clientWidth ?? 0;
@@ -862,7 +901,9 @@ function frame(now: number): void {
   camera.update(Math.min(elapsed || 1 / 60, 0.1));
   // Pets move all the time, so the one shadow map is redrawn every frame.
   renderer.shadowsChanged();
+  const t2 = overlay ? performance.now() : 0;
   renderer.render(scene.scene, camera.camera);
+  const t3 = overlay ? performance.now() : 0;
   signs.update(mode === "habitat" ? view : null, camera.camera, width, height);
   hud.update(now);
   if (online && now - lastBadge > 500) {
@@ -872,7 +913,12 @@ function frame(now: number): void {
   tour?.update(now);
   if (!timer.paused && now - lastSave > AUTOSAVE_SECONDS * 1000) void save();
 
-  overlay?.frame(now, performance.now() - now, renderer.stats);
+  if (overlay) {
+    timings.sim = t1 - t0;
+    timings.scene = t2 - t1;
+    timings.draw = t3 - t2;
+    overlay.frame(now, performance.now() - t0, renderer.stats, timings);
+  }
   requestAnimationFrame(frame);
 }
 
