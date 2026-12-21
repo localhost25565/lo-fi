@@ -627,6 +627,23 @@ it):
 - **Free Postgres expires** after a set number of days unless upgraded. Fine for testing, not for real players'
   accounts.
 
+### No lock-in
+
+The code never depends on Render. Moving to another host should mean new settings, not code changes:
+
+- **The game is plain static files** (`dist/`): any static host can serve it (Render, GitHub Pages, Netlify,
+  Cloudflare Pages, any web server).
+- **The server is a plain Bun program** (`bun server/index.ts`): it reads its settings from environment variables
+  only (`PORT`, `DATABASE_URL`, and so on) and runs anywhere Bun runs (another host, a VPS, a container).
+- **Standard Postgres** through Bun's built-in SQL client: works with any Postgres provider. No host-specific
+  database features.
+- **No host-specific APIs or SDKs** in the code. Logs go to standard output, and a plain `/health` endpoint answers
+  for any host's health checks.
+- **Host settings stay outside the code:** a Render setup file (such as `render.yaml`), if used, is the only
+  Render-specific file and is never required to build or run the game.
+- **Moving hosts:** deploy the same build elsewhere, set the same environment variables, copy the database, point
+  the domain at the new host.
+
 So: free hosting is enough for the prototype and for testing online features. Before real players rely on online
 features (accounts, trades, cloud saves), move the server and database to a paid plan or another host.
 
