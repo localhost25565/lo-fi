@@ -74,6 +74,28 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
    for cats), picked with the seeded random.
 3. **Character customization:** the player makes their character (see Customization). Changeable any time later.
 
+### Onboarding (first few minutes)
+
+A **product tour**: right after first launch, the game spotlights one part of the screen at a time with a short
+tip, and the player does each step for real.
+
+- **Learn by doing:** each step waits for the player to do the action (feed, scrub, open the pet's info), then
+  moves on. No step is just reading.
+- **Short:** about six or seven steps, one short sentence each. Draft:
+  1. Look around: drag to turn, pinch to zoom.
+  2. Meet your pet: the camera eases to it.
+  3. Feed: select the Feed tool and drop a little food (not too much: overfeeding harms pets).
+  4. Clean: select Clean and scrub.
+  5. Pets: open your pet's info panel to see its needs and care guide.
+  6. Play as your pet: tap it, then leave again.
+  7. Shop and Home: pointed out, not forced.
+- **Skippable and replayable:** a Skip button on every step; the tour can be replayed from Settings.
+- **Tips at the right moment afterwards:** a one-time tip the first time something new happens (the first
+  allowance, the first warning signs of sickness, the first level unlock, the first time in build mode or the
+  shop), instead of explaining everything up front.
+- **Styled per Apple's guidelines:** brief, dims the rest of the screen gently, respects reduce motion.
+- **Saved:** which steps and tips have been seen is part of the save, so they never repeat.
+
 ### Time
 
 - **Day and night:** a short cycle, about **5 minutes of day and 5 minutes of night** (not final).
@@ -890,6 +912,5 @@ Not decided unless marked.
 - Competitions: later; maybe best habitats.
 - App stores: later, if at all (web only for now).
 - Upgrades for house rooms, yards and cages: how they work.
-- The first few minutes: how a new player learns the basics without a wall of text.
 - A list of every screen and panel.
 - The bottom bar: its final buttons and order.
