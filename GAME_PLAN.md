@@ -383,8 +383,16 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
     other pets, and its needs keep changing as normal.
   - **In the code:** the player's input replaces the pet's own choices with a "steer" action into `sim/`, so the
     rules stay the same and testable. Leaving (a button or `Esc`) hands the pet back to its own behavior.
-  - **How it starts:** one tap on a pet takes control (for now). The pet's info panel then opens another way (for
-    example a button while playing as it, or from a list of pets): not decided.
+  - **How it starts:** with no tool selected, one tap on a pet takes control (for now). Pet info opens from the
+    bottom bar (see below).
+- **Bottom bar:** the main controls sit in a bar at the bottom of the screen, in easy reach of a thumb, styled per
+  Apple's guidelines. Contents (not final):
+  - **Tools:** Feed, Clean, Move (build mode). Selecting a tool changes what a tap or drag does (tap to drop food,
+    drag to scrub); tapping it again turns it off. Keyboard `1`, `2`, `3` on desktop.
+  - **Pets:** a list of the habitat's pets; tapping one opens its info panel (needs, health, personality, care
+    guide).
+  - **Shop.**
+  - **Home:** back to the home map.
 - **Pose mode (later):** the player's character appears with their pets for pictures and interactions, wearing
   the look the player made (see Customization).
 
@@ -885,4 +893,4 @@ Not decided unless marked.
 - Upgrades for house rooms, yards and cages: how they work.
 - The first few minutes: how a new player learns the basics without a wall of text.
 - A list of every screen and panel.
-- How the pet info panel opens, now that one tap takes control of a pet.
+- The bottom bar: its final buttons and order.
