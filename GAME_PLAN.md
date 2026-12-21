@@ -84,6 +84,11 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 
 - **The player's character:** made at first launch and changeable any time: body, skin tone, face, hair, and
   clothes in slots (hat, top, bottoms, shoes, full outfits). Shown in pose mode.
+- **Default looks (a small color nod):** the two starting presets use a familiar color scheme as a quiet easter
+  egg: one with medium-tan skin, dark brown hair, a teal top and blue jeans; one with light skin, orange hair, a
+  green top and brown pants. Only the colors: the characters are our own soft-faceted teen design, with no blocky
+  shapes, pixel textures, names or logos from any other game, and the store listing never mentions it. Colors come
+  from our own palette.
 - **Pet accessories:** some pets can wear accessories, such as collars, bandanas, hats and sweaters for dogs and
   cats. Each species' data says which accessory slots it has (for example neck, head, body); fish have none.
 - **True to life:** accessories are only ones a real pet could safely wear, and never affect the pet's health or
