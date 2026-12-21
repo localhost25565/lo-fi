@@ -1,4 +1,7 @@
-import { type AnySave, SAVE_VERSION, type SaveFile } from "./format.ts";
+import { preset } from "../content/habitats/presets.ts";
+import { habitatSize } from "../content/habitats/sizes.ts";
+import { createHabitat } from "../sim/habitats/factory.ts";
+import { type AnySave, SAVE_VERSION, type SaveFile, type SaveV2 } from "./format.ts";
 
 /** Turns a save of version `n` into version `n + 1`. */
 export type Migration = (save: AnySave) => AnySave;
@@ -18,6 +21,27 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (save) => {
     const { player: _none, ...rest } = save;
     return { ...rest, v: 2 };
+  },
+  /**
+   * 2 → 3: habitats gain a layout. Their items are the starting items of their
+   * preset at their size (what a version 2 home showed), and a tank's heater
+   * and filter become items placed in it. Tank water starts clean and cycled.
+   */
+  2: (save) => {
+    const old = save as unknown as SaveV2;
+    if (!Array.isArray(old.habitats)) return { ...save, v: 3 };
+    const habitats = old.habitats.map(({ heater, filter, ...json }) => {
+      const gear = { heater: heater === true, filter: filter === true };
+      const fresh = createHabitat(
+        json.id,
+        preset(json.preset),
+        habitatSize(json.size),
+        json.name,
+        gear,
+      );
+      return { ...json, items: fresh.layout.toJSON().items };
+    });
+    return { ...save, habitats, v: 3 };
   },
 };
 

@@ -71,6 +71,7 @@ describe("habitat size limits", () => {
     run(world, 2500, () => {
       if (fish.food.value < 0.5 && tank.foodLeft === 0) world.feed(tank.id, 0, 0);
       tank.clean(1);
+      if (tank.waterQuality < 0.8) world.changeWater(tank.id);
       states.add(fish.state);
     });
     expect(states.has("unhappy")).toBe(true);
@@ -79,15 +80,15 @@ describe("habitat size limits", () => {
   });
 
   test("a filter and a bigger tank keep the water clean longer", () => {
-    const dirtAfterADay = (sizeId: string, filter: boolean) => {
+    const soilingAfterADay = (sizeId: string, filter: boolean) => {
       const world = new World(SEED);
       const tank = world.addHabitat(tankOf(sizeId, { heater: true, filter }));
       world.adopt(tank, new Animal("p", "Fish", breed("betta"), "lazy"));
       run(world, 600);
-      return tank.dirt;
+      return tank.soiling;
     };
-    expect(dirtAfterADay("bowl5", true)).toBeLessThan(dirtAfterADay("bowl5", false));
-    expect(dirtAfterADay("tank15", true)).toBeLessThan(dirtAfterADay("bowl5", true));
+    expect(soilingAfterADay("bowl5", true)).toBeLessThan(soilingAfterADay("bowl5", false));
+    expect(soilingAfterADay("tank15", true)).toBeLessThan(soilingAfterADay("bowl5", true));
   });
 });
 

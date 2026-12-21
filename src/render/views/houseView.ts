@@ -1,12 +1,24 @@
-import { type BufferGeometry, Vector3 } from "three";
+import { type BufferGeometry, Color, Vector3 } from "three";
 import type { Habitat } from "../../sim/habitats/habitat.ts";
 import type { Random } from "../../sim/random.ts";
 import { type Detail, paintVertices } from "../kit/paint.ts";
 import { roundedBox } from "../kit/shapes.ts";
 import { materials } from "../materials.ts";
-import { palette } from "../palette.ts";
+import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
+
+/** A room's colors: its wallpaper and floor. */
+export type RoomSurfaces = {
+  wall: { bottom: number; top: number };
+  floor: { bottom: number; top: number };
+  tiles?: boolean;
+};
+
+const DEFAULT_ROOM: RoomSurfaces = {
+  wall: { bottom: palette.wallpaperDeep, top: palette.wallpaper },
+  floor: { bottom: palette.floorWoodDeep, top: palette.floorWood },
+};
 
 /** Builds a cut-away room: a plank floor and two walls, open at the front like a dollhouse. */
 export function room(
@@ -14,20 +26,22 @@ export function room(
   depth: number,
   height: number,
   detail: Detail,
+  surfaces: RoomSurfaces = DEFAULT_ROOM,
 ): BufferGeometry[] {
-  const floor = roundedBox(width, 0.1, depth, 0.03, detail, {
-    bottom: palette.floorWoodDeep,
-    top: palette.floorWood,
-  });
+  const boards = surfaces.floor;
+  const floor = roundedBox(width, 0.1, depth, 0.03, detail, boards);
   floor.translate(0, -0.1, 0);
+  // Planks (or tiles, in squares) in two tones.
   const plank = 0.3;
+  const tiles = surfaces.tiles === true;
+  const light = new Color(boards.top);
   paintVertices(floor, (p, out) => {
-    out.setHex(
-      Math.floor((p.x + width) / plank) % 2 === 0 ? palette.floorWood : palette.floorWoodDeep,
-    );
-    out.lerp(out.clone().setHex(palette.floorWood), 0.6);
+    const a = Math.floor((p.x + width) / plank);
+    const b = tiles ? Math.floor((p.z + depth) / plank) : 0;
+    out.setHex((a + b) % 2 === 0 ? boards.top : boards.bottom);
+    out.lerp(light, 0.6);
   });
-  const wall = { bottom: palette.wallpaperDeep, top: palette.wallpaper };
+  const wall = surfaces.wall;
   const back = roundedBox(width + 0.12, height, 0.12, 0.03, detail, wall).translate(
     0,
     -0.05,
@@ -72,12 +86,17 @@ export class HouseView extends HabitatView {
     return true;
   }
 
-  protected buildScenery(detail: Detail, random: Random): void {
+  protected buildScenery(detail: Detail, _random: Random): void {
     const { width, depth, height } = this.habitat.spec;
-    this.addMerged(room(width, depth, height, detail), materials.smooth, {
+    const floor = this.habitat.surface("floor");
+    const surfaces = {
+      wall: surfaceColors(this.habitat.surface("wall").colors),
+      floor: surfaceColors(floor.colors),
+      tiles: floor.id === "tileFloor",
+    };
+    this.addMerged(room(width, depth, height, detail, surfaces), materials.smooth, {
       cast: false,
       receive: true,
     });
-    this.addDecor({ detail, random, water: false });
   }
 }

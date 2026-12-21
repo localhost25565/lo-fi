@@ -1,3 +1,5 @@
+import { SPECIAL_MOVES } from "../../content/animals/moves.ts";
+import type { Item, Offer, UseAction } from "../build/item.ts";
 import type { Habitat } from "../habitats/habitat.ts";
 import type { Random } from "../random.ts";
 import type { StepContext } from "../step.ts";
@@ -12,7 +14,28 @@ import type { Food } from "./food.ts";
 import { Need, type NeedId } from "./need.ts";
 
 /** What an animal is doing, for the renderer to show. */
-export type Action = "idle" | "move" | "eat" | "sleep";
+export type Action = "idle" | "move" | "eat" | "sleep" | "play" | "scratch";
+
+/** Out of its habitat with the player: a dog on a walk, a bird out of its cage. */
+export type Away = "walk" | "outing";
+
+/** Why a pet being played can't do its special move right now. */
+export type ControlLimit = "sick" | "tired" | "hungry";
+
+/** How what a pet does with an item looks. */
+const USE_LOOKS: Readonly<Record<UseAction, Action>> = {
+  play: "play",
+  climb: "play",
+  scratch: "scratch",
+  hide: "idle",
+  watch: "idle",
+};
+/** A pet goes to use an item when a need the item meets falls below this. */
+const WANT_ITEM = 0.6;
+/** Most seconds spent at an item in one go. */
+const USE_SECONDS = 14;
+/** How hard a pet bats a ball, as a share of its running speed (meters a second). */
+const KICK = 0.7;
 
 /** One tap of the Feed tool drops this much food: about three taps fill a hungry pet. */
 export const PORTION = 0.25;
@@ -58,7 +81,7 @@ const BABY_APPETITE = 0.5;
 /** A baby takes this share of an adult's space at birth, growing to all of it. */
 const BABY_SPACE = 0.4;
 
-type Goal = "none" | "wander" | "run" | "eat" | "rest";
+type Goal = "none" | "wander" | "run" | "eat" | "rest" | "use";
 
 export type AnimalJSON = EntityJSON & {
   breed: string;
@@ -71,6 +94,9 @@ export type AnimalJSON = EntityJSON & {
   medicine?: number;
   /** Game days before it can have young again. */
   breedRest?: number;
+  /** Out with the player, and seconds until it's back. */
+  away?: Away;
+  awayLeft?: number;
   x: number;
   y: number;
   z: number;
@@ -103,6 +129,12 @@ export class Animal extends Entity {
   /** Meters per second it moved in the last step. */
   speed = 0;
   action: Action = "idle";
+  /** Out of its habitat with the player, or null. */
+  away: Away | null = null;
+  /** True while the player plays as this pet (its own choices pause). */
+  controlled = false;
+  /** Where the player steers it: a direction in the habitat (x, z), length 0 to 1. */
+  readonly steer = { x: 0, z: 0 };
 
   readonly food: Need;
   readonly rest: Need;
@@ -116,6 +148,17 @@ export class Animal extends Entity {
   #signNeed: NeedId | null = null;
   #signLow = true;
   #shownState: LifeState = "healthy";
+  #awayLeft = 0;
+  /** Needs items meet (fun, scratching, cover), most urgent first when choosing. */
+  #itemNeeds: Need[] = [];
+  #item: Item | null = null;
+  #offer: Offer | null = null;
+  #useTime = 0;
+  /** Seconds before it can bat a ball or push a swing again. */
+  #pushRest = 0;
+  #specialWanted = false;
+  #specialLeft = 0;
+  #specialRest = 0;
 
   constructor(
     id: string,
@@ -140,6 +183,10 @@ export class Animal extends Entity {
     this.rest = this.addNeed(new Need({ id: "rest", low: 0.15, noticeBelow: 0.3, weight: 0.4 }));
     this.traits = makeTraits(breed.traits);
     for (const trait of this.traits) trait.attach(this);
+    for (const trait of this.traits) {
+      const need = trait.itemNeed ? this.need(trait.itemNeed) : undefined;
+      if (need) this.#itemNeeds.push(need);
+    }
     // Animals not living in water need a clean home (water animals need clean water instead).
     if (!this.need("water")) {
       this.addNeed(new Need({ id: "clean", low: 0.5, noticeBelow: 0.7, weight: 0.8 }));
@@ -236,6 +283,17 @@ export class Animal extends Entity {
       this.#rest(habitat, dt);
       return;
     }
+    if (this.#pushRest > 0) this.#pushRest -= dt;
+    if (this.away) {
+      this.action = "idle";
+      this.#awayLeft -= dt;
+      if (this.#awayLeft <= 0) this.#comeBack(habitat, ctx);
+      return;
+    }
+    if (this.controlled) {
+      this.#steerStep(habitat, dt, ctx);
+      return;
+    }
 
     this.#think -= dt;
     if (this.#think <= 0) {
@@ -253,17 +311,23 @@ export class Animal extends Entity {
       setVec3(this.#target, meal.x, meal.y, meal.z);
       if (this.breed.moves === "walks") this.#target.y = habitat.floorY;
     }
+    if (this.#goal === "use") {
+      const item = this.#item;
+      if (!item || !habitat.layout.items.includes(item)) {
+        this.#stop();
+        this.#think = 0;
+        return;
+      }
+      habitat.useSpot(this, item, this.#target);
+      // Chasing a ball is a run, for a dog.
+      this.#running = this.breed.kind === "dog" && item.body?.spec.type === "ball";
+    }
 
-    const reach = this.#goal === "eat" ? this.breed.length * 0.55 : 0.02;
-    if (this.#moveToward(this.#target, dt, reach)) {
+    if (this.#moveToward(this.#target, dt, this.#reach())) {
       if (this.#goal === "eat" && this.#meal) {
-        this.action = "eat";
-        const bite = Math.min(this.#meal.amount, EAT_RATE * dt);
-        this.#meal.amount -= bite;
-        // Eating while not yet full is feeding the right amount: that earns XP.
-        if (this.food.value < 1) ctx.xp += (bite / PORTION) * XP.perPortionEaten;
-        this.food.add(bite);
-        if (this.#meal.amount <= 1e-6) this.#meal.clear();
+        this.#eat(this.#meal, dt, ctx);
+      } else if (this.#goal === "use") {
+        this.#use(dt);
       } else if (this.#goal === "rest") {
         this.action = "sleep";
       } else {
@@ -273,6 +337,71 @@ export class Animal extends Entity {
     } else {
       this.action = "move";
     }
+  }
+
+  /** How close it must get to its target. */
+  #reach(): number {
+    if (this.#goal === "eat") return this.breed.length * 0.55;
+    if (this.#goal === "use") {
+      const body = this.#item?.body;
+      if (body?.spec.type === "ball") return body.radius + this.breed.length * this.size * 0.45;
+      return this.breed.length * 0.15;
+    }
+    return 0.02;
+  }
+
+  #eat(meal: Food, dt: number, ctx: StepContext): void {
+    this.action = "eat";
+    const bite = Math.min(meal.amount, EAT_RATE * dt);
+    meal.amount -= bite;
+    // Eating while not yet full is feeding the right amount: that earns XP.
+    if (this.food.value < 1) ctx.xp += (bite / PORTION) * XP.perPortionEaten;
+    this.food.add(bite);
+    if (meal.amount <= 1e-6) meal.clear();
+  }
+
+  /** Uses the item it went to: bats a ball and chases it, rocks a swing, scratches a post. */
+  #use(dt: number): void {
+    const item = this.#item;
+    const offer = this.#offer;
+    const need = offer ? this.need(offer.need) : undefined;
+    if (!item || !offer || !need) {
+      this.#stop();
+      return;
+    }
+    this.action = USE_LOOKS[offer.action];
+    this.#useTime += dt;
+    this.#useItem(item, offer, need, dt);
+    if (need.value >= 0.98 || this.#useTime > USE_SECONDS) {
+      this.#stop();
+      this.#think = 0;
+    }
+  }
+
+  /** What using an item does: physics toys move, and the need fills. */
+  #useItem(item: Item, offer: Offer, need: Need, dt: number): void {
+    const body = item.body;
+    if (body?.spec.type === "ball") {
+      if (this.#pushRest <= 0) {
+        // Bat it away from itself, then chase it (dogs run: that's exercise too).
+        let dx = body.x - this.position.x;
+        let dz = body.z - this.position.z;
+        const dist = Math.hypot(dx, dz);
+        dx = dist > 1e-6 ? dx / dist : Math.sin(this.heading);
+        dz = dist > 1e-6 ? dz / dist : Math.cos(this.heading);
+        const kick = this.breed.speed.run * KICK;
+        body.push(dx * kick, kick * 0.3, dz * kick);
+        this.#pushRest = 0.9;
+        need.add(offer.rate * 1.5);
+      }
+      this.action = "move";
+      return;
+    }
+    if (body && this.#pushRest <= 0) {
+      body.push(this.#useTime % 2 < 1 ? 1.2 : -1.2, 0, 0);
+      this.#pushRest = 1.4;
+    }
+    need.add(offer.rate * dt);
   }
 
   /** Updates needs, traits, age and health. A few times a second. */
@@ -391,7 +520,10 @@ export class Animal extends Entity {
       else habitat.randomSpot(this, random, this.#target);
       return;
     }
+    // Busy with a toy: carry on until done.
+    if (this.#goal === "use" && this.#item) return;
     const personality = PERSONALITY[this.personality];
+    if (this.#pickItem(habitat, personality.play > 0.1 ? WANT_ITEM + 0.15 : WANT_ITEM)) return;
     for (const trait of this.traits) {
       if (trait.wantsToRun(this) && random.chance(0.6)) {
         this.#goal = "run";
@@ -420,6 +552,46 @@ export class Animal extends Entity {
     }
   }
 
+  /**
+   * Picks the item that best meets its most urgent need an item can meet (a
+   * toy when bored, a post to scratch, a plant to hide in): the nearest that
+   * offers it. True if it found one and is on its way.
+   */
+  #pickItem(habitat: Habitat, want: number): boolean {
+    const kind = this.breed.kind;
+    let best: Item | null = null;
+    let bestOffer: Offer | null = null;
+    let bestValue = want;
+    for (const need of this.#itemNeeds) {
+      if (need.value >= bestValue) continue;
+      let nearest: Item | null = null;
+      let nearestOffer: Offer | null = null;
+      let nearestDistance = Infinity;
+      for (const item of habitat.layout.items) {
+        const offer = item.offer(need.id, kind);
+        if (!offer) continue;
+        const d = (item.x - this.position.x) ** 2 + (item.z - this.position.z) ** 2;
+        if (d < nearestDistance) {
+          nearestDistance = d;
+          nearest = item;
+          nearestOffer = offer;
+        }
+      }
+      if (nearest) {
+        best = nearest;
+        bestOffer = nearestOffer;
+        bestValue = need.value;
+      }
+    }
+    if (!best || !bestOffer) return false;
+    this.#goal = "use";
+    this.#item = best;
+    this.#offer = bestOffer;
+    this.#useTime = 0;
+    habitat.useSpot(this, best, this.#target);
+    return true;
+  }
+
   /** Curious pets drift toward the open front; shy ones toward the back, near their bed. */
   #leanTarget(habitat: Habitat, explore: number): void {
     if (explore === 0) return;
@@ -437,6 +609,8 @@ export class Animal extends Entity {
   #stop(): void {
     this.#goal = "none";
     this.#meal = null;
+    this.#item = null;
+    this.#offer = null;
     this.#running = false;
     setVec3(this.#target, this.position.x, this.position.y, this.position.z);
     this.action = "idle";
@@ -453,7 +627,10 @@ export class Animal extends Entity {
     const { pace } = PERSONALITY[this.personality];
     const state = this.state;
     const health = state === "dying" ? 0.35 : state === "sick" ? 0.55 : 1;
-    const fast = this.#goal === "run" || (this.#goal === "eat" && this.food.value < 0.6);
+    const fast =
+      this.#goal === "run" ||
+      (this.#goal === "eat" && this.food.value < 0.6) ||
+      (this.#goal === "use" && this.#item?.body?.spec.type === "ball");
     // Little ones have little legs.
     const top =
       (fast ? this.breed.speed.run : this.breed.speed.walk) *
@@ -473,6 +650,184 @@ export class Animal extends Entity {
       this.heading += turn * Math.min(1, dt * 8);
     }
     return false;
+  }
+
+  // ---------- Out with the player ----------
+
+  /** Goes out with the player for `seconds` (a walk, time out of the cage). */
+  goAway(away: Away, seconds: number): void {
+    this.#stop();
+    this.controlled = false;
+    this.away = away;
+    this.#awayLeft = seconds;
+    this.speed = 0;
+  }
+
+  /** Seconds until it's back. */
+  get awayLeft(): number {
+    return this.away ? this.#awayLeft : 0;
+  }
+
+  #comeBack(habitat: Habitat, ctx: StepContext): void {
+    const was = this.away;
+    this.away = null;
+    this.#awayLeft = 0;
+    // Back in at the open front.
+    setVec3(this.position, 0, this.position.y, habitat.spec.depth * 0.3);
+    habitat.keepInside(this, this.position);
+    this.placeAt(this.position.x, this.position.y, this.position.z);
+    this.#think = 0;
+    if (was) {
+      ctx.events.push({
+        type: "back",
+        habitatId: habitat.id,
+        animalId: this.id,
+        name: this.name,
+        away: was,
+      });
+    }
+  }
+
+  // ---------- Played by the player ----------
+
+  /** Why it can't do its special move now (hungry, tired or sick pets are slow), or null. */
+  get controlLimit(): ControlLimit | null {
+    const state = this.state;
+    if (state === "sick" || state === "dying") return "sick";
+    if (this.rest.value < 0.3) return "tired";
+    if (this.food.value < this.food.low) return "hungry";
+    return null;
+  }
+
+  /** The player takes control (true) or hands it back to its own choices (false). */
+  setControlled(on: boolean): void {
+    this.controlled = on;
+    this.steer.x = this.steer.z = 0;
+    this.#specialWanted = false;
+    this.#specialLeft = 0;
+    this.#stop();
+    this.#think = 0;
+  }
+
+  /** Asks for the special move on the next step (ignored if it can't now). */
+  special(): void {
+    this.#specialWanted = true;
+  }
+
+  /** Seconds left of the special move it's doing, if any. */
+  get specialLeft(): number {
+    return this.#specialLeft;
+  }
+
+  /** Moves as the player steers: the same rules as its own choices, only the player decides. */
+  #steerStep(habitat: Habitat, dt: number, ctx: StepContext): void {
+    const move = SPECIAL_MOVES[this.breed.kind];
+    const limit = this.controlLimit;
+    if (this.#specialRest > 0) this.#specialRest -= dt;
+    if (this.#specialWanted) {
+      this.#specialWanted = false;
+      if (!limit && this.#specialRest <= 0) {
+        this.#specialLeft = move.seconds;
+        this.#specialRest = move.seconds + move.rest;
+      }
+    }
+    const special = this.#specialLeft > 0;
+    if (special) this.#specialLeft = Math.max(0, this.#specialLeft - dt);
+
+    let sx = this.steer.x;
+    let sz = this.steer.z;
+    const length = Math.hypot(sx, sz);
+    const amount = Math.min(1, length);
+    if (length > 1) {
+      sx /= length;
+      sz /= length;
+    }
+    const state = this.state;
+    const health = state === "dying" ? 0.35 : state === "sick" ? 0.55 : 1;
+    const weak = limit ? 0.6 : 1;
+    const little = 0.5 + 0.5 * this.size;
+    const dashing = special && move.lift === undefined;
+    const top =
+      (dashing
+        ? this.breed.speed.run * move.speed
+        : this.breed.speed.walk + (this.breed.speed.run - this.breed.speed.walk) * 0.25) *
+      health *
+      weak *
+      little;
+    // A dash goes straight ahead even without steering.
+    if (dashing && amount < 0.2) {
+      sx = Math.sin(this.heading);
+      sz = Math.cos(this.heading);
+    }
+    const p = this.position;
+    const x0 = p.x;
+    const y0 = p.y;
+    const z0 = p.z;
+    p.x += sx * top * dt;
+    p.z += sz * top * dt;
+    this.#steerHeight(habitat, move, special, dt);
+    habitat.keepInside(this, p);
+    const moved = Math.hypot(p.x - x0, p.y - y0, p.z - z0);
+    this.speed = moved / dt;
+    this.#running = dashing || (amount > 0.85 && this.breed.kind === "dog");
+    if (Math.abs(sx) + Math.abs(sz) > 1e-3) {
+      let turn = Math.atan2(sx, sz) - this.heading;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      this.heading += turn * Math.min(1, dt * 10);
+    }
+    if (moved > 1e-4) {
+      this.action = "move";
+      return;
+    }
+    // Standing still: it eats food in reach and uses things it's next to, as it would on its own.
+    const meal = this.food.value < REFUSE_FOOD_ABOVE ? habitat.nearestFood(p) : null;
+    if (meal && Math.hypot(meal.x - p.x, meal.z - p.z) < this.breed.length * 0.7) {
+      this.#eat(meal, dt, ctx);
+      return;
+    }
+    this.action = "idle";
+    for (const need of this.#itemNeeds) {
+      for (const item of habitat.layout.items) {
+        const offer = item.offer(need.id, this.breed.kind);
+        if (!offer) continue;
+        const spot = habitat.useSpot(this, item, this.#target);
+        const reach = Math.max(item.data.size.w, item.data.size.d) / 2 + this.breed.length * 0.6;
+        if (Math.hypot(spot.x - p.x, spot.z - p.z) > reach) continue;
+        this.action = USE_LOOKS[offer.action];
+        this.#useItem(item, offer, need, dt);
+        return;
+      }
+    }
+  }
+
+  /** Up and down while played: a cat's pounce hops, a bird flaps up and glides down to a perch. */
+  #steerHeight(
+    habitat: Habitat,
+    move: (typeof SPECIAL_MOVES)[keyof typeof SPECIAL_MOVES],
+    special: boolean,
+    dt: number,
+  ): void {
+    const p = this.position;
+    const length = this.breed.length;
+    if (this.breed.moves === "walks") {
+      const hop = move.hop ?? 0;
+      const t = special ? 1 - this.#specialLeft / move.seconds : 0;
+      p.y = habitat.floorY + (special ? Math.sin(Math.PI * t) * hop * length : 0);
+    } else if (this.breed.moves === "flies") {
+      if (special) {
+        p.y += (move.lift ?? 0) * length * dt;
+        return;
+      }
+      // Gliding down: lands on a perch underneath, or the floor.
+      const fall = length * 1.5 * dt;
+      let land = habitat.floorY;
+      for (const perch of habitat.perches) {
+        if (perch.y > p.y + 1e-6 || perch.y <= land) continue;
+        if (Math.abs(p.x - perch.x) <= perch.length / 2 && Math.abs(p.z - perch.z) < length * 0.4)
+          land = perch.y;
+      }
+      p.y = Math.max(land, p.y - fall);
+    }
   }
 
   /** A pet that has died rests calmly where it lay (fish settle on the bottom). */
@@ -502,6 +857,10 @@ export class Animal extends Entity {
     if (this.heading !== 0) json.heading = this.heading;
     if (this.medicine > 0) json.medicine = this.medicine;
     if (this.breedRest > 0) json.breedRest = this.breedRest;
+    if (this.away) {
+      json.away = this.away;
+      json.awayLeft = this.#awayLeft;
+    }
     return json;
   }
 
@@ -517,6 +876,7 @@ export class Animal extends Entity {
     animal.previousHeading = animal.heading;
     animal.medicine = json.medicine ?? 0;
     animal.breedRest = json.breedRest ?? 0;
+    if (json.away) animal.goAway(json.away, json.awayLeft ?? 0);
     return animal;
   }
 }

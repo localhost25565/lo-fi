@@ -3,16 +3,22 @@ import { BREEDS } from "../content/animals/index.ts";
 import { NEW_HABITAT, preset as findPreset } from "../content/habitats/presets.ts";
 import { HABITAT_SIZES, nextSize } from "../content/habitats/sizes.ts";
 import { XP } from "../content/progress.ts";
-import { CARE_ITEMS, FOODS, TANK_GEAR } from "../content/shop/catalog.ts";
+import { CARE } from "../content/care.ts";
+import { ITEMS, itemData } from "../content/items/index.ts";
+import { CARE_ITEMS, FOODS } from "../content/shop/catalog.ts";
+import { SURFACES } from "../content/surfaces/index.ts";
+import { type Item, makeItem } from "./build/item.ts";
+import { checkPlacement, snap } from "./build/placement.ts";
+import { SURFACE_SLOTS } from "./build/surface.ts";
 import { updateBreeding } from "./breeding.ts";
 import { clean as cleanHabitat, feed as feedFood } from "./care.ts";
 import { DayNight, type DayNightOptions } from "./clock.ts";
 import { Allowance, type AllowanceJSON, Inventory, Wallet } from "./economy.ts";
-import { Animal, type AnimalJSON } from "./entities/animal.ts";
+import { Animal, type AnimalJSON, type Away } from "./entities/animal.ts";
 import type { Kind, Sex } from "./entities/breed.ts";
 import { createHabitat, habitatFromJSON } from "./habitats/factory.ts";
 import type { Habitat, HabitatJSON, HabitatKind } from "./habitats/habitat.ts";
-import { Tank, type TankGear } from "./habitats/tank.ts";
+import { Tank } from "./habitats/tank.ts";
 import { type Cell, canPlace } from "./home/home.ts";
 import { Player, type PlayerJSON } from "./player.ts";
 import { Progress, type ProgressJSON } from "./progress/progress.ts";
@@ -37,12 +43,22 @@ export type FailReason =
   | "none-left"
   | "not-ready"
   | "cell"
+  | "outside"
+  | "overlap"
+  | "unwell"
+  | "busy"
+  | "not-needed"
+  | "baby"
   | "unknown";
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; reason: FailReason };
 
 /** What happened when the player tried to feed. */
 export type FeedResult = "fed" | "full" | "no-food" | "no-pets";
+
+/** The inventory key of a placeable item, or of an owned surface. */
+export const itemKey = (id: string): string => `item:${id}`;
+export const surfaceKey = (id: string): string => `surface:${id}`;
 
 /** The saved form of the whole game state (save/ wraps it with a version). */
 export type WorldJSON = {
@@ -87,6 +103,7 @@ export class World {
   #needsTimer = 0;
   #nextId = 1;
   #ctx: StepContext;
+  #controlled: Animal | null = null;
 
   constructor(seed: number, dayNight: DayNightOptions = {}) {
     this.random = new Random(seed);
@@ -141,6 +158,8 @@ export class World {
     this.time += dt;
     this.#updateContext();
     const ctx = this.#ctx;
+    const controlled = this.#controlled;
+    if (controlled && (!controlled.alive || controlled.away || !controlled.habitat)) this.release();
     for (const habitat of this.habitats) habitat.step(dt, ctx);
     this.#needsTimer += dt;
     while (this.#needsTimer >= NEEDS_INTERVAL) {
@@ -254,13 +273,30 @@ export class World {
     return ok(undefined);
   }
 
-  /** Buys a care item (medicine). */
+  /** Buys a care item (medicine), or a toy or decor item to place in a home. */
   buyItem(itemId: string): Result {
-    const item = CARE_ITEMS.find((i) => i.id === itemId);
-    if (!item) return fail("unknown");
-    if (!this.wallet.spend(item.price)) return fail("price");
-    this.inventory.add(item.id, 1);
+    const care = CARE_ITEMS.find((i) => i.id === itemId);
+    const data = care ? undefined : ITEMS[itemId];
+    if (!care && !data) return fail("unknown");
+    if (!this.wallet.spend(care?.price ?? data?.price ?? 0)) return fail("price");
+    this.inventory.add(care ? itemId : itemKey(itemId), 1);
     return ok(undefined);
+  }
+
+  /** Buys a wallpaper, floor, ground or tank landscape: owned for good, used in any home of its kind. */
+  buySurface(surfaceId: string): Result {
+    const surface = SURFACES[surfaceId];
+    if (!surface) return fail("unknown");
+    if (this.ownsSurface(surfaceId)) return fail("has-gear");
+    if (!this.wallet.spend(surface.price)) return fail("price");
+    this.inventory.add(surfaceKey(surfaceId), 1);
+    return ok(undefined);
+  }
+
+  /** Free (default) surfaces are always owned. */
+  ownsSurface(surfaceId: string): boolean {
+    const surface = SURFACES[surfaceId];
+    return !!surface && (surface.price === 0 || this.inventory.count(surfaceKey(surfaceId)) > 0);
   }
 
   /** Upgrades a habitat to its next size. */
@@ -274,15 +310,85 @@ export class World {
     return ok(undefined);
   }
 
-  /** Adds a heater or filter to a tank. */
-  buyGear(habitatId: string, gearId: keyof TankGear): Result {
+  /** Buys a heater or filter and puts it in a tank, in the first free spot. */
+  buyGear(habitatId: string, gearId: "heater" | "filter"): Result {
     const habitat = this.habitat(habitatId);
-    const item = TANK_GEAR.find((g) => g.id === gearId);
-    if (!habitat || !item) return fail("unknown");
+    if (!habitat) return fail("unknown");
     if (!(habitat instanceof Tank)) return fail("not-tank");
     if (habitat.gear[gearId]) return fail("has-gear");
-    if (!this.wallet.spend(item.price)) return fail("price");
-    habitat.addGear(gearId);
+    if (!this.wallet.canAfford(itemData(gearId).price)) return fail("price");
+    if (!habitat.addGear(gearId)) return fail("full");
+    this.wallet.spend(itemData(gearId).price);
+    return ok(undefined);
+  }
+
+  // ---------- Building ----------
+
+  /** Places an owned item in a habitat at (x, z), snapped; takes it from the player's things. */
+  placeItem(habitatId: string, itemId: string, x: number, z: number, turn = 0): Result<Item> {
+    const habitat = this.habitat(habitatId);
+    const data = ITEMS[itemId];
+    if (!habitat || !data) return fail("unknown");
+    if (this.inventory.count(itemKey(itemId)) <= 0) return fail("none-left");
+    const room = habitat.room;
+    const spot = snap(room, data, x, z, turn);
+    const check = checkPlacement(room, habitat.layout.items, data, spot.x, spot.z, spot.turn);
+    if (!check.ok) return fail(check.reason);
+    this.inventory.use(itemKey(itemId));
+    const layout = habitat.layout;
+    return ok(layout.add(makeItem(layout.newId(), data, spot.x, spot.z, spot.turn)));
+  }
+
+  /** Moves (and turns) a placed item, snapped. */
+  moveItem(habitatId: string, id: string, x: number, z: number, turn: number): Result<Item> {
+    const habitat = this.habitat(habitatId);
+    const item = habitat?.layout.find(id);
+    if (!habitat || !item) return fail("unknown");
+    const room = habitat.room;
+    const spot = snap(room, item.data, x, z, turn);
+    const check = checkPlacement(
+      room,
+      habitat.layout.items,
+      item.data,
+      spot.x,
+      spot.z,
+      spot.turn,
+      item,
+    );
+    if (!check.ok) return fail(check.reason);
+    item.moveTo(spot.x, spot.z, spot.turn);
+    habitat.layout.touch();
+    return ok(item);
+  }
+
+  /** Takes a placed item back into the player's things. */
+  storeItem(habitatId: string, id: string): Result {
+    const habitat = this.habitat(habitatId);
+    const item = habitat?.layout.find(id);
+    if (!habitat || !item) return fail("unknown");
+    habitat.layout.remove(item);
+    this.inventory.add(itemKey(item.data.id), 1);
+    return ok(undefined);
+  }
+
+  /** Puts an owned surface on its slot in a habitat. */
+  setSurface(habitatId: string, surfaceId: string): Result {
+    const habitat = this.habitat(habitatId);
+    const surface = SURFACES[surfaceId];
+    if (!habitat || !surface) return fail("unknown");
+    if (!surface.habitats.includes(habitat.kind)) return fail("wrong-home");
+    if (!SURFACE_SLOTS[habitat.kind].includes(surface.slot)) return fail("wrong-home");
+    if (!this.ownsSurface(surfaceId)) return fail("none-left");
+    habitat.layout.setSurface(surface.slot, surface.price === 0 ? null : surfaceId);
+    return ok(undefined);
+  }
+
+  /** The player flicks a toy (a ball rolls, a swing swings), with a push in m/s. */
+  pushItem(habitatId: string, id: string, dx: number, dz: number): Result {
+    const habitat = this.habitat(habitatId);
+    const body = habitat?.layout.find(id)?.body;
+    if (!body) return fail("unknown");
+    body.push(dx, Math.hypot(dx, dz) * 0.35, dz);
     return ok(undefined);
   }
 
@@ -297,6 +403,89 @@ export class World {
     animal.giveMedicine();
     this.#earnXp(XP.medicine);
     return ok(undefined);
+  }
+
+  /** Brushes a pet: `distance` meters of strokes over its coat. Brushing a coat that needs it earns XP. */
+  brush(petId: string, distance: number): Result<number> {
+    const animal = this.animal(petId);
+    const need = animal?.need("grooming");
+    if (!animal || !need || !animal.alive) return fail("unknown");
+    if (animal.away) return fail("busy");
+    const before = need.value;
+    need.add(distance * CARE.brushPerMeter);
+    const filled = need.value - before;
+    if (filled > 0) this.#earnXp(filled * XP.perFullBrush);
+    return ok(need.value);
+  }
+
+  /** A partial water change in a tank. Earns XP when the water needed it. */
+  changeWater(habitatId: string): Result {
+    const habitat = this.habitat(habitatId);
+    if (!habitat) return fail("unknown");
+    if (!(habitat instanceof Tank)) return fail("not-tank");
+    const needed = habitat.waterQuality < 0.9;
+    habitat.changeWater(CARE.waterChange);
+    if (needed) this.#earnXp(XP.waterChange);
+    return ok(undefined);
+  }
+
+  /** Takes a dog for a walk, or lets a bird out of its cage for a while. */
+  takeOut(petId: string): Result<Away> {
+    const animal = this.animal(petId);
+    if (!animal || !animal.alive) return fail("unknown");
+    const away: Away | null = animal.need("outing")
+      ? "outing"
+      : animal.need("exercise")
+        ? "walk"
+        : null;
+    if (!away) return fail("unknown");
+    if (animal.away) return fail("busy");
+    if (animal.state === "sick" || animal.state === "dying") return fail("unwell");
+    if (animal.isBaby) return fail("baby");
+    if (this.#controlled === animal) this.release();
+    const need = animal.need(away === "walk" ? "exercise" : "outing");
+    if (need?.isLow || (need?.value ?? 1) < 0.6) this.#earnXp(XP.outing);
+    animal.goAway(away, away === "walk" ? CARE.walkSeconds : CARE.outingSeconds);
+    return ok(away);
+  }
+
+  // ---------- Playing as a pet ----------
+
+  /** The pet the player is playing as, if any. */
+  get controlled(): Animal | null {
+    return this.#controlled;
+  }
+
+  /** The player takes control of a pet (one at a time). */
+  control(petId: string): Result<Animal> {
+    const animal = this.animal(petId);
+    if (!animal || !animal.alive) return fail("unknown");
+    if (animal.away) return fail("busy");
+    if (this.#controlled && this.#controlled !== animal) this.#controlled.setControlled(false);
+    this.#controlled = animal;
+    animal.setControlled(true);
+    return ok(animal);
+  }
+
+  /** Hands the pet back to its own choices. */
+  release(): void {
+    this.#controlled?.setControlled(false);
+    this.#controlled = null;
+  }
+
+  /** Steers the controlled pet: (x, z) in its habitat's frame, length up to 1. */
+  steer(x: number, z: number): void {
+    const animal = this.#controlled;
+    if (!animal) return;
+    const length = Math.hypot(x, z);
+    const scale = length > 1 ? 1 / length : 1;
+    animal.steer.x = x * scale;
+    animal.steer.z = z * scale;
+  }
+
+  /** The controlled pet's special move. */
+  special(): void {
+    this.#controlled?.special();
   }
 
   /** Renames a pet (babies are named by the player), through the name filter. */

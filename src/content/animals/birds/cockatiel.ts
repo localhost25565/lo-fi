@@ -12,13 +12,19 @@ export const cockatiel: Breed = {
   mess: 0.15,
   space: { unit: "m²", min: 0.4, comfortable: 0.6 },
   needsFeatures: ["perches"],
-  traits: { company: { with: "bird" } },
+  traits: {
+    company: { with: "bird" },
+    enrichment: { days: 2 },
+    outings: { days: 1 },
+    nightFrights: true,
+  },
   price: 70,
   growth: { adultAge: 4, birthSize: 0.5 },
   breeding: { litter: [1, 2], chancePerDay: 0.4, restDays: 4 },
   care: [
     "Social: needs company and time out of the cage every day.",
-    "Can panic in the dark (\u201cnight frights\u201d), so a dim light at night helps.",
+    "Can panic in the dark (“night frights”), so a dim light at night helps.",
+    "Likes toys to chew, and a swing.",
     "Lives many years: 15 to 20 or more.",
   ],
 };

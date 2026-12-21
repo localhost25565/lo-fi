@@ -14,6 +14,12 @@ export const XP = {
   babyGrownUp: 25,
   /** For giving medicine to a sick pet. */
   medicine: 5,
+  /** For brushing a coat that needed it out fully (less for less). */
+  perFullBrush: 6,
+  /** For a walk, or time out of the cage, when the pet needed it. */
+  outing: 4,
+  /** For a water change when the water needed it. */
+  waterChange: 3,
 };
 
 /** XP needed to go from level n to n + 1 is `XP_STEP × n`. */

@@ -12,13 +12,18 @@ export const goldenRetriever: Breed = {
   mess: 0.15,
   space: { unit: "m²", min: 20, comfortable: 40 },
   needsFeatures: [],
-  traits: { exercise: { perDay: 2 } },
+  traits: {
+    exercise: { perDay: 2, yard: 0.5 },
+    grooming: { days: 3, sheds: 0.12 },
+    enrichment: { days: 2 },
+  },
   price: 250,
   growth: { adultAge: 6, birthSize: 0.35 },
   breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 6 },
   care: [
-    "Needs lots of exercise and play every day.",
-    "Sheds a lot and needs regular brushing.",
+    "Needs a walk every day as well as play: a yard alone isn't enough.",
+    "Sheds a lot: brush it a few times a week, and daily when it sheds most.",
+    "Loves to fetch and chew: without toys and play it gets bored.",
     "Gains weight easily, so measure meals: no extra portions.",
   ],
 };

@@ -16,7 +16,7 @@ import type { Random } from "../../sim/random.ts";
 import { type Detail, paintGradient, varyFaces } from "../kit/paint.ts";
 import { roundedBox } from "../kit/shapes.ts";
 import { materials } from "../materials.ts";
-import { palette } from "../palette.ts";
+import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
 import { room } from "./houseView.ts";
@@ -64,6 +64,10 @@ export class TankView extends HabitatView {
     return true;
   }
 
+  protected override get underwater(): boolean {
+    return true;
+  }
+
   protected override get messColor(): number {
     return palette.moss;
   }
@@ -102,13 +106,23 @@ export class TankView extends HabitatView {
         : new BoxGeometry(width * 0.98, floorY, depth * 0.96, 8, 1, 3)
     ).toNonIndexed();
     gravel.translate(0, floorY / 2, 0);
-    paintGradient(gravel, { bottom: palette.sand, top: palette.gravel });
+    paintGradient(gravel, surfaceColors(this.habitat.surface("substrate").colors));
     this.addMerged([varyFaces(gravel, 0.08, () => random.next())], materials.faceted, {
       cast: false,
       receive: true,
     });
 
-    this.addDecor({ detail, random, water: true });
+    // A background on the back glass, if one was chosen.
+    const background = this.habitat.surface("background");
+    if (!bowl && background.price > 0) {
+      const back = new BoxGeometry(width * 0.98, height - floorY, 0.004).toNonIndexed();
+      back.translate(0, floorY + (height - floorY) / 2, -depth / 2 + 0.004);
+      paintGradient(back, surfaceColors(background.colors));
+      this.addMerged([varyFaces(back, 0.1, () => random.next())], materials.faceted, {
+        cast: false,
+        receive: true,
+      });
+    }
 
     // Water, then glass, drawn after everything inside them.
     const water = bowl
@@ -119,9 +133,9 @@ export class TankView extends HabitatView {
           detail,
         )
       : new BoxGeometry(width * 0.98, waterTop - 0.002, depth * 0.96).translate(0, waterTop / 2, 0);
-    const waterMesh = new Mesh(this.own(water), this.#water);
+    const waterMesh = new Mesh(water, this.#water);
     waterMesh.renderOrder = 1;
-    this.content.add(waterMesh);
+    this.scenery.add(waterMesh);
     if (bowl) {
       const surface = new CircleGeometry(
         Math.sqrt(Math.max(0, (width / 2) ** 2 - (waterTop - height * 0.55) ** 2)),
@@ -129,9 +143,9 @@ export class TankView extends HabitatView {
       );
       surface.rotateX(-Math.PI / 2);
       surface.translate(0, waterTop, 0);
-      const surfaceMesh = new Mesh(this.own(surface), this.#water);
+      const surfaceMesh = new Mesh(surface, this.#water);
       surfaceMesh.renderOrder = 1;
-      this.content.add(surfaceMesh);
+      this.scenery.add(surfaceMesh);
     }
 
     const glass: BufferGeometry = bowl
@@ -142,9 +156,9 @@ export class TankView extends HabitatView {
           detail,
         )
       : this.#glassBox(width, depth, height);
-    const glassMesh = new Mesh(this.own(glass), materials.glass);
+    const glassMesh = new Mesh(glass, materials.glass);
     glassMesh.renderOrder = 2;
-    this.content.add(glassMesh);
+    this.scenery.add(glassMesh);
 
     // A rim around the top of the glass box.
     if (!bowl) {

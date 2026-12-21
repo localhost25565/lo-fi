@@ -38,6 +38,21 @@ import check from "./icons/check.svg" with { type: "text" };
 import userRound from "./icons/user-round.svg" with { type: "text" };
 import rotateCcw from "./icons/rotate-ccw.svg" with { type: "text" };
 import chevronRight from "./icons/chevron-right.svg" with { type: "text" };
+import brush from "./icons/brush.svg" with { type: "text" };
+import smile from "./icons/smile.svg" with { type: "text" };
+import claw from "./icons/claw.svg" with { type: "text" };
+import leaf from "./icons/leaf.svg" with { type: "text" };
+import doorOpen from "./icons/door-open.svg" with { type: "text" };
+import hammer from "./icons/hammer.svg" with { type: "text" };
+import logOut from "./icons/log-out.svg" with { type: "text" };
+import footprints from "./icons/footprints.svg" with { type: "text" };
+import rotateCw from "./icons/rotate-cw.svg" with { type: "text" };
+import archive from "./icons/archive.svg" with { type: "text" };
+import waves from "./icons/waves.svg" with { type: "text" };
+import gamepad from "./icons/gamepad.svg" with { type: "text" };
+import blocks from "./icons/blocks.svg" with { type: "text" };
+import trash from "./icons/trash.svg" with { type: "text" };
+import testTube from "./icons/test-tube.svg" with { type: "text" };
 
 /** Every icon the game uses: Lucide's, plus our own in Lucide's style (src/ui/icons/). */
 const SVG = {
@@ -81,6 +96,21 @@ const SVG = {
   userRound,
   rotateCcw,
   chevronRight,
+  brush,
+  smile,
+  claw,
+  leaf,
+  doorOpen,
+  hammer,
+  logOut,
+  footprints,
+  rotateCw,
+  archive,
+  waves,
+  gamepad,
+  blocks,
+  trash,
+  testTube,
 } as const;
 
 export type IconName = keyof typeof SVG;

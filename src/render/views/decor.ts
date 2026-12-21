@@ -6,21 +6,30 @@ import {
   TorusGeometry,
   Vector3,
 } from "three";
-import type { DecorSpec } from "../../sim/habitats/habitat.ts";
+import type { ItemData } from "../../sim/build/item.ts";
 import type { Random } from "../../sim/random.ts";
-import { type Detail, paintGradient, paintSolid, varyFaces } from "../kit/paint.ts";
+import { type Detail, paintGradient, paintSolid, paintVertices, varyFaces } from "../kit/paint.ts";
 import { bush, pineTree, rock, roundedBox } from "../kit/shapes.ts";
 import { tube } from "../kit/sweep.ts";
 import { palette } from "../palette.ts";
 
 /**
- * Simple placeholder decor, built in code in the "rounded toy-like items" and
- * "chunky faceted nature" looks. Build mode and real items come later: for now
- * each habitat preset lists item ids and where they sit. Sizes in meters.
+ * Items' models, built in code in the "rounded toy-like items" and "chunky
+ * faceted nature" looks. Each is built at the origin, unturned, in meters:
+ * the habitat view places, turns and merges them. Parts that move (a ball, a
+ * swing) come separately, around their pivot.
  */
 
-export type DecorContext = { detail: Detail; random: Random; water: boolean; height: number };
+export type DecorContext = {
+  detail: Detail;
+  random: Random;
+  water: boolean;
+  /** Height from where the item sits to the top of the habitat (a tank filter hangs from the rim). */
+  headroom: number;
+};
 export type DecorParts = { smooth: BufferGeometry[]; faceted: BufferGeometry[] };
+/** An item's model: still parts, and parts that move with its physics body (around the origin). */
+export type ItemParts = DecorParts & { moving: DecorParts };
 
 function cylinder(
   top: number,
@@ -86,15 +95,18 @@ function plant(context: DecorContext, size: number): DecorParts {
   };
 }
 
-/** Builds one decor piece, placed and turned as its spec says. */
-export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
+/** Builds an item's model from its data (its own model, or a shared one by `model`). */
+export function buildItem(data: ItemData, context: DecorContext): ItemParts {
   const { detail, random } = context;
-  const s = spec.scale ?? 1;
+  const s = data.scale ?? 1;
+  const size = data.size;
   let parts: DecorParts = { smooth: [], faceted: [] };
+  const moving: DecorParts = { smooth: [], faceted: [] };
   const smooth = (...geometries: BufferGeometry[]) => parts.smooth.push(...geometries);
   const faceted = (...geometries: BufferGeometry[]) => parts.faceted.push(...geometries);
+  const swinging = (...geometries: BufferGeometry[]) => moving.smooth.push(...geometries);
 
-  switch (spec.item) {
+  switch (data.model ?? data.id) {
     case "dogHouse": {
       smooth(
         roundedBox(1.2, 0.8, 1.1, 0.07, detail, { bottom: palette.butter, top: palette.cream }),
@@ -147,10 +159,142 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
     case "rock":
       faceted(rock(0.5, detail, random));
       break;
-    case "ball": {
-      const ball = new IcosahedronGeometry(0.12, 1 + detail);
-      ball.translate(0, 0.12, 0);
-      smooth(paintGradient(ball, { bottom: palette.coral, top: palette.butter }));
+    case "ball":
+    case "catBall": {
+      // Centered on the origin: it rolls.
+      const radius = data.body?.type === "ball" ? data.body.radius : size.w / 2;
+      const ball = new IcosahedronGeometry(radius, 1 + detail);
+      const cat = data.id === "catBall";
+      swinging(
+        paintVertices(ball, (p, out) => {
+          // Two-tone halves, so rolling shows.
+          out.setHex(p.x > 0 ? (cat ? palette.lilac : palette.coral) : palette.butter);
+        }),
+      );
+      break;
+    }
+    case "scratchingPost":
+      smooth(
+        roundedBox(size.w, 0.06, size.d, 0.02, detail, solid(palette.cream)),
+        cylinder(0.07, 0.07, size.h - 0.1, 8 + detail * 2, {
+          bottom: palette.kraftDeep,
+          top: palette.kraft,
+        }),
+        roundedBox(size.w * 0.8, 0.05, size.d * 0.8, 0.02, detail, solid(palette.lilac)).translate(
+          0,
+          size.h - 0.05,
+          0,
+        ),
+      );
+      break;
+    case "featherToy": {
+      // A weighted stand with a feather on a string that swings from the top.
+      smooth(
+        cylinder(0.13, 0.15, 0.04, 10 + detail * 2, solid(palette.cream)),
+        cylinder(0.012, 0.012, size.h, 6, solid(palette.bark)),
+      );
+      const string = new CylinderGeometry(0.003, 0.003, 0.3, 4);
+      string.translate(0, -0.15, 0);
+      swinging(paintSolid(string, palette.ink));
+      for (let i = 0; i < 3; i++) {
+        const feather = new ConeGeometry(0.025, 0.12, 4 + detail);
+        feather.rotateZ(Math.PI + (i - 1) * 0.35);
+        feather.translate((i - 1) * 0.015, -0.34, 0);
+        swinging(paintGradient(feather, { bottom: palette.rose, top: palette.butter }));
+      }
+      break;
+    }
+    case "sofa":
+      smooth(
+        roundedBox(size.w, 0.4, size.d, 0.08, detail, { bottom: palette.fabric, top: palette.sky }),
+        roundedBox(size.w, 0.45, 0.22, 0.08, detail, solid(palette.fabric)).translate(
+          0,
+          0.35,
+          -size.d / 2 + 0.11,
+        ),
+        roundedBox(0.2, 0.25, size.d, 0.08, detail, solid(palette.fabric)).translate(
+          -size.w / 2 + 0.1,
+          0.35,
+          0,
+        ),
+        roundedBox(0.2, 0.25, size.d, 0.08, detail, solid(palette.fabric)).translate(
+          size.w / 2 - 0.1,
+          0.35,
+          0,
+        ),
+      );
+      break;
+    case "chewRope": {
+      const rope = new CylinderGeometry(0.025, 0.025, size.w - 0.08, 6 + detail * 2);
+      rope.rotateZ(Math.PI / 2);
+      rope.translate(0, 0.03, 0);
+      smooth(paintGradient(rope, { bottom: palette.sky, top: palette.cream }));
+      for (const side of [-1, 1]) {
+        const knot = new IcosahedronGeometry(0.045, detail);
+        knot.translate((side * (size.w - 0.08)) / 2, 0.045, 0);
+        smooth(paintSolid(knot, palette.coral));
+      }
+      break;
+    }
+    case "perch": {
+      const bar = new CylinderGeometry(0.012, 0.012, size.w, 6 + detail * 2);
+      bar.rotateZ(Math.PI / 2);
+      bar.translate(0, (data.perch?.y ?? 0) - 0.012, 0);
+      smooth(paintGradient(bar, { bottom: palette.bark, top: palette.peach }));
+      break;
+    }
+    case "bell": {
+      const chain = new CylinderGeometry(0.002, 0.002, 0.05, 4);
+      chain.translate(0, -0.025, 0);
+      const bell = new ConeGeometry(0.022, 0.035, 8 + detail * 2);
+      bell.translate(0, -0.065, 0);
+      swinging(paintSolid(chain, palette.steel), paintGradient(bell, solid(palette.butter)));
+      break;
+    }
+    case "birdChew": {
+      const string = new CylinderGeometry(0.002, 0.002, 0.06, 4);
+      string.translate(0, -0.03, 0);
+      smooth(paintSolid(string, palette.kraftDeep));
+      const colors = [palette.coral, palette.mint, palette.butter, palette.sky];
+      for (let i = 0; i < 4; i++) {
+        smooth(
+          roundedBox(0.04, 0.03, 0.04, 0.008, detail, solid(colors[i] as number)).translate(
+            0,
+            -0.095 - i * 0.033,
+            0,
+          ),
+        );
+      }
+      break;
+    }
+    case "nightLight":
+      smooth(
+        roundedBox(size.w, size.h * 0.6, size.d, 0.015, detail, solid(palette.cream)),
+        roundedBox(size.w * 0.8, size.h * 0.4, size.d * 0.8, 0.02, detail, {
+          bottom: palette.butter,
+          top: palette.sunlight,
+        }).translate(0, size.h * 0.6, 0),
+      );
+      break;
+    case "cave": {
+      const dome = rock(0.06, detail, random);
+      dome.scale(1, 0.8, 1);
+      faceted(dome);
+      const door = new CylinderGeometry(0.025, 0.025, 0.01, 8);
+      door.rotateX(Math.PI / 2);
+      door.translate(0, 0.022, 0.045);
+      smooth(paintSolid(door, palette.ink));
+      break;
+    }
+    case "bettaLeaf": {
+      // A leaf hammock near the surface, held to the glass by a sucker.
+      const leaf = new IcosahedronGeometry(0.035, detail);
+      leaf.scale(1, 0.12, 0.6);
+      smooth(paintGradient(leaf, { bottom: palette.leafDeep, top: palette.leaf }));
+      const stem = new CylinderGeometry(0.003, 0.003, 0.04, 4);
+      stem.rotateX(Math.PI / 2);
+      stem.translate(0, 0, -0.03);
+      smooth(paintSolid(stem, palette.leafDeep));
       break;
     }
     case "catBed":
@@ -178,16 +322,16 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
       );
       break;
     case "rug":
-      smooth(roundedBox(2.6, 0.02, 1.8, 0.01, detail, solid(palette.rose)));
+      smooth(roundedBox(size.w, 0.02, size.d, 0.01, detail, solid(palette.rose)));
       break;
     case "window":
       smooth(
-        roundedBox(1.4, 1, 0.06, 0.03, detail, solid(palette.cream)).translate(0, -0.5, 0),
+        roundedBox(1.4, 1, 0.06, 0.03, detail, solid(palette.cream)),
         roundedBox(1.22, 0.82, 0.07, 0.01, detail, {
           bottom: palette.sky,
           top: palette.skyDay,
-        }).translate(0, -0.41, 0),
-        roundedBox(0.05, 0.82, 0.08, 0.01, detail, solid(palette.cream)).translate(0, -0.41, 0),
+        }).translate(0, 0.09, 0),
+        roundedBox(0.05, 0.82, 0.08, 0.01, detail, solid(palette.cream)).translate(0, 0.09, 0),
       );
       break;
     case "plant":
@@ -197,11 +341,11 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
       // Hangs from the cage roof: a ring and a little perch.
       const ring = new TorusGeometry(0.1, 0.006, 5, 10 + detail * 4);
       ring.translate(0, -0.1, 0);
-      smooth(paintSolid(ring, palette.steel));
+      swinging(paintSolid(ring, palette.steel));
       const bar = new CylinderGeometry(0.008, 0.008, 0.2, 6);
       bar.rotateZ(Math.PI / 2);
       bar.translate(0, -0.19, 0);
-      smooth(paintSolid(bar, palette.bark));
+      swinging(paintSolid(bar, palette.bark));
       break;
     }
     case "ladder": {
@@ -221,7 +365,7 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
       break;
     }
     case "heater": {
-      const h = context.height * 0.6;
+      const h = Math.min(0.18, context.headroom * 0.6);
       smooth(
         cylinder(0.01, 0.01, h, 8, { bottom: palette.steel, top: palette.glass }),
         cylinder(0.012, 0.012, 0.02, 8, solid(palette.ink)).translate(0, h, 0),
@@ -230,8 +374,8 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
     }
     case "filter": {
       // Hangs from the rim: its top sits at the top of the tank whatever its scale.
-      const h = context.height * 0.5;
-      const top = context.height / s;
+      const h = Math.min(0.15, context.headroom * 0.5);
+      const top = context.headroom / s;
       smooth(
         roundedBox(h * 0.4, h, h * 0.3, h * 0.06, detail, {
           bottom: palette.steel,
@@ -253,15 +397,12 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
       break;
     }
     default:
-      throw new Error(`unknown decor item ${spec.item}`);
+      throw new Error(`no model for item ${data.id}`);
   }
 
-  const all = [...parts.smooth, ...parts.faceted];
-  for (const geometry of all) {
+  for (const geometry of [...parts.smooth, ...parts.faceted, ...moving.smooth, ...moving.faceted]) {
     if (geometry.getAttribute("uv")) geometry.deleteAttribute("uv");
-    geometry.scale(s, s, s);
-    geometry.rotateY(spec.turn ?? 0);
-    geometry.translate(spec.x, spec.y ?? 0, spec.z);
+    if (s !== 1) geometry.scale(s, s, s);
   }
-  return parts;
+  return { ...parts, moving };
 }

@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import v1Save from "./fixtures/v1.json" with { type: "json" };
 import { decode, encode, fromSave, toSave } from "../../src/save/codec.ts";
 import { SAVE_VERSION } from "../../src/save/format.ts";
-import { type Migration, SaveError, migrate } from "../../src/save/migrate.ts";
+import { MIGRATIONS, type Migration, SaveError, migrate } from "../../src/save/migrate.ts";
 import { DEFAULT_SETTINGS, parseSettings, stringifySettings } from "../../src/save/settings.ts";
 import { createSandbox } from "../../src/sim/sandbox.ts";
+import type { Tank } from "../../src/sim/habitats/tank.ts";
 import type { World } from "../../src/sim/world.ts";
 import { careForAll, run, stock } from "../sim/helpers.ts";
 
@@ -19,6 +20,14 @@ function playedGame(): World {
   const room = world.habitats.find((h) => h.kind === "house")!;
   world.feed(room.id, 0.5, 0.5);
   world.buyItem("medicine");
+  // Building: a toy placed, a ball rolling, a new wallpaper.
+  world.buyItem("scratchingPost");
+  world.placeItem(room.id, "scratchingPost", 2.4, 1.9);
+  world.buySurface("sageWallpaper");
+  world.setSurface(room.id, "sageWallpaper");
+  const ball = room.layout.items.find((i) => i.data.id === "catBall")!;
+  world.pushItem(room.id, ball.id, 1, 0.5);
+  world.step(1 / 60);
   return world;
 }
 
@@ -119,6 +128,25 @@ describe("save versions", () => {
     expect(saved.player).toBeUndefined();
     loaded.player.setName("Robin");
     expect(fromSave(toSave(loaded)).player.name).toBe("Robin");
+  });
+
+  test("a version 2 save gets each home's starting items, and a tank's gear becomes placed items", () => {
+    const v2 = MIGRATIONS[1]!(JSON.parse(JSON.stringify(v1Save)));
+    const loaded = fromSave(v2);
+    const bowl = loaded.habitat("h4") as Tank;
+    const big = loaded.habitat("h5") as Tank;
+    expect(bowl.gear).toEqual({ heater: true, filter: true });
+    expect(big.gear).toEqual({ heater: false, filter: true });
+    expect(bowl.layout.items.map((i) => i.data.id).sort()).toEqual(
+      [...bowl.preset.items.map((i) => i.item), "heater", "filter"].sort(),
+    );
+    for (const habitat of loaded.habitats) {
+      expect(habitat.layout.items.length).toBeGreaterThanOrEqual(habitat.preset.items.length);
+    }
+    // Saved again, the old flags are gone.
+    const saved = toSave(loaded);
+    expect(saved.habitats.some((h) => "heater" in h || "filter" in h)).toBe(false);
+    expect(bowl.waterQuality).toBe(1);
   });
 
   test("a save already at this version loads as it is", () => {

@@ -1,3 +1,4 @@
+import type { Away } from "./entities/animal.ts";
 import type { LifeState } from "./entities/entity.ts";
 import type { NeedId } from "./entities/need.ts";
 import type { Random } from "./random.ts";
@@ -29,7 +30,9 @@ export type WorldEvent =
       /** How well the pets were cared for since the parents last came, 0 to 1. */
       care: number;
     }
-  | { type: "level"; level: number; newHabitat: boolean };
+  | { type: "level"; level: number; newHabitat: boolean }
+  /** A pet came back from a walk or time out of its cage. */
+  | { type: "back"; habitatId: string; animalId: string; name: string; away: Away };
 
 /** Everything a step needs from the world. One object, reused every step. */
 export type StepContext = {

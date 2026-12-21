@@ -29,7 +29,8 @@ export class Company extends Trait {
     for (const other of animal.habitat?.animals ?? []) {
       if (other !== animal && other.alive && other.breed.kind === this.with) friend = true;
     }
-    // Company comes back quickly; loneliness builds slowly.
-    this.#need.add(friend ? (4 * dt) / ctx.cycle : -dt / (DAYS_TO_LONELY * ctx.cycle));
+    // Company comes back quickly (time out with the player counts too); loneliness builds slowly.
+    if (animal.away === "outing") this.#need.add(dt / 30);
+    else this.#need.add(friend ? (4 * dt) / ctx.cycle : -dt / (DAYS_TO_LONELY * ctx.cycle));
   }
 }

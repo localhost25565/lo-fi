@@ -1,4 +1,5 @@
 import {
+  Box3,
   type BufferGeometry,
   Color,
   Group,
@@ -9,11 +10,14 @@ import {
   Mesh,
   Plane,
   Quaternion,
-  type Ray,
+  Ray,
+  Sphere,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PORTION } from "../../sim/entities/animal.ts";
+import type { Item } from "../../sim/build/item.ts";
+import { SURFACE_SLOTS } from "../../sim/build/surface.ts";
+import { type Animal, PORTION } from "../../sim/entities/animal.ts";
 import type { Habitat } from "../../sim/habitats/habitat.ts";
 import { Random } from "../../sim/random.ts";
 import { type Detail, paintGradient } from "../kit/paint.ts";
@@ -21,7 +25,7 @@ import { materials } from "../materials.ts";
 import { palette } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { AnimalView } from "./animalView.ts";
-import { type DecorContext, buildDecor } from "./decor.ts";
+import { type DecorParts, buildItem } from "./decor.ts";
 
 /** Where the camera looks and how far it may zoom, in display units. */
 export type Framing = {
@@ -44,6 +48,21 @@ const hidden = new Matrix4().makeScale(0, 0, 0);
 const plane = new Plane();
 const local = new Vector3();
 const UP = new Vector3(0, 1, 0);
+const spin = new Quaternion();
+const axis = new Vector3();
+const box = new Box3();
+const sphere = new Sphere();
+const hit = new Vector3();
+
+/** A placed item drawn on its own because it moves: a ball rolls, a swing swings. */
+type MovingItem = { item: Item; group: Group; shown: Vector3 };
+
+/** A stable number from an item's id, so its look doesn't change when the layout is rebuilt. */
+function seedOf(id: string): number {
+  let hash = 17;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return hash;
+}
 
 /**
  * Draws one habitat in full detail: its scenery (merged into a few meshes),
@@ -68,6 +87,14 @@ export abstract class HabitatView {
   /** Pets whose views are being made (a pet bought or born while the habitat is open). */
   #loading = new Set<string>();
   #disposed = false;
+  /** Room, walls and ground: rebuilt when the surfaces change. */
+  readonly #scenery = new Group();
+  /** Placed items: rebuilt when the layout changes. */
+  readonly #decor = new Group();
+  #moving: MovingItem[] = [];
+  #target: Group;
+  #layoutVersion = -1;
+  #surfaceKey = "";
 
   protected constructor(habitat: Habitat, quality: QualitySettings, displaySize: number) {
     this.habitat = habitat;
@@ -76,6 +103,8 @@ export abstract class HabitatView {
     this.scale = displaySize / Math.max(width, depth);
     this.content.scale.setScalar(this.scale);
     this.root.add(this.content);
+    this.content.add(this.#scenery, this.#decor);
+    this.#target = this.#scenery;
 
     // Food: one instanced mesh for every portion on the floor.
     const size = this.#residentLength() * 0.09;
@@ -109,8 +138,18 @@ export abstract class HabitatView {
   /** True for habitats inside the house (lamps on at night). */
   abstract get indoor(): boolean;
 
-  /** Builds the static scenery. Called once by `init`. */
+  /** Builds the scenery (room, walls, ground) with the habitat's surfaces. Called again when they change. */
   protected abstract buildScenery(detail: Detail, random: Random): void;
+
+  /** Where scenery that isn't merged goes (a tank's water and glass). */
+  protected get scenery(): Group {
+    return this.#scenery;
+  }
+
+  /** True under water (plants sway like water plants). */
+  protected get underwater(): boolean {
+    return false;
+  }
 
   protected get messColor(): number {
     return palette.mess;
@@ -118,7 +157,7 @@ export abstract class HabitatView {
 
   /** Builds the scenery and loads the pets' models (each kind's code on first use). */
   async init(): Promise<this> {
-    this.buildScenery(this.#detail, new Random(this.habitat.id.length * 104729 + 3));
+    this.#syncLayout();
     const views = await Promise.all(
       this.habitat.animals.map((animal) => AnimalView.create(animal, this.#detail)),
     );
@@ -129,17 +168,103 @@ export abstract class HabitatView {
     return this;
   }
 
-  /** Builds every decor piece of the habitat's preset, merged by material. */
-  protected addDecor(context: Omit<DecorContext, "height">): void {
+  /** Rebuilds what the layout changed: the scenery if surfaces changed, the placed items always. */
+  #syncLayout(): void {
+    const layout = this.habitat.layout;
+    if (layout.version === this.#layoutVersion) return;
+    this.#layoutVersion = layout.version;
+    let key = "";
+    for (const slot of SURFACE_SLOTS[this.habitat.kind]) key += `${this.habitat.surface(slot).id},`;
+    if (key !== this.#surfaceKey) {
+      this.#surfaceKey = key;
+      this.#clear(this.#scenery);
+      this.#target = this.#scenery;
+      this.buildScenery(this.#detail, new Random(this.habitat.id.length * 104729 + 3));
+    }
+    this.#clear(this.#decor);
+    this.#moving.length = 0;
+    this.#target = this.#decor;
+    this.#buildDecor();
+    this.#target = this.#scenery;
+  }
+
+  /** Builds every placed item: still ones merged by material, moving ones each on their own. */
+  #buildDecor(): void {
+    const habitat = this.habitat;
     const smooth: BufferGeometry[] = [];
     const faceted: BufferGeometry[] = [];
-    for (const spec of this.habitat.spec.decor) {
-      const parts = buildDecor(spec, { ...context, height: this.habitat.spec.height });
-      smooth.push(...parts.smooth);
-      faceted.push(...parts.faceted);
+    for (const item of habitat.layout.items) {
+      const y = habitat.itemY(item);
+      const parts = buildItem(item.data, {
+        detail: this.#detail,
+        random: new Random(seedOf(item.id)),
+        water: this.underwater,
+        headroom: habitat.spec.height - y,
+      });
+      for (const g of parts.smooth) smooth.push(g.rotateY(item.turn).translate(item.x, y, item.z));
+      for (const g of parts.faceted)
+        faceted.push(g.rotateY(item.turn).translate(item.x, y, item.z));
+      if (parts.moving.smooth.length + parts.moving.faceted.length > 0) {
+        this.#addMoving(item, y, parts.moving);
+      }
     }
     this.addMerged(smooth, materials.smooth);
     this.addMerged(faceted, materials.faceted);
+  }
+
+  #addMoving(item: Item, y: number, parts: DecorParts): void {
+    const group = new Group();
+    const shown = new Vector3(item.x, y, item.z);
+    // A hanging toy swings from its pivot: the top of its stand, or where it hangs.
+    if (!item.body || item.body.spec.type === "hinge") {
+      shown.y = y + (item.data.zone === "floor" ? item.data.size.h : 0);
+    } else {
+      shown.y = item.body.y || y + item.body.radius;
+    }
+    group.position.copy(shown);
+    group.rotation.y = item.turn;
+    const target = this.#target;
+    this.#target = group;
+    this.addMerged(parts.smooth, materials.smooth);
+    this.addMerged(parts.faceted, materials.faceted);
+    this.#target = target;
+    this.#decor.add(group);
+    this.#moving.push({ item, group, shown });
+  }
+
+  /** Moves balls and swings to where the simulation has them, between its last two steps. */
+  #updateMoving(alpha: number): void {
+    for (const moving of this.#moving) {
+      const body = moving.item.body;
+      if (!body) continue;
+      const group = moving.group;
+      if (body.spec.type === "hinge") {
+        group.rotation.z = body.prevAngle + (body.angle - body.prevAngle) * alpha;
+        continue;
+      }
+      const x = body.px + (body.x - body.px) * alpha;
+      const y = body.py + (body.y - body.py) * alpha;
+      const z = body.pz + (body.z - body.pz) * alpha;
+      const dx = x - moving.shown.x;
+      const dz = z - moving.shown.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > 1e-6) {
+        // Rolling: it turns about the axis across its path, by distance over radius.
+        axis.set(dz / distance, 0, -dx / distance);
+        spin.setFromAxisAngle(axis, distance / body.radius);
+        group.quaternion.premultiply(spin);
+      }
+      moving.shown.set(x, y, z);
+      group.position.copy(moving.shown);
+    }
+  }
+
+  /** Disposes the meshes in a group (materials are shared) and empties it. */
+  #clear(group: Group): void {
+    group.traverse((child) => {
+      if (child instanceof Mesh) child.geometry.dispose();
+    });
+    group.clear();
   }
 
   /** Merges static pieces into one mesh: one draw call for all of them. */
@@ -158,10 +283,10 @@ export abstract class HabitatView {
     const merged = mergeGeometries(parts);
     if (!merged) throw new Error(`${this.habitat.name}: could not merge scenery`);
     for (const g of [...geometries, ...parts]) if (g !== merged) g.dispose();
-    const mesh = new Mesh(this.own(merged), material);
+    const mesh = new Mesh(merged, material);
     mesh.castShadow = shadows.cast;
     mesh.receiveShadow = shadows.receive;
-    this.content.add(mesh);
+    this.#target.add(mesh);
     return mesh;
   }
 
@@ -180,6 +305,56 @@ export abstract class HabitatView {
     out.copy(local).divideScalar(this.scale);
     const { width, depth } = this.habitat.spec;
     return Math.abs(out.x) <= width * 0.55 && Math.abs(out.z) <= depth * 0.55;
+  }
+
+  /** The item a ray from the camera points at (its box), nearest first; null for none. */
+  pickItem(ray: Ray): Item | null {
+    const local = this.#localRay(ray);
+    let best: Item | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const item of this.habitat.layout.items) {
+      const { w, d, h } = item.data.size;
+      const quarter = Math.round(item.turn / (Math.PI / 2)) % 2 !== 0;
+      const hw = (quarter ? d : w) / 2 + 0.02;
+      const hd = (quarter ? w : d) / 2 + 0.02;
+      const body = item.body;
+      const y = body?.spec.type === "ball" ? body.y - body.radius : this.habitat.itemY(item);
+      const hanging = item.data.zone === "hang";
+      box.min.set(item.x - hw, hanging ? y - h : y, item.z - hd);
+      box.max.set(item.x + hw, hanging ? y : y + h, item.z + hd);
+      if (!local.intersectBox(box, hit)) continue;
+      const distance = hit.distanceTo(local.origin);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  /** The pet a ray from the camera points at, nearest first; null for none. */
+  pickAnimal(ray: Ray): Animal | null {
+    const local = this.#localRay(ray);
+    let best: Animal | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const animal of this.habitat.animals) {
+      if (animal.away) continue;
+      const length = animal.breed.length * animal.size;
+      sphere.center.set(animal.position.x, animal.position.y + length * 0.3, animal.position.z);
+      sphere.radius = length * 0.6;
+      if (!local.intersectSphere(sphere, hit)) continue;
+      const distance = hit.distanceTo(local.origin);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = animal;
+      }
+    }
+    return best;
+  }
+
+  #localRay(ray: Ray): Ray {
+    const local = new Ray(ray.origin.clone().divideScalar(this.scale), ray.direction.clone());
+    return local;
   }
 
   /** How wide the habitat is on screen, in display units (the camera keeps most of it in view). */
@@ -222,7 +397,12 @@ export abstract class HabitatView {
     if (this.animals.length + this.#loading.size !== this.habitat.animals.length) {
       this.#syncAnimals();
     }
-    for (const view of this.animals) view.update(alpha, dt, time);
+    this.#syncLayout();
+    this.#updateMoving(alpha);
+    for (const view of this.animals) {
+      view.mesh.visible = !view.animal.away;
+      view.update(alpha, dt, time);
+    }
 
     // Food: one instance per portion, sized by what's left.
     let count = 0;
@@ -263,6 +443,8 @@ export abstract class HabitatView {
   dispose(): void {
     this.#disposed = true;
     for (const view of this.animals) view.dispose();
+    this.#clear(this.#scenery);
+    this.#clear(this.#decor);
     for (const item of this.#disposables) item.dispose();
     this.#disposables.length = 0;
     this.#food.dispose();

@@ -42,8 +42,27 @@ export type Breeding = {
 };
 
 export type TraitSettings = {
-  /** Needs to run about every day (dogs). `perDay`: how many times a day it needs a good run. */
-  exercise?: { perDay: number };
+  /**
+   * Needs exercise every day (dogs). `perDay`: how many good runs or walks a
+   * day it needs; `yard`: how much of that running about in a yard can give
+   * (the rest needs walks).
+   */
+  exercise?: { perDay: number; yard: number };
+  /**
+   * Its coat needs brushing about every `days` game days, or it mats and gets
+   * dirty. `sheds`: how much loose fur an unbrushed coat leaves about a day.
+   */
+  grooming?: { days: number; sheds?: number };
+  /** Gets bored without toys to play with: toys meet its fun need, lasting about `days`. */
+  enrichment?: { days: number };
+  /** Needs to scratch (cats): a scratching post or cat tree, about every `days`. */
+  scratching?: { days: number };
+  /** Needs places to hide (fish): plants, caves and wood. */
+  cover?: { days: number };
+  /** Needs time out of its cage every day (birds), lasting about `days`. */
+  outings?: { days: number };
+  /** Panics in the dark ("night frights"): sleeps badly without a night light. */
+  nightFrights?: boolean;
   /** A flock or social animal: needs another animal of this kind in its habitat. */
   company?: { with: Kind };
   /** Lives in water: needs clean water at the right temperature (°C). */

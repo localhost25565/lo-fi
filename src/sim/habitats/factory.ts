@@ -25,12 +25,12 @@ export function createHabitat(
 
 /** Remakes a saved habitat (without its pets): layout and size come from content, by id. */
 export function habitatFromJSON(json: HabitatJSON): Habitat {
+  // Its items (gear included) come from the save, not the preset.
   const habitat = createHabitat(
     json.id,
     findPreset(json.preset),
     habitatSize(json.size),
     json.name,
-    { heater: json.heater ?? false, filter: json.filter ?? false },
   );
   if (habitat.kind !== json.kind) throw new Error(`habitat ${json.id} isn't a ${json.kind}`);
   habitat.restore(json);

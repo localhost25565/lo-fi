@@ -15,7 +15,7 @@ export class Cage extends Habitat {
   }
 
   override randomSpot(animal: Animal, random: Random, out: Vec3): Vec3 {
-    const perches = this.spec.perches ?? [];
+    const perches = this.perches;
     if (animal.breed.moves === "flies" && perches.length > 0 && random.chance(0.65)) {
       const perch = random.pick(perches);
       const along = random.range(-perch.length / 2, perch.length / 2) * 0.8;

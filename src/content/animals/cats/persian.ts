@@ -12,14 +12,19 @@ export const persian: Breed = {
   mess: 0.15,
   space: { unit: "m²", min: 10, comfortable: 15 },
   needsFeatures: ["indoors"],
-  traits: {},
+  traits: {
+    grooming: { days: 1, sheds: 0.06 },
+    enrichment: { days: 2.5 },
+    scratching: { days: 1.5 },
+  },
   price: 200,
   growth: { adultAge: 5, birthSize: 0.3 },
   breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 5 },
   care: [
     "Its long coat needs brushing every day, or it mats.",
     "Its flat face means daily eye cleaning, and care in hot weather.",
-    "A calm indoor cat that needs a clean litter box.",
+    "Needs a scratching post: scratching is natural and keeps claws healthy.",
+    "A calm indoor cat that still needs play, and a clean litter box.",
   ],
 };
 

@@ -125,7 +125,33 @@ export const palette = {
 
   // Neutrals
   ink: 0x3c3a40,
+
+  // Surfaces the player can choose (wallpapers, floors, ground, cage lining)
+  sage: 0xd6e3c8,
+  sageDeep: 0xbccfaa,
+  skyWall: 0xd3e6f2,
+  skyWallDeep: 0xb5d1e6,
+  roseWall: 0xf4dad9,
+  roseWallDeep: 0xe6bfc0,
+  pine: 0xe3c08f,
+  pineDeep: 0xcfa572,
+  tile: 0xeef0ee,
+  tileDeep: 0xcfd6d6,
+  clover: 0x86c07a,
+  cloverLight: 0xb6dc98,
+  paper: 0xf7f4ec,
+  kraft: 0xd8b48a,
+  kraftDeep: 0xbf9668,
   white: 0xffffff,
 } as const;
 
 export type PaletteColor = keyof typeof palette;
+
+/** A surface's two colors (content names palette colors by name), as hex. */
+export function surfaceColors(colors: { deep: string; light: string }): {
+  bottom: number;
+  top: number;
+} {
+  const get = (name: string): number => palette[name as PaletteColor] ?? palette.cream;
+  return { bottom: get(colors.deep), top: get(colors.light) };
+}

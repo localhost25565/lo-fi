@@ -1,22 +1,27 @@
+import { itemData } from "../../content/items/index.ts";
+import { defaultSurface, surfaceData } from "../../content/surfaces/index.ts";
+import type { Item, ItemData, ItemJSON } from "../build/item.ts";
+import { makeItem } from "../build/item.ts";
+import { Layout } from "../build/layout.ts";
+import { type Room, footprintOf, inside, snap } from "../build/placement.ts";
+import type { SurfaceData, SurfaceSlot } from "../build/surface.ts";
 import type { Animal } from "../entities/animal.ts";
 import type { Breed, Feature, SizeUnit } from "../entities/breed.ts";
 import { Food } from "../entities/food.ts";
+import { PhysicsWorld } from "../physics/physicsWorld.ts";
 import type { Random } from "../random.ts";
 import type { StepContext } from "../step.ts";
 import { type Vec3, setVec3 } from "../vec.ts";
 
 export type HabitatKind = "house" | "yard" | "cage" | "tank";
 
-/** A placeholder decor piece: an item id the view knows how to draw, and where it sits. */
-export type DecorSpec = {
+/** An item in a preset's starting layout: its id (content/items/) and where it sits. */
+export type PresetItem = {
   item: string;
   x: number;
   z: number;
-  y?: number;
   /** Turn around the vertical axis, in radians. */
   turn?: number;
-  /** Size multiplier. Default: 1. */
-  scale?: number;
 };
 
 /** A perch in a cage: a bar along x, centered on (x, y, z). */
@@ -37,9 +42,10 @@ export type HabitatSize = {
 };
 
 /**
- * A habitat layout (content/habitats/presets.ts): decor and resting spot,
- * positioned for the preset's own width, depth and height. A habitat of
- * another size spreads the layout out to fit.
+ * A habitat's starting layout (content/habitats/presets.ts): items and a
+ * resting spot (used when no item offers one), positioned for the preset's own
+ * width and depth. A habitat of another size spreads the layout out to fit.
+ * After that, the layout is the player's (build mode).
  */
 export type HabitatPreset = {
   id: string;
@@ -50,12 +56,11 @@ export type HabitatPreset = {
   width: number;
   depth: number;
   height: number;
-  decor: readonly DecorSpec[];
+  items: readonly PresetItem[];
   rest: Vec3;
-  perches?: readonly Perch[];
 };
 
-/** A habitat's layout at its current size. Sizes in meters. */
+/** A habitat's size and fallback resting spot at its current size. Sizes in meters. */
 export type HabitatSpec = {
   name: string;
   /** Size in the kind's unit: floor area (m²), or gallons for tanks. */
@@ -63,10 +68,8 @@ export type HabitatSpec = {
   width: number;
   depth: number;
   height: number;
-  decor: readonly DecorSpec[];
-  /** Where pets sleep (a dog house, a cat bed, a high perch, a plant in a tank). */
+  /** Where pets sleep when no item offers them a bed. */
   rest: Vec3;
-  perches?: readonly Perch[];
 };
 
 export type HousingCheck =
@@ -92,16 +95,19 @@ export type HabitatJSON = {
   food?: number[];
   /** Where it sits on the home map (hex cell q, r). */
   at?: [number, number];
-  heater?: boolean;
-  filter?: boolean;
+  /** Placed items (save version 3 on). */
+  items: ItemJSON[];
+  /** Surfaces other than the defaults (slot → surface id). */
+  surfaces?: Partial<Record<SurfaceSlot, string>>;
+  /** Tanks: ammonia, nitrite and nitrate (ppm), and how cycled the filter is, when not the defaults. */
+  water?: number[];
 };
 
-/** Lays a preset out at a size: spreads positions to fit; things get a little bigger in bigger homes. */
+/** A habitat's size and fallback resting spot at a size (positions spread to fit). */
 export function layOut(preset: HabitatPreset, size: HabitatSize, name: string): HabitatSpec {
   const sx = size.width / preset.width;
   const sy = size.height / preset.height;
   const sz = size.depth / preset.depth;
-  const grow = Math.sqrt(Math.min(sx, sz));
   return {
     name,
     size: size.size,
@@ -109,24 +115,34 @@ export function layOut(preset: HabitatPreset, size: HabitatSize, name: string): 
     depth: size.depth,
     height: size.height,
     rest: { x: preset.rest.x * sx, y: preset.rest.y * sy, z: preset.rest.z * sz },
-    decor: preset.decor.map((d) => {
-      const spec: DecorSpec = { ...d, x: d.x * sx, z: d.z * sz };
-      if (d.y !== undefined) spec.y = d.y * sy;
-      if (grow !== 1) spec.scale = (d.scale ?? 1) * grow;
-      return spec;
-    }),
-    perches: preset.perches?.map((p) => ({
-      x: p.x * sx,
-      y: p.y * sy,
-      z: p.z * sz,
-      length: p.length * sx,
-    })),
   };
 }
 
+/** A preset's starting items at a size, as saved items with fresh ids (new habitats, old saves). */
+export function presetItems(
+  habitatId: string,
+  preset: HabitatPreset,
+  size: HabitatSize,
+  lookup: (id: string) => ItemData = itemData,
+): ItemJSON[] {
+  const layout = new Layout(habitatId);
+  const sx = size.width / preset.width;
+  const sz = size.depth / preset.depth;
+  for (const spot of preset.items) {
+    layout.add(
+      makeItem(layout.newId(), lookup(spot.item), spot.x * sx, spot.z * sz, spot.turn ?? 0),
+    );
+  }
+  return layout.toJSON().items;
+}
+
+/** Pets push balls as if they were a circle this share of their length across. */
+const PUSH_RADIUS = 0.3;
+
 /**
- * A place pets live: its size, conditions (temperature, cleanliness), the pets
- * in it and the food on its floor. Subclasses say what kind of home it is.
+ * A place pets live: its size, conditions (temperature, cleanliness), its
+ * layout (placed items and surfaces, with physics for toys that move), the
+ * pets in it and the food on its floor. Subclasses say what kind of home it is.
  */
 export class Habitat {
   readonly id: string;
@@ -139,9 +155,15 @@ export class Habitat {
   readonly animals: Animal[] = [];
   /** The food pool: inactive slots are free. */
   readonly food: Food[] = [];
-  /** 0 (spotless) to 1 (filthy). */
+  /** What's placed here: items and surfaces. */
+  readonly layout: Layout;
+  /** Balls that roll and toys that swing. */
+  readonly physics = new PhysicsWorld();
+  /** 0 (spotless) to 1 (filthy). In a tank: waste on the bottom. */
   dirt = 0;
   #dirtyShown = false;
+  #seenLayout = -1;
+  #perches: Perch[] = [];
 
   constructor(id: string, preset: HabitatPreset, size: HabitatSize, name = preset.name) {
     if (preset.kind !== size.kind) throw new Error(`${preset.id} doesn't fit a ${size.kind} size`);
@@ -151,6 +173,8 @@ export class Habitat {
     this.#name = name;
     this.spec = layOut(preset, size, name);
     for (let i = 0; i < MAX_FOOD; i++) this.food.push(new Food());
+    this.layout = new Layout(id);
+    this.layout.restore({ items: presetItems(id, preset, size) }, itemData);
   }
 
   /** Its size tier (content/habitats/sizes.ts). */
@@ -158,17 +182,22 @@ export class Habitat {
     return this.#sizeTier;
   }
 
-  /** Upgrades it to a bigger size: the layout spreads out, food and pets stay inside. */
+  /** Upgrades it to a bigger size: items spread out, food and pets stay inside. */
   resize(size: HabitatSize): void {
     if (size.kind !== this.kind) throw new Error(`${this.name} can't become a ${size.name}`);
+    const sx = size.width / this.spec.width;
+    const sz = size.depth / this.spec.depth;
     this.#sizeTier = size;
-    this.relayOut();
+    this.spec = layOut(this.preset, size, this.#name);
+    const room = this.room;
+    for (const item of this.layout.items) {
+      const spot = snap(room, item.data, item.x * sx, item.z * sz, item.turn);
+      const shape = footprintOf(item.data, spot.x, spot.z, spot.turn);
+      if (inside(room, shape)) item.moveTo(spot.x, spot.z, spot.turn);
+      else item.moveTo(item.x * sx, item.z * sz, item.turn);
+    }
+    this.layout.touch();
     for (const food of this.food) if (food.active) this.keepFoodInside(food);
-  }
-
-  /** Works out the layout again (after a resize, or new gear). */
-  protected relayOut(): void {
-    this.spec = layOut(this.preset, this.#sizeTier, this.#name);
   }
 
   get kind(): HabitatKind {
@@ -191,14 +220,75 @@ export class Habitat {
     return [];
   }
 
+  /** The space items go in, for placement rules. */
+  get room(): Room {
+    return { kind: this.kind, width: this.spec.width, depth: this.spec.depth, radius: 0 };
+  }
+
+  /** The surface in a slot (the default unless the player chose another). */
+  surface(slot: SurfaceSlot): SurfaceData {
+    const id = this.layout.surface(slot);
+    return id ? surfaceData(id) : defaultSurface(this.kind, slot);
+  }
+
+  /** Height an item sits at: the floor, or mounted part way up (perches, wall and hanging items). */
+  itemY(item: Item): number {
+    const mount = item.data.mountAt;
+    return mount === undefined
+      ? this.floorY
+      : this.floorY + mount * (this.spec.height - this.floorY);
+  }
+
+  /** Perches birds can stand on: from perch items, worked out again when the layout changes. */
+  get perches(): readonly Perch[] {
+    this.syncLayout();
+    return this.#perches;
+  }
+
+  /** Works out what depends on the layout, once after each change (perches, physics, gear). */
+  protected syncLayout(): void {
+    if (this.#seenLayout === this.layout.version) return;
+    this.#seenLayout = this.layout.version;
+    this.#perches = [];
+    for (const item of this.layout.items) {
+      const perch = item.data.perch;
+      if (!perch) continue;
+      const quarter = Math.round(item.turn / (Math.PI / 2)) % 2 !== 0;
+      if (quarter) continue; // perches run along x
+      this.#perches.push({
+        x: item.x,
+        y: this.itemY(item) + perch.y,
+        z: item.z,
+        length: item.data.size.w,
+      });
+    }
+    const room = this.room;
+    this.physics.setBounds(room.width / 2, room.depth / 2, room.radius, this.floorY);
+    this.physics.setItems(this.layout.items);
+    this.layoutChanged();
+  }
+
+  /** Subclasses work out their own layout-dependent things (a tank's gear). */
+  protected layoutChanged(): void {}
+
   /** Temperature in °C. */
   temperature(_daylight: number): number {
     return 21;
   }
 
+  /** How dirty it is, 0 to 1: what the player sees and cleans (a tank adds its water). */
+  get soiling(): number {
+    return this.dirt;
+  }
+
   /** 1 is spotless, 0 is filthy. */
   get cleanliness(): number {
-    return 1 - this.dirt;
+    return 1 - this.soiling;
+  }
+
+  /** Water quality for pets that live in water: 1 clean, 0 foul. */
+  get waterQuality(): number {
+    return this.cleanliness;
   }
 
   /** Height of the floor pets walk on and food lands on. */
@@ -306,10 +396,61 @@ export class Habitat {
     if (amount > 0) this.dirt = Math.max(0, this.dirt - amount);
   }
 
-  /** Where a pet sleeps. */
+  /** The item pets of this kind sleep on, if any (the first placed). */
+  restItem(animal: Animal): Item | null {
+    for (const item of this.layout.items) {
+      if (item.data.rests?.includes(animal.breed.kind)) return item;
+    }
+    return null;
+  }
+
+  /** Where a pet sleeps: on an item made for it (a bed, a high perch, a cave), or the layout's spot. */
   restSpot(animal: Animal, out: Vec3): Vec3 {
-    const r = this.spec.rest;
-    return this.keepInside(animal, setVec3(out, r.x, r.y, r.z));
+    const item = this.restItem(animal);
+    if (item) {
+      setVec3(out, item.x, this.itemY(item) + (item.data.perch?.y ?? 0), item.z);
+      if (animal.breed.moves === "swims") out.y += item.data.size.h * 0.5;
+    } else {
+      const r = this.spec.rest;
+      setVec3(out, r.x, r.y, r.z);
+    }
+    return this.keepInside(animal, out);
+  }
+
+  /**
+   * Where a pet goes to use an item: beside it, facing it (a scratching post),
+   * on it (a perch, a swing), or at a rolling ball.
+   */
+  useSpot(animal: Animal, item: Item, out: Vec3): Vec3 {
+    const body = item.body;
+    const data = item.data;
+    const y = this.itemY(item);
+    if (body?.spec.type === "ball") {
+      setVec3(out, body.x, this.floorY, body.z);
+    } else if (data.zone === "perch") {
+      setVec3(out, item.x, y + (data.perch?.y ?? 0), item.z);
+    } else if (data.zone === "hang") {
+      const drop = body?.spec.type === "hinge" ? body.spec.length : data.size.h;
+      setVec3(out, item.x, y - drop, item.z + data.size.d * 0.6);
+    } else if (data.zone === "wall") {
+      setVec3(out, item.x, this.floorY, item.z + data.size.d / 2 + animal.breed.length * 0.5);
+    } else {
+      // Beside it, on the side the pet comes from.
+      let dx = animal.position.x - item.x;
+      let dz = animal.position.z - item.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1e-6) {
+        dx /= dist;
+        dz /= dist;
+      } else {
+        dx = 0;
+        dz = 1;
+      }
+      const reach = Math.max(data.size.w, data.size.d) / 2 + animal.breed.length * 0.35;
+      const up = animal.breed.moves === "walks" ? 0 : data.size.h * 0.5;
+      setVec3(out, item.x + dx * reach, this.floorY + up, item.z + dz * reach);
+    }
+    return this.keepInside(animal, out);
   }
 
   /** A random place for a pet to go (walkers stay on the floor). */
@@ -331,12 +472,13 @@ export class Habitat {
     const hd = Math.max(0, this.spec.depth / 2 - margin);
     point.x = clamp(point.x, -hw, hw);
     point.z = clamp(point.z, -hd, hd);
-    if (animal.breed.moves === "walks") point.y = this.floorY;
+    if (animal.breed.moves === "walks") point.y = Math.max(this.floorY, point.y);
     return point;
   }
 
-  /** Moves food and mess, spoils old food. Runs every simulation step. */
+  /** Moves food, toys and pets; spoils old food. Runs every simulation step. */
   step(dt: number, ctx: StepContext): void {
+    this.syncLayout();
     for (const food of this.food) {
       if (!food.active) continue;
       food.age += dt;
@@ -347,6 +489,23 @@ export class Habitat {
       }
     }
     for (const animal of this.animals) animal.step(dt, ctx);
+    if (this.physics.hasBodies) {
+      // Pets on the floor push the balls they walk into.
+      this.physics.clearPushers();
+      for (const animal of this.animals) {
+        if (!animal.alive || animal.away || animal.breed.moves !== "walks") continue;
+        const p = animal.position;
+        const q = animal.previous;
+        this.physics.addPusher(
+          p.x,
+          p.z,
+          animal.breed.length * animal.size * PUSH_RADIUS,
+          (p.x - q.x) / dt,
+          (p.z - q.z) / dt,
+        );
+      }
+      this.physics.step(dt);
+    }
   }
 
   /** Food sinks in water; on land it just lies there. */
@@ -356,16 +515,25 @@ export class Habitat {
   updateNeeds(dt: number, ctx: StepContext): void {
     let mess = 0;
     for (const animal of this.animals) {
-      if (animal.alive) mess += animal.breed.mess * this.messScale(animal);
+      if (animal.alive && !animal.away) mess += animal.breed.mess * this.messScale(animal);
     }
     this.dirt = Math.min(1, this.dirt + (mess / ctx.cycle) * dt);
+    this.updateConditions(dt, ctx);
     for (const animal of this.animals) animal.updateNeeds(dt, ctx);
 
-    const dirty = this.dirt > DIRT_NOTICE;
+    const dirty = this.soiling > DIRT_NOTICE;
     if (dirty !== this.#dirtyShown) {
       this.#dirtyShown = dirty;
       ctx.events.push({ type: "habitat", habitatId: this.id, name: this.name, dirty });
     }
+  }
+
+  /** Subclasses update their conditions (a tank's water chemistry). */
+  protected updateConditions(_dt: number, _ctx: StepContext): void {}
+
+  /** Adds dirt (a shedding coat leaves fur about). */
+  soil(amount: number): void {
+    if (amount > 0) this.dirt = Math.min(1, this.dirt + amount);
   }
 
   /**
@@ -373,7 +541,8 @@ export class Habitat {
    * 2 something is harming a pet, 3 a pet is sick or dying.
    */
   get attention(): number {
-    let level = this.dirt > DIRT_HARM ? 2 : this.dirt > DIRT_NOTICE ? 1 : 0;
+    const soiling = this.soiling;
+    let level = soiling > DIRT_HARM ? 2 : soiling > DIRT_NOTICE ? 1 : 0;
     for (const animal of this.animals) level = Math.max(level, animal.signLevel);
     return level;
   }
@@ -386,12 +555,15 @@ export class Habitat {
   }
 
   toJSON(): HabitatJSON {
+    const layout = this.layout.toJSON();
     const json: HabitatJSON = {
       id: this.id,
       kind: this.kind,
       preset: this.preset.id,
       size: this.#sizeTier.id,
+      items: layout.items,
     };
+    if (layout.surfaces) json.surfaces = layout.surfaces;
     if (this.#name !== this.preset.name) json.name = this.#name;
     if (this.dirt !== 0) json.dirt = this.dirt;
     const food: number[] = [];
@@ -403,8 +575,8 @@ export class Habitat {
 
   /** Restores the saved state onto a freshly made habitat. */
   restore(json: HabitatJSON): void {
+    this.layout.restore({ items: json.items, surfaces: json.surfaces }, itemData);
     this.dirt = json.dirt ?? 0;
-    this.#dirtyShown = this.dirt > DIRT_NOTICE;
     const food = json.food ?? [];
     for (let i = 0, slot = 0; i + 4 < food.length && slot < this.food.length; i += 5, slot++) {
       const f = this.food[slot] as Food;
@@ -412,6 +584,7 @@ export class Habitat {
       f.age = food[i + 4] ?? 0;
     }
     this.cell = { q: json.at?.[0] ?? 0, r: json.at?.[1] ?? 0 };
+    this.#dirtyShown = this.soiling > DIRT_NOTICE;
   }
 }
 

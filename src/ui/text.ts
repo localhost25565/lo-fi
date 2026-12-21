@@ -107,15 +107,21 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   name: "Please pick another name",
   full: "No room left",
   "too-small": "Needs a bigger home",
-  "wrong-home": "Can't live here",
+  "wrong-home": "Not for this home",
   "wrong-unit": "Can't live here",
   biggest: "Already the biggest size",
-  "has-gear": "Already installed",
+  "has-gear": "Already have it",
   "not-tank": "For tanks only",
   "not-sick": "Only for a sick pet",
   "none-left": "None left: buy some in the shop",
   "not-ready": "Level up to add a habitat",
   cell: "Pick a free spot next to your home",
+  outside: "Doesn't fit there",
+  overlap: "Something's in the way",
+  unwell: "Too unwell: let it rest",
+  busy: "Out right now",
+  baby: "Too young yet",
+  "not-needed": "Not needed now",
   unknown: "Something went wrong",
 };
 
@@ -208,6 +214,11 @@ export const NEED_NAME: Record<NeedId, string> = {
   exercise: "Exercise",
   company: "Company",
   space: "Space",
+  grooming: "Grooming",
+  fun: "Play",
+  scratch: "Scratching",
+  cover: "Hiding places",
+  outing: "Time out",
 };
 
 export const NEED_ICON: Record<NeedId, IconName> = {
@@ -219,6 +230,11 @@ export const NEED_ICON: Record<NeedId, IconName> = {
   exercise: "zap",
   company: "users",
   space: "maximize",
+  grooming: "brush",
+  fun: "smile",
+  scratch: "claw",
+  cover: "leaf",
+  outing: "doorOpen",
 };
 
 export const KIND_ICON: Record<Kind, IconName> = {
@@ -244,6 +260,11 @@ const NEED_WORDS: Record<NeedId, [string, string, string, string, string]> = {
   exercise: ["Restless", "Wants a run", "Exercised", "Exercised", "Exercised"],
   company: ["Lonely", "A bit lonely", "Has company", "Has company", "Has company"],
   space: ["Cramped", "Cramped", "Roomy", "Roomy", "Roomy"],
+  grooming: ["Matted coat", "Needs brushing", "Groomed", "Groomed", "Groomed"],
+  fun: ["Bored", "Getting bored", "Entertained", "Entertained", "Entertained"],
+  scratch: ["Needs to scratch", "Wants to scratch", "Scratched", "Scratched", "Scratched"],
+  cover: ["Stressed: no cover", "Wants to hide", "Feels safe", "Feels safe", "Feels safe"],
+  outing: ["Cooped up", "Wants out", "Had time out", "Had time out", "Had time out"],
 };
 
 /** A need's status in a word or two ("Getting hungry", "Overfed"). */
@@ -313,6 +334,16 @@ export function signMessage(names: readonly string[], need: NeedId, low: boolean
       return `${who} ${g.is} lonely.`;
     case "space":
       return `${who} ${g.is} cramped.`;
+    case "grooming":
+      return `${who} ${g.needs} brushing.`;
+    case "fun":
+      return `${who} ${g.is} getting bored. Toys help.`;
+    case "scratch":
+      return `${who} ${g.needs} something to scratch.`;
+    case "cover":
+      return `${who} ${g.needs} plants or a cave to hide in.`;
+    case "outing":
+      return `${who} ${g.needs} time out of the cage.`;
   }
 }
 
@@ -360,6 +391,11 @@ const CAUSE: Record<NeedId, string> = {
   exercise: "not enough exercise",
   company: "loneliness",
   space: "too little space",
+  grooming: "a matted coat",
+  fun: "boredom",
+  scratch: "nothing to scratch",
+  cover: "nowhere to hide",
+  outing: "being cooped up",
 };
 
 /** A habitat's size, in its own units ("90 m²", "5 gal (19 L)"). */

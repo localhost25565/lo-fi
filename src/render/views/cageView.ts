@@ -4,7 +4,7 @@ import type { Random } from "../../sim/random.ts";
 import { type Detail, paintSolid } from "../kit/paint.ts";
 import { roundedBox } from "../kit/shapes.ts";
 import { materials } from "../materials.ts";
-import { palette } from "../palette.ts";
+import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
 import { room } from "./houseView.ts";
@@ -43,8 +43,8 @@ export class CageView extends HabitatView {
     return true;
   }
 
-  protected buildScenery(detail: Detail, random: Random): void {
-    const { width, depth, height, perches = [] } = this.habitat.spec;
+  protected buildScenery(detail: Detail, _random: Random): void {
+    const { width, depth, height } = this.habitat.spec;
     this.addMerged(room(width * 2.6, depth * 2.6, height * 1.6, detail), materials.smooth, {
       cast: false,
       receive: true,
@@ -55,10 +55,14 @@ export class CageView extends HabitatView {
         bottom: palette.mint,
         top: palette.mint,
       }).translate(0, -0.1, 0),
-      roundedBox(width, 0.012, depth, 0.004, detail, {
-        bottom: palette.sand,
-        top: palette.sand,
-      }).translate(0, -0.01, 0),
+      roundedBox(
+        width,
+        0.012,
+        depth,
+        0.004,
+        detail,
+        surfaceColors(this.habitat.surface("lining").colors),
+      ).translate(0, -0.01, 0),
     ];
     // Wire bars: back and sides, plus a frame around the top. The front is open.
     const spacing = 0.07;
@@ -82,17 +86,6 @@ export class CageView extends HabitatView {
     ] as const) {
       parts.push(bar(a, b, 0.008, palette.cream));
     }
-    for (const perch of perches) {
-      parts.push(
-        bar(
-          new Vector3(perch.x - perch.length / 2, perch.y - 0.012, perch.z),
-          new Vector3(perch.x + perch.length / 2, perch.y - 0.012, perch.z),
-          0.012,
-          palette.bark,
-        ),
-      );
-    }
     this.addMerged(parts, materials.smooth);
-    this.addDecor({ detail, random, water: false });
   }
 }

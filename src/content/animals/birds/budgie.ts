@@ -13,14 +13,19 @@ export const budgie: Breed = {
   mess: 0.15,
   space: { unit: "m²", min: 0.25, comfortable: 0.4 },
   needsFeatures: ["perches"],
-  traits: { company: { with: "bird" } },
+  traits: {
+    company: { with: "bird" },
+    enrichment: { days: 1.5 },
+    outings: { days: 1 },
+  },
   price: 40,
   growth: { adultAge: 3, birthSize: 0.5 },
   breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
   care: [
     "A flock bird: happiest in pairs, or with lots of daily attention.",
+    "Needs time out of the cage every day, in a safe room.",
     "Needs a varied diet, not seeds only.",
-    "Likes toys to chew and climb.",
+    "Likes toys to chew and climb, and swings.",
   ],
 };
 

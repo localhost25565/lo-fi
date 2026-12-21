@@ -1,6 +1,18 @@
-/** Every need the prototype knows. Traits add their own (exercise, company, water…). */
+/** Every need the game knows. Traits add their own (exercise, company, water, grooming…). */
 export type NeedId =
-  "food" | "rest" | "clean" | "water" | "warmth" | "exercise" | "company" | "space";
+  | "food"
+  | "rest"
+  | "clean"
+  | "water"
+  | "warmth"
+  | "exercise"
+  | "company"
+  | "space"
+  | "grooming"
+  | "fun"
+  | "scratch"
+  | "cover"
+  | "outing";
 
 /** How a need is doing, from fine to harmful. */
 export type NeedLevel = "ok" | "notice" | "harm";

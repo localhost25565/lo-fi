@@ -1,4 +1,5 @@
 import type { Animal } from "../entities/animal.ts";
+import type { NeedId } from "../entities/need.ts";
 import type { StepContext } from "../step.ts";
 
 /**
@@ -12,6 +13,11 @@ export class Trait {
 
   /** Updates this trait's needs, a few times a second. */
   update(_animal: Animal, _dt: number, _ctx: StepContext): void {}
+
+  /** The need this trait adds that items meet (toys, scratching posts, plants), if any. */
+  get itemNeed(): NeedId | null {
+    return null;
+  }
 
   /** True if the animal wants a run now (a trait can make it more active). */
   wantsToRun(_animal: Animal): boolean {

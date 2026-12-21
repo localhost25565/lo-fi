@@ -92,15 +92,32 @@ export function runUntil(
 /** Every breed id. */
 export const ALL_BREEDS = Object.keys(BREEDS);
 
-/** A good carer for every habitat: the right amount of food when hungry, a clean home. */
+/**
+ * A good carer for one pet: the right amount of food when hungry, a clean
+ * home and water, brushing, walks and time out when they're wanted.
+ */
+export function goodCare(world: World, habitat: Habitat, pet: Animal): void {
+  if (pet.alive && !pet.away && pet.food.value < 0.5 && habitat.foodLeft === 0) {
+    world.feed(habitat.id, pet.position.x, pet.position.z);
+    world.feed(habitat.id, pet.position.x, pet.position.z);
+  }
+  homeCare(world, habitat);
+  if ((pet.need("grooming")?.value ?? 1) < 0.5) world.brush(pet.id, 1);
+  const out = pet.need("exercise") ?? pet.need("outing");
+  if (out && out.value < 0.4 && (pet.need("outing") || habitat.kind === "yard"))
+    world.takeOut(pet.id);
+}
+
+/** Cleans a home that's getting dirty, and changes a tank's water when it needs it. */
+export function homeCare(world: World, habitat: Habitat): void {
+  if (habitat.dirt > 0.2) world.clean(habitat.id, 100);
+  if (habitat instanceof Tank && habitat.waterQuality < 0.8) world.changeWater(habitat.id);
+}
+
+/** A good carer for every pet in every habitat. */
 export function careForAll(world: World): void {
   for (const habitat of world.habitats) {
-    for (const pet of habitat.animals) {
-      if (pet.alive && pet.food.value < 0.5 && habitat.foodLeft === 0) {
-        world.feed(habitat.id, pet.position.x, pet.position.z);
-        world.feed(habitat.id, pet.position.x, pet.position.z);
-      }
-    }
-    if (habitat.dirt > 0.2) world.clean(habitat.id, 100);
+    for (const pet of habitat.animals) goodCare(world, habitat, pet);
+    homeCare(world, habitat);
   }
 }

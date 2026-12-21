@@ -4,7 +4,7 @@ import type { Random } from "../../sim/random.ts";
 import { type Detail, paintGradient, varyFaces } from "../kit/paint.ts";
 import { bush, pineTree, rock, roundedBox } from "../kit/shapes.ts";
 import { materials } from "../materials.ts";
-import { palette } from "../palette.ts";
+import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
 
@@ -32,7 +32,8 @@ export class YardView extends HabitatView {
     const { width, depth } = this.habitat.spec;
     const ground = new CircleGeometry(Math.max(width, depth) * 1.1, 12 + detail * 6).toNonIndexed();
     ground.rotateX(-Math.PI / 2);
-    paintGradient(ground, { bottom: palette.grass, top: palette.grass });
+    const grass = surfaceColors(this.habitat.surface("ground").colors);
+    paintGradient(ground, { bottom: grass.top, top: grass.top });
     varyFaces(ground, 0.035, () => random.next());
     this.addMerged([ground], materials.faceted, { cast: false, receive: true });
 
@@ -79,6 +80,5 @@ export class YardView extends HabitatView {
       nature.push(piece.translate(x, 0, z));
     }
     this.addMerged(nature, materials.faceted);
-    this.addDecor({ detail, random, water: false });
   }
 }

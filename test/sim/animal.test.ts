@@ -4,18 +4,14 @@ import type { Animal } from "../../src/sim/entities/animal.ts";
 import type { LifeState } from "../../src/sim/entities/entity.ts";
 import type { Habitat } from "../../src/sim/habitats/habitat.ts";
 import type { World } from "../../src/sim/world.ts";
-import { ALL_BREEDS, breed, petWorld, run, runUntil } from "./helpers.ts";
+import { ALL_BREEDS, breed, goodCare, petWorld, run, runUntil } from "./helpers.ts";
 
 /** Drops `portions` of food right where the pet is. */
 function feedAt(world: World, habitat: Habitat, pet: Animal, portions: number): void {
   for (let i = 0; i < portions; i++) world.feed(habitat.id, pet.position.x, pet.position.z);
 }
 
-/** Feeds and cleans like a good carer: the right amount when hungry, a clean home. */
-function care(world: World, habitat: Habitat, pet: Animal): void {
-  if (pet.food.value < 0.5 && habitat.foodLeft === 0) feedAt(world, habitat, pet, 2);
-  if (habitat.dirt > 0.2) world.clean(habitat.id, 100);
-}
+const care = goodCare;
 
 describe("needs over time", () => {
   test("a pet gets hungry at its breed's pace, faster for more meals a day", () => {
@@ -138,7 +134,7 @@ describe("sickness and recovery", () => {
     expect(states).not.toContain("dead");
   });
 
-  test("fish sick from dirty water recover after the tank is cleaned", () => {
+  test("fish sick from dirty water recover after cleaning and water changes", () => {
     const { world, habitat, pets } = petWorld(["goldfish"], { filter: false });
     const pet = pets[0]!;
     const took = runUntil(
