@@ -80,6 +80,17 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
   sickness, no death, no allowance. Pets only change while the player can see them and act, which keeps the
   "warning signs first" rule fair.
 
+### Where pets come from
+
+- **The shop:** players buy new pets in the shop, with their allowance.
+- **Shelters (later):** adopting from a shelter may be added in the future.
+
+### Personalities
+
+Each pet has **one simple personality**, picked at random (seeded) when it's born or bought, for example playful,
+shy, lazy or curious. It changes how the pet behaves (how much it explores, hides, rests or wants to play, and which
+toys it likes), never its real needs: a shy dog still needs walks. A few personalities only, kept simple.
+
 ### Money
 
 Players earn an **allowance from their parents for taking good care of their pets**. Healthy, happy pets and clean
@@ -693,9 +704,10 @@ Not decided unless marked.
     detailed models are. Low is the one that must hold 60 fps.
   - The game picks a starting setting from how fast the device runs, and players can change it.
   - Still to decide: which phone counts as "low-end" to test on.
-- **Sound and music:** a calm mood to match the game.
+- **Sound and music:** calm and relaxing, but with enough warmth and life that it doesn't make players sleepy.
 - **Fact sources:** a list of the vet and animal-welfare sources each care fact comes from.
-- **Name:** is "lo-fi" the game's name, or only the repository's?
+- **Name:** "lo-fi" is the working title for now. Before choosing a final name, search Google Play, the App Store
+  and trademark databases for games or apps already using it.
 
 ## Open questions
 
