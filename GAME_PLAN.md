@@ -222,9 +222,11 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. Each device shows its own
   system font (San Francisco on Apple devices, Roboto on Android, Segoe UI on Windows), so the UI feels native
   everywhere at no download cost.
-- **Icons:** [Lucide](https://lucide.dev/icons) (ISC license, free to use). Only the icons the game uses are bundled.
-  Icons Lucide doesn't have (pet-specific ones, for example) are drawn in Lucide's style: a 24 × 24 grid, 2px
-  strokes, round line ends and joins, no fills.
+- **Icons:** plain **SVG files** in the repository (`src/ui/icons/`), no npm package.
+  - Icons come from [Lucide](https://lucide.dev/icons): each one the game uses is downloaded as an `.svg` file and
+    committed. Lucide's ISC license is kept beside them (`src/ui/icons/LICENSE`), as the license requires.
+  - Icons Lucide doesn't have (pet-specific ones, for example) are drawn as our own SVGs in Lucide's style: a
+    24 × 24 grid, 2px strokes, round line ends and joins, no fills, `currentColor` so they take the text color.
 - **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
   portrait and landscape), then scaled up for tablets and desktop.
 - **Touch first:** every action works with touch. Desktop adds **mouse and keyboard** (shortcuts are extras, never
@@ -256,17 +258,17 @@ Each one adds its data to What the game sends to its server, and comes with repo
 
 ## Tech stack
 
-| Part                         | Choice                                | Notes                                                                                          |
-| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                         |
-| 3D                           | **three.js** (latest release)         | No external engine. Stylized low-poly models and animation, all built in code (see Art style). |
-| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                                 |
-| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                     |
-| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                   |
-| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                          |
-| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                  |
-| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                                 |
-| Icons                        | **Lucide** (latest)                   | ISC license. Missing icons drawn in the same style (see Controls and platforms).               |
+| Part                         | Choice                                    | Notes                                                                                          |
+| ---------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Runtime, bundler, dev server | **Bun 1.5**                               | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                         |
+| 3D                           | **three.js** (latest release)             | No external engine. Stylized low-poly models and animation, all built in code (see Art style). |
+| Language                     | **JavaScript, typed with TypeScript**     | TypeScript is used **only for type checking**.                                                 |
+| Linting                      | **`bun lint`**                            | Built into Bun. No ESLint.                                                                     |
+| Formatting                   | **`bun fmt`**                             | Built into Bun. No Prettier.                                                                   |
+| Testing                      | **`bun test`**                            | Built into Bun. Deterministic tests of core logic only (see Testing).                          |
+| Online server                | **`Bun.serve`** with **WebSockets**       | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                  |
+| Physics                      | **Our own code**                          | In `sim/physics/`; deterministic, simple shapes (see Physics).                                 |
+| Icons                        | **SVG files** (from Lucide, plus our own) | Committed to the repo, no npm package. ISC license kept with them.                             |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
@@ -368,6 +370,7 @@ lo-fi/
 │   │   ├── animation/      gaits, swimming, springs, poses and blending
 │   │   └── views/          EntityView, AnimalView, PlantView, HabitatView, ItemView…
 │   ├── ui/                 mobile-first screens: HUD, shop, build mode, pet panel, first launch, settings
+│   │   └── icons/          SVG icons (Lucide + our own) and Lucide's LICENSE
 │   ├── input/              touch first, plus mouse and keyboard → actions
 │   ├── audio/
 │   ├── net/                online client: http.ts, socket.ts (reconnects quietly)
