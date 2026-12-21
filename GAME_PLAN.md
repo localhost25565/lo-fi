@@ -919,6 +919,8 @@ The code never depends on Render. Moving to another host should mean new setting
 So: free hosting is enough for the prototype and for testing online features. Before real players rely on online
 features (accounts, trades, cloud saves), move the server and database to a paid plan or another host.
 
+## Roadmap
+
 No deadlines: each phase is done when it's done. Phases can change as the plan does. Publishing is not a goal in
 itself: the game may never be released to the stores.
 
