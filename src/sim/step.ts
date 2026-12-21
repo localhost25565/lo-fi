@@ -5,7 +5,15 @@ import type { Random } from "./random.ts";
 /** What the UI hears about: things that changed and that a player should notice. */
 export type WorldEvent =
   | { type: "state"; habitatId: string; animalId: string; name: string; state: LifeState }
-  | { type: "sign"; habitatId: string; animalId: string; name: string; need: NeedId; low: boolean }
+  | {
+      type: "sign";
+      habitatId: string;
+      animalId: string;
+      name: string;
+      need: NeedId;
+      low: boolean;
+      level: number;
+    }
   | { type: "habitat"; habitatId: string; name: string; dirty: boolean };
 
 /** Everything a step needs from the world. One object, reused every step. */

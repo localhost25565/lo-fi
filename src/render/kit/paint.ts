@@ -1,4 +1,8 @@
-import { BufferAttribute, BufferGeometry, Color } from "three";
+import { BufferAttribute, type BufferGeometry, Color, Vector3 } from "three";
+import type { QualitySettings } from "../quality.ts";
+
+/** Facet detail from the graphics setting: 0 is the fewest facets. */
+export type Detail = QualitySettings["detail"];
 
 export type GradientPaint = {
   /** Color at the lowest point of the shape. */
@@ -17,11 +21,6 @@ export type GradientPaint = {
 const low = new Color();
 const high = new Color();
 const mixed = new Color();
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * Paints a bottom-to-top color gradient into the geometry's vertex colors, with
@@ -72,4 +71,41 @@ export function varyFaces<T extends BufferGeometry>(
   }
   color.needsUpdate = true;
   return geometry;
+}
+
+const point = new Vector3();
+const paintColor = new Color();
+
+/**
+ * Paints every vertex from where it sits: `color(point, out)` sets `out` (an
+ * sRGB hex can be set with `out.setHex`). Gradients, masks, patches and stripes
+ * are all worked out this way, once, when a model is built.
+ */
+export function paintVertices<T extends BufferGeometry>(
+  geometry: T,
+  color: (point: Vector3, out: Color) => void,
+): T {
+  const position = geometry.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    color(point, paintColor);
+    colors[i * 3] = paintColor.r;
+    colors[i * 3 + 1] = paintColor.g;
+    colors[i * 3 + 2] = paintColor.b;
+  }
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
+  return geometry;
+}
+
+/** Paints a whole geometry one color (sRGB hex). */
+export function paintSolid<T extends BufferGeometry>(geometry: T, hex: number): T {
+  const solid = new Color(hex);
+  return paintVertices(geometry, (_p, out) => out.copy(solid));
+}
+
+/** Smooth 0-to-1 step between two edges. */
+export function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }

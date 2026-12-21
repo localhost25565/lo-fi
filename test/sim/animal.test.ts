@@ -21,10 +21,12 @@ describe("needs over time", () => {
   test("a pet gets hungry at its breed's pace, faster for more meals a day", () => {
     const dog = petWorld(["goldenRetriever"]);
     const fish = petWorld(["betta"]);
+    const dogStart = dog.pets[0]!.food.value;
+    const fishStart = fish.pets[0]!.food.value;
     run(dog.world, 120);
     run(fish.world, 120);
-    const dogDrop = 0.8 - dog.pets[0]!.food.value;
-    const fishDrop = 0.8 - fish.pets[0]!.food.value;
+    const dogDrop = dogStart - dog.pets[0]!.food.value;
+    const fishDrop = fishStart - fish.pets[0]!.food.value;
     // Two meals a day against one: the dog's food need falls twice as fast.
     expect(dogDrop).toBeCloseTo(2 * fishDrop, 2);
     expect(dogDrop).toBeCloseTo((0.4 * 2 * 120) / 600, 2);
@@ -88,7 +90,7 @@ describe("overfeeding", () => {
     const overfeed = (id: string) => {
       const { world, habitat, pets } = petWorld([id]);
       const pet = pets[0]!;
-      run(world, 400, () => {
+      run(world, 600, () => {
         if (habitat.foodLeft < PORTION) feedAt(world, habitat, pet, 1);
       });
       return pet;

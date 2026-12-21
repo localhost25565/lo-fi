@@ -5,13 +5,13 @@ const REFRESH_MS = 500;
 
 const STYLE = [
   "position: fixed",
-  "top: calc(env(safe-area-inset-top) + 8px)",
+  "top: calc(env(safe-area-inset-top) + 62px)",
   "left: calc(env(safe-area-inset-left) + 8px)",
   "padding: 6px 8px",
   "border-radius: 8px",
   "background: rgb(0 0 0 / 0.55)",
   "color: #fff",
-  "font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace",
+  "font: 10px/1.35 ui-monospace, Menlo, Consolas, monospace",
   "white-space: pre",
   "pointer-events: none",
 ].join(";");

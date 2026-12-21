@@ -50,11 +50,12 @@ describe("DayNight", () => {
     const pet = pets[0]!;
     run(world, 260);
     const restAtDusk = pet.rest.value;
-    const foodAtDusk = pet.food.value;
+    pet.food.set(1);
     run(world, 120);
     expect(pet.rest.value).toBeGreaterThan(restAtDusk);
-    const nightDrop = foodAtDusk - pet.food.value;
+    const nightDrop = 1 - pet.food.value;
     run(world, 300);
+    pet.food.set(1);
     const before = pet.food.value;
     run(world, 120);
     const dayDrop = before - pet.food.value;

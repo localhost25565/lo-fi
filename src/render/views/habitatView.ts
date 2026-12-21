@@ -1,0 +1,268 @@
+import {
+  type BufferGeometry,
+  Color,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  type Material,
+  Matrix4,
+  Mesh,
+  Plane,
+  Quaternion,
+  type Ray,
+  Vector3,
+} from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { PORTION } from "../../sim/entities/animal.ts";
+import type { Habitat } from "../../sim/habitats/habitat.ts";
+import { Random } from "../../sim/random.ts";
+import { type Detail, paintGradient } from "../kit/paint.ts";
+import { materials } from "../materials.ts";
+import { palette } from "../palette.ts";
+import type { QualitySettings } from "../quality.ts";
+import { AnimalView } from "./animalView.ts";
+import { type DecorContext, buildDecor } from "./decor.ts";
+
+/** Where the camera looks and how far it may zoom, in display units. */
+export type Framing = {
+  target: Vector3;
+  distance: number;
+  minDistance: number;
+  maxDistance: number;
+  /** Half-size of the area the shadow covers. */
+  shadowExtent: number;
+};
+
+/** Most mess spots shown at once (the habitat's dirt picks how many). */
+const MAX_MESS = 10;
+
+const matrix = new Matrix4();
+const position = new Vector3();
+const scale = new Vector3();
+const turn = new Quaternion();
+const hidden = new Matrix4().makeScale(0, 0, 0);
+const plane = new Plane();
+const local = new Vector3();
+
+/**
+ * Draws one habitat in full detail: its scenery (merged into a few meshes),
+ * its pets, the food on its floor (instanced) and its mess. The habitat's own
+ * meters are scaled up into display units so every habitat fills the view,
+ * from a 90 m² yard to a 5 gallon bowl. Reads the simulation, never changes it.
+ */
+export abstract class HabitatView {
+  readonly habitat: Habitat;
+  /** In display units: add this to the scene. */
+  readonly root = new Group();
+  /** In the habitat's meters, scaled into display units. */
+  readonly content = new Group();
+  readonly animals: AnimalView[] = [];
+  readonly scale: number;
+  #food: InstancedMesh;
+  #mess: InstancedMesh;
+  #messSpots: Vector3[] = [];
+  #shownMess = -1;
+  #disposables: { dispose(): void }[] = [];
+  #detail: Detail;
+
+  protected constructor(habitat: Habitat, quality: QualitySettings, displaySize: number) {
+    this.habitat = habitat;
+    this.#detail = quality.detail;
+    const { width, depth } = habitat.spec;
+    this.scale = displaySize / Math.max(width, depth);
+    this.content.scale.setScalar(this.scale);
+    this.root.add(this.content);
+
+    // Food: one instanced mesh for every portion on the floor.
+    const size = this.#residentLength() * 0.09;
+    const pile = this.own(this.#pileGeometry(size));
+    this.#food = new InstancedMesh(pile, materials.smooth, habitat.food.length);
+    this.#food.castShadow = true;
+    this.#food.frustumCulled = false;
+    this.content.add(this.#food);
+
+    // Mess: a few soft blobs where pets have been (in tanks, specks on the gravel).
+    const random = new Random(habitat.id.length * 7919 + 17);
+    const blob = new IcosahedronGeometry(this.#residentLength() * 0.08, 0);
+    blob.scale(1, 0.35, 1);
+    paintGradient(blob, { bottom: this.messColor, top: this.messColor });
+    blob.deleteAttribute("uv");
+    this.#mess = new InstancedMesh(this.own(blob), materials.smooth, MAX_MESS);
+    this.#mess.frustumCulled = false;
+    this.#mess.count = 0;
+    const { width: w, depth: d } = habitat.spec;
+    for (let i = 0; i < MAX_MESS; i++) {
+      this.#messSpots.push(
+        new Vector3(random.range(-0.42, 0.42) * w, habitat.floorY, random.range(-0.42, 0.42) * d),
+      );
+    }
+    this.content.add(this.#mess);
+  }
+
+  /** Camera framing for this habitat, in display units. */
+  abstract get framing(): Framing;
+
+  /** True for habitats inside the house (lamps on at night). */
+  abstract get indoor(): boolean;
+
+  /** Builds the static scenery. Called once by `init`. */
+  protected abstract buildScenery(detail: Detail, random: Random): void;
+
+  protected get messColor(): number {
+    return palette.mess;
+  }
+
+  /** Builds the scenery and loads the pets' models (each kind's code on first use). */
+  async init(): Promise<this> {
+    this.buildScenery(this.#detail, new Random(this.habitat.id.length * 104729 + 3));
+    const views = await Promise.all(
+      this.habitat.animals.map((animal) => AnimalView.create(animal, this.#detail)),
+    );
+    for (const view of views) {
+      this.animals.push(view);
+      this.content.add(view.mesh);
+    }
+    return this;
+  }
+
+  /** Builds every decor piece of the habitat's preset, merged by material. */
+  protected addDecor(context: Omit<DecorContext, "height">): void {
+    const smooth: BufferGeometry[] = [];
+    const faceted: BufferGeometry[] = [];
+    for (const spec of this.habitat.spec.decor) {
+      const parts = buildDecor(spec, { ...context, height: this.habitat.spec.height });
+      smooth.push(...parts.smooth);
+      faceted.push(...parts.faceted);
+    }
+    this.addMerged(smooth, materials.smooth);
+    this.addMerged(faceted, materials.faceted);
+  }
+
+  /** Merges static pieces into one mesh: one draw call for all of them. */
+  protected addMerged(
+    geometries: BufferGeometry[],
+    material: Material,
+    shadows = { cast: true, receive: true },
+  ): Mesh | null {
+    if (geometries.length === 0) return null;
+    const parts = geometries.map((g) => {
+      for (const name of Object.keys(g.attributes)) {
+        if (name !== "position" && name !== "normal" && name !== "color") g.deleteAttribute(name);
+      }
+      return g.index ? g.toNonIndexed() : g;
+    });
+    const merged = mergeGeometries(parts);
+    if (!merged) throw new Error(`${this.habitat.name}: could not merge scenery`);
+    for (const g of [...geometries, ...parts]) if (g !== merged) g.dispose();
+    const mesh = new Mesh(this.own(merged), material);
+    mesh.castShadow = shadows.cast;
+    mesh.receiveShadow = shadows.receive;
+    this.content.add(mesh);
+    return mesh;
+  }
+
+  /** Height (meters) where a tap drops food: the floor, or a tank's water surface. */
+  protected get dropHeight(): number {
+    return this.habitat.floorY;
+  }
+
+  /**
+   * Where a ray from the camera meets the floor, in the habitat's meters.
+   * False if it misses or lands outside the habitat.
+   */
+  pick(ray: Ray, out: Vector3): boolean {
+    plane.set(new Vector3(0, 1, 0), -this.dropHeight * this.scale);
+    if (!ray.intersectPlane(plane, local)) return false;
+    out.copy(local).divideScalar(this.scale);
+    const { width, depth } = this.habitat.spec;
+    return Math.abs(out.x) <= width * 0.55 && Math.abs(out.z) <= depth * 0.55;
+  }
+
+  /** How wide the habitat is on screen, in display units (the camera keeps most of it in view). */
+  get displayWidth(): number {
+    return this.habitat.spec.width * this.scale;
+  }
+
+  /** Display-space position of a point in the habitat (for signs). */
+  toDisplay(point: Vector3): Vector3 {
+    return point.multiplyScalar(this.scale);
+  }
+
+  /** Draws the latest state. `alpha` is how far between the last two simulation steps. */
+  update(alpha: number, dt: number, time: number, _daylight: number): void {
+    for (const view of this.animals) view.update(alpha, dt, time);
+
+    // Food: one instance per portion, sized by what's left.
+    let count = 0;
+    for (const food of this.habitat.food) {
+      if (!food.active) continue;
+      const size = Math.sqrt(Math.max(0.05, food.amount / PORTION));
+      position.set(food.x, food.y, food.z);
+      scale.set(size, size, size);
+      matrix.compose(position, turn, scale);
+      this.#food.setMatrixAt(count++, matrix);
+    }
+    for (let i = count; i < this.#food.count; i++) this.#food.setMatrixAt(i, hidden);
+    this.#food.count = count;
+    this.#food.instanceMatrix.needsUpdate = true;
+
+    const mess = Math.round(this.habitat.dirt * MAX_MESS);
+    if (mess !== this.#shownMess) {
+      this.#shownMess = mess;
+      for (let i = 0; i < mess; i++) {
+        const spot = this.#messSpots[i] as Vector3;
+        matrix.makeTranslation(spot.x, spot.y, spot.z);
+        this.#mess.setMatrixAt(i, matrix);
+      }
+      this.#mess.count = mess;
+      this.#mess.instanceMatrix.needsUpdate = true;
+      this.dirtChanged(this.habitat.dirt);
+    }
+  }
+
+  /** Subclasses can show dirt in their own way too (cloudy water). */
+  protected dirtChanged(_dirt: number): void {}
+
+  protected own<T extends { dispose(): void }>(item: T): T {
+    this.#disposables.push(item);
+    return item;
+  }
+
+  dispose(): void {
+    for (const view of this.animals) view.dispose();
+    for (const item of this.#disposables) item.dispose();
+    this.#disposables.length = 0;
+    this.#food.dispose();
+    this.#mess.dispose();
+    this.root.removeFromParent();
+  }
+
+  #residentLength(): number {
+    let total = 0;
+    for (const animal of this.habitat.animals) total += animal.breed.length;
+    return this.habitat.animals.length > 0 ? total / this.habitat.animals.length : 0.5;
+  }
+
+  /** A little pile of the residents' food: kibble, seed or flakes. */
+  #pileGeometry(size: number): BufferGeometry {
+    const kind = this.habitat.animals[0]?.breed.kind ?? "dog";
+    const color = kind === "bird" ? palette.seed : kind === "fish" ? palette.flake : palette.kibble;
+    const random = new Random(31);
+    const bits: BufferGeometry[] = [];
+    for (let i = 0; i < 5; i++) {
+      const bit = new IcosahedronGeometry(size * 0.35, 0);
+      bit.translate(
+        random.range(-0.5, 0.5) * size,
+        size * 0.3 + (i === 4 ? size * 0.3 : 0),
+        random.range(-0.5, 0.5) * size,
+      );
+      bit.deleteAttribute("uv");
+      bits.push(bit);
+    }
+    const pile = mergeGeometries(bits);
+    if (!pile) throw new Error("could not merge food pile");
+    for (const bit of bits) bit.dispose();
+    const tone = new Color(color);
+    return paintGradient(pile, { bottom: tone.clone().multiplyScalar(0.8).getHex(), top: color });
+  }
+}

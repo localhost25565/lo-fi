@@ -71,10 +71,10 @@ export const bettaBowl: HabitatSpec = {
   height: bowl.height,
   rest: { x: 0.04, y: 0.06, z: -0.05 },
   decor: [
-    { item: "plant", x: 0.06, z: -0.06, scale: 0.09 },
-    { item: "rock", x: -0.07, z: 0.02, scale: 0.05 },
-    { item: "heater", x: -0.08, z: -0.09 },
-    { item: "filter", x: 0.09, z: 0.07 },
+    { item: "plant", x: 0.06, z: -0.07, scale: 0.16 },
+    { item: "rock", x: -0.06, z: 0.04, scale: 0.12 },
+    { item: "heater", x: -0.07, z: -0.1 },
+    { item: "filter", x: 0.1, z: -0.06, scale: 0.55 },
   ],
 };
 
@@ -89,9 +89,9 @@ export const goldfishTank: HabitatSpec = {
   decor: [
     { item: "plant", x: -0.65, z: -0.12, scale: 0.28 },
     { item: "plant", x: 0.7, z: -0.1, scale: 0.22 },
-    { item: "rock", x: 0.3, z: -0.08, scale: 0.12 },
-    { item: "rock", x: -0.2, z: 0.05, scale: 0.08 },
-    { item: "driftwood", x: 0.0, z: -0.1 },
+    { item: "rock", x: 0.35, z: -0.08, scale: 0.3 },
+    { item: "rock", x: -0.25, z: 0.06, scale: 0.18 },
+    { item: "driftwood", x: 0.05, z: -0.12, scale: 0.8 },
     { item: "filter", x: 0.82, z: -0.18 },
   ],
 };

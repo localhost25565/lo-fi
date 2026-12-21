@@ -9,10 +9,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Random } from "../../sim/random.ts";
 import { palette } from "../palette.ts";
-import type { QualitySettings } from "../quality.ts";
-import { paintGradient, varyFaces } from "./paint.ts";
-
-type Detail = QualitySettings["detail"];
+import { type Detail, paintGradient, varyFaces } from "./paint.ts";
 
 /**
  * A chunky, bevelled box like a vinyl toy or a cushion ("rounded toy-like items").
@@ -26,7 +23,7 @@ export function roundedBox(
   detail: Detail,
   colors: { bottom: number; top: number },
 ): BufferGeometry {
-  const geometry = new RoundedBoxGeometry(width, height, depth, 2 + detail * 2, radius);
+  const geometry = new RoundedBoxGeometry(width, height, depth, 1 + detail, radius);
   geometry.translate(0, height / 2, 0);
   return paintGradient(geometry, { ...colors, contactShade: 0.25, contactHeight: height * 0.4 });
 }

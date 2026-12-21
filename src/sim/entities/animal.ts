@@ -86,11 +86,11 @@ export class Animal extends Entity {
     this.breed = breed;
     this.personality = personality;
     this.#think = thinkOffset;
-    // Food: 0.3 to 1.15 is fine; below is hungry, above is overfed (both harm).
+    // Food: 0.3 to 1.2 is fine; below is hungry, above is overfed (both harm).
     this.food = this.addNeed(
       new Need(
-        { id: "food", low: 0.3, high: 1.15, max: 1.6, noticeBelow: 0.42, noticeAbove: 1.02 },
-        0.8,
+        { id: "food", low: 0.3, high: 1.2, max: 1.6, noticeBelow: 0.42, noticeAbove: 1.05 },
+        0.6,
       ),
     );
     this.rest = this.addNeed(new Need({ id: "rest", low: 0.15, noticeBelow: 0.3, weight: 0.4 }));
@@ -239,6 +239,7 @@ export class Animal extends Entity {
         name: this.name,
         need: signNeed.id,
         low: signNeed.isLow || !signNeed.isHigh,
+        level,
       });
     }
     this.#signLevel = level;

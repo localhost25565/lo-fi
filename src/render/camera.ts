@@ -27,16 +27,44 @@ export class OrbitCamera {
   readonly camera: PerspectiveCamera;
   #target = new Vector3(0, 0.8, 0);
   #limits: OrbitLimits;
-  #yaw = 0.6;
-  #pitch = 0.5;
+  #yaw = 0.35;
+  #pitch = 0.42;
   #distance = 12;
   #goalYaw = this.#yaw;
   #goalPitch = this.#pitch;
   #goalDistance = this.#distance;
+  #framedDistance = this.#distance;
+  /** Width (display units) the framed subject needs to fit across the screen; 0 for none. */
+  #fitWidth = 0;
 
   constructor(limits: OrbitLimits = DEFAULT_LIMITS) {
     this.#limits = limits;
     this.camera = new PerspectiveCamera(45, 1, 0.1, 100);
+    this.#apply();
+  }
+
+  /**
+   * Frames a new subject: where to look and how far away, with new zoom
+   * limits. `instant` jumps there; otherwise the camera eases over.
+   */
+  frame(
+    target: Vector3,
+    distance: number,
+    minDistance: number,
+    maxDistance: number,
+    instant = false,
+    fitWidth = 0,
+  ): void {
+    this.#target.copy(target);
+    this.#limits = { ...this.#limits, minDistance, maxDistance };
+    this.#framedDistance = distance;
+    this.#fitWidth = fitWidth;
+    this.#goalDistance = MathUtils.clamp(this.#fitted(distance), minDistance, maxDistance);
+    if (instant) {
+      this.#distance = this.#goalDistance;
+      this.#yaw = this.#goalYaw;
+      this.#pitch = this.#goalPitch;
+    }
     this.#apply();
   }
 
@@ -65,6 +93,21 @@ export class OrbitCamera {
     // Portrait phones: widen the view so the scene still fits across.
     this.camera.fov = aspect < 1 ? 45 + (1 - aspect) * 25 : 45;
     this.camera.updateProjectionMatrix();
+    if (this.#fitWidth > 0) {
+      this.#goalDistance = MathUtils.clamp(
+        this.#fitted(this.#framedDistance),
+        this.#limits.minDistance,
+        this.#limits.maxDistance,
+      );
+    }
+  }
+
+  /** At least far enough back for the framed width to fit across the screen (portrait phones). */
+  #fitted(distance: number): number {
+    if (this.#fitWidth <= 0) return distance;
+    const vertical = MathUtils.degToRad(this.camera.fov);
+    const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
+    return Math.max(distance, (this.#fitWidth * 0.55) / Math.tan(horizontal / 2));
   }
 
   /** Eases toward the goals. `dt` is real seconds since the last frame. */

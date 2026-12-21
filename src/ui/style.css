@@ -38,3 +38,645 @@ body {
   /* The game handles every touch itself: no browser scrolling or zooming. */
   touch-action: none;
 }
+
+/* ---------- Shared ---------- */
+
+:root {
+  --material: rgb(255 255 255 / 0.74);
+  --material-strong: rgb(255 255 255 / 0.9);
+  --label: #2f2d33;
+  --label-2: #6b6872;
+  --accent: #2f7d6d;
+  --accent-soft: rgb(47 125 109 / 0.14);
+  --notice: #9a6a00;
+  --warn: #b4531f;
+  --urgent: #b3263c;
+  --radius: 22px;
+  --bar-height: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --spring: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--label);
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+/* ---------- Top bar ---------- */
+
+.top-bar {
+  position: absolute;
+  top: calc(var(--safe-top) + 10px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top-bar > * {
+  pointer-events: auto;
+}
+
+.place,
+.clock,
+.dev-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.place[data-attention="2"],
+.place[data-attention="3"] {
+  box-shadow: 0 0 0 3px var(--warn);
+}
+
+.dev-speed {
+  position: fixed;
+  top: calc(var(--safe-top) + 62px);
+  right: 12px;
+  min-height: 36px;
+  font-size: 13px;
+  background: rgb(30 30 36 / 0.7);
+  color: #fff;
+}
+
+/* ---------- Bottom bar ---------- */
+
+.bottom-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.12);
+}
+
+.bottom-bar button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 52px;
+  padding: 4px 8px;
+  border-radius: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+  transition:
+    background 0.25s var(--spring),
+    color 0.2s,
+    transform 0.25s var(--spring);
+}
+
+.bottom-bar button:active {
+  transform: scale(0.94);
+}
+
+.bottom-bar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.divider {
+  width: 1px;
+  height: 32px;
+  margin: 0 4px;
+  background: rgb(0 0 0 / 0.12);
+}
+
+/* Another habitat needs care: a ring and a dot on Home (not color alone). */
+.home-button[data-attention="2"]::after,
+.home-button[data-attention="3"]::after {
+  content: "!";
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.home-button[data-attention="3"] {
+  box-shadow: inset 0 0 0 3px var(--urgent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* ---------- Hint and messages ---------- */
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + var(--bar-height) + 26px);
+  transform: translateX(-50%);
+  max-width: min(90vw, 420px);
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: var(--material-strong);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.toasts {
+  position: absolute;
+  bottom: calc(var(--safe-bottom) + var(--bar-height) + 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  width: min(92vw, 440px);
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.1);
+  font-size: 14px;
+  line-height: 1.35;
+  animation: toast-in 0.4s var(--spring);
+  transition:
+    opacity 0.4s,
+    transform 0.4s;
+}
+
+.toast.urgent {
+  border-left: 5px solid var(--urgent);
+  font-weight: 600;
+}
+
+.toast.leaving {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+/* While a sheet is open, messages show at the top instead. */
+.sheet:not([hidden]) ~ .toasts {
+  bottom: auto;
+  top: calc(var(--safe-top) + 64px);
+}
+
+/* ---------- Sheets ---------- */
+
+.sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--safe-bottom) + var(--bar-height) + 24px);
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 18px;
+  border-radius: var(--radius);
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 8px 40px rgb(0 0 0 / 0.18);
+  animation: sheet-in 0.45s var(--spring);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media (min-width: 760px) {
+  .sheet {
+    left: auto;
+    right: 16px;
+    top: calc(var(--safe-top) + 66px);
+    bottom: calc(var(--safe-bottom) + var(--bar-height) + 28px);
+    width: 380px;
+    max-height: none;
+  }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.sheet-head h2 small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.06);
+}
+
+.sheet h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--label-2);
+}
+
+.cards,
+.needs,
+.care {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.7);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+  text-align: left;
+}
+
+.card[aria-current="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Habitats and pets that need attention: a thicker border that pulses (not color alone). */
+.card.attention-2 {
+  box-shadow: inset 0 0 0 3px var(--warn);
+}
+
+.card.attention-3 {
+  box-shadow: inset 0 0 0 4px var(--urgent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-text small {
+  color: var(--label-2);
+  font-size: 13px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.05);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.chip.level-0 {
+  color: var(--accent);
+}
+
+.chip.level-1 {
+  color: var(--notice);
+}
+
+.chip.level-2 {
+  color: var(--warn);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.chip.level-3 {
+  color: var(--urgent);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.status {
+  margin: 4px 0 10px;
+}
+
+.health,
+.need {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.need {
+  grid-template-columns: 24px 1fr auto;
+  grid-template-areas:
+    "icon name status"
+    "meter meter meter";
+  row-gap: 4px;
+  padding: 6px 0;
+}
+
+.need .icon {
+  grid-area: icon;
+  color: var(--label-2);
+}
+
+.need-name {
+  grid-area: name;
+}
+
+.need-status {
+  grid-area: status;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.need .meter {
+  grid-area: meter;
+}
+
+.need[data-level="1"] .need-status {
+  color: var(--notice);
+}
+
+.need[data-level="2"] .need-status,
+.need[data-level="3"] .need-status {
+  color: var(--warn);
+}
+
+.need[data-level="3"] .need-status::before {
+  content: "! ";
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.08);
+  overflow: hidden;
+}
+
+.meter .fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.3s ease-out;
+}
+
+.need[data-level="1"] .fill {
+  background: #d4a017;
+}
+
+.need[data-level="2"] .fill,
+.need[data-level="3"] .fill,
+.fill[data-level="2"] {
+  background: var(--warn);
+}
+
+.fill[data-level="3"] {
+  background: var(--urgent);
+}
+
+.about,
+.care li,
+.memorial {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.care li {
+  position: relative;
+  padding: 4px 0 4px 18px;
+}
+
+.care li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.memorial {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.05);
+}
+
+/* ---------- Signs over pets ---------- */
+
+.signs {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sign {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 14px;
+  background: var(--material-strong);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.sign .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sign.level-1 {
+  color: var(--notice);
+  opacity: 0.92;
+}
+
+.sign.level-2 {
+  color: var(--warn);
+  box-shadow:
+    0 0 0 2px var(--warn),
+    0 2px 10px rgb(0 0 0 / 0.12);
+}
+
+.sign.level-3 {
+  color: var(--urgent);
+  box-shadow:
+    0 0 0 3px var(--urgent),
+    0 2px 10px rgb(0 0 0 / 0.12);
+  /* Signs are placed with transform, so they pulse with their ring instead. */
+  animation: ring 1.1s ease-in-out infinite;
+}
+
+/* ---------- Tools ---------- */
+
+#game.tool-feed {
+  cursor: copy;
+}
+
+#game.tool-clean {
+  cursor: grab;
+}
+
+.scrubber {
+  position: fixed;
+  left: -28px;
+  top: -28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 0 2px rgb(47 125 109 / 0.6);
+  pointer-events: none;
+}
+
+body.loading #game {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ring {
+  50% {
+    box-shadow:
+      0 0 0 7px rgb(179 38 60 / 0.35),
+      0 2px 10px rgb(0 0 0 / 0.12);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

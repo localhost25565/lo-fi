@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --hot ./index.html",
+    "gallery": "bun --hot ./gallery.html",
     "build": "bun scripts/build.ts",
     "preview": "bun scripts/preview.ts",
     "typecheck": "bunx tsc --noEmit",

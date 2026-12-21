@@ -3,7 +3,7 @@ import { Need } from "../../src/sim/entities/need.ts";
 
 describe("Need", () => {
   const food = () =>
-    new Need({ id: "food", low: 0.3, high: 1.15, max: 1.6, noticeBelow: 0.42, noticeAbove: 1.02 });
+    new Need({ id: "food", low: 0.3, high: 1.2, max: 1.6, noticeBelow: 0.42, noticeAbove: 1.05 });
 
   test("inside its band it's fine and does no harm", () => {
     const need = food();
@@ -29,7 +29,7 @@ describe("Need", () => {
     expect(need.severity).toBeCloseTo(0.5);
     need.set(0);
     expect(need.severity).toBe(1);
-    need.set(1.375);
+    need.set(1.4);
     expect(need.severity).toBeCloseTo(0.5);
     need.set(5);
     expect(need.value).toBe(1.6);

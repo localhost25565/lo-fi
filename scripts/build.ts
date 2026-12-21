@@ -81,12 +81,16 @@ async function buildGame(): Promise<void> {
 
   // Name the shared three.js chunk "three-[hash].js", keeping its hash.
   const outputs = result.outputs.filter((output) => !output.path.endsWith("three.vendor.js"));
-  const threeChunk = outputs.find(
-    (output) => output.kind === "chunk" && output.path.endsWith(".js"),
-  );
-  if (!threeChunk || !(await threeChunk.text()).includes("WebGLRenderer")) {
-    throw new Error("no three.js chunk found");
+  // With code splitting there are many chunks: three.js is the one with its renderer.
+  let threeChunk: (typeof outputs)[number] | undefined;
+  for (const output of outputs) {
+    if (output.kind !== "chunk" || !output.path.endsWith(".js")) continue;
+    if ((await output.text()).includes("WebGLRenderer")) {
+      threeChunk = output;
+      break;
+    }
   }
+  if (!threeChunk) throw new Error("no three.js chunk found");
   const oldName = basename(threeChunk.path);
   const newName = oldName.replace(/^[^-]+-/, "three-");
   await rename(threeChunk.path, join(outdir, newName));
