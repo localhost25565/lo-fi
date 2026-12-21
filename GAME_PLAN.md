@@ -383,8 +383,8 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
     other pets, and its needs keep changing as normal.
   - **In the code:** the player's input replaces the pet's own choices with a "steer" action into `sim/`, so the
     rules stay the same and testable. Leaving (a button or `Esc`) hands the pet back to its own behavior.
-  - **How it starts:** not decided. Tapping a pet may already open its info panel, so taking control could be a
-    button there, a double tap or a long press.
+  - **How it starts:** one tap on a pet takes control (for now). The pet's info panel then opens another way (for
+    example a button while playing as it, or from a list of pets): not decided.
 - **Pose mode (later):** the player's character appears with their pets for pictures and interactions, wearing
   the look the player made (see Customization).
 
@@ -885,4 +885,4 @@ Not decided unless marked.
 - Upgrades for house rooms, yards and cages: how they work.
 - The first few minutes: how a new player learns the basics without a wall of text.
 - A list of every screen and panel.
-- Play as a pet: which gesture starts it.
+- How the pet info panel opens, now that one tap takes control of a pet.
