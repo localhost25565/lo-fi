@@ -37,7 +37,8 @@ The core loop is what the player does over and over:
 
 ### The player
 
-A young kid or a teen (not decided). Their parents pay the allowance (see Money).
+**A teen, around 13 to 16**, living at home and looking after their own pets. Their parents pay the allowance
+(see Money). This is the character in the game; the players themselves can be any age (see Audience).
 
 ### Setting: the home map
 
@@ -625,7 +626,6 @@ Not decided unless marked.
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
-- The player: a young kid or a teen?
 - First launch: what picking favorite pets does; character customization (for pose mode) or not.
 - Babies: which species can breed in the game, and how much of real breeding to show.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
