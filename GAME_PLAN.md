@@ -21,7 +21,7 @@ snakes) and plants. Each lives in a habitat that suits it (see Habitats and deco
 - **Animals are living beings:** care matters. Neglect has real consequences, up to a pet dying (see Life and
   death).
 - **Learn by doing:** players learn from what their pets show them, not from walls of text. A short care guide
-  explains why, once they've seen it.
+  explains why, once they've seen it (maybe in the pet's info panel; not decided).
 - **Chill pace:** the game is calm to play. Players earn money to add new pets and things, at a pace that doesn't
   rush them.
 
@@ -69,8 +69,9 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 ### First launch
 
 1. **In-game name (IGN):** asked first, checked by the name filter (see Player safety).
-2. **Favorite pets:** the player picks the pets they like (cats, dogs, birds, fish). This decides their first
-   habitat; whether it also gives them a first pet is not decided.
+2. **Favorite pets:** the player picks the kind of pets they like (cats, dogs, birds, fish). This decides their
+   first habitat only: no pet is given. The player starts with enough money to buy a first pet of that kind in
+   the shop (amount not final).
 3. **Character customization:** the player makes their character (see Customization). Changeable any time later.
 
 ### Time
@@ -98,6 +99,8 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 ### Where pets come from
 
 - **The shop:** players buy new pets in the shop, with their allowance.
+- **Naming:** players name their pets. Pet names go through the same name filter as player names (see Player
+  safety), since friends can see them.
 - **Shelters (later):** adopting from a shelter may be added in the future.
 
 ### Personalities
@@ -111,6 +114,9 @@ toys it likes), never its real needs: a shy dog still needs walks. A few persona
 Players earn an **allowance from their parents for taking good care of their pets**. Healthy, happy pets and clean
 homes earn more; neglect earns less. Money buys new pets, food, care items and things for the pets' homes in the
 shop.
+
+**When parents pay:** once a day, at a random time between morning and afternoon in game time (not final). How care
+turns into the amount: not decided.
 
 ### Habitats and decorating
 
@@ -155,9 +161,11 @@ Pets are living beings, and the game shows it:
 - **Shown with care:** death is calm and respectful, never graphic, since the game is for all ages.
 - **Growing up:** pets age and grow (a kitten becomes a cat, fry become fish), and their needs change as they do.
 - **No death from old age (for now):** only neglect can kill a pet.
-- **Babies:** pets of species that can breed in the game can have babies, the way they do in real life (a pair, the
-  right conditions, care for the young). Babies grow up and can be kept, traded or sold. Which species can breed:
-  decided per species, in its data.
+- **Babies:** a species can breed in the game if it breeds in captivity in real life, the way it does in real
+  life (a pair, the right conditions, care for the young). Each species' data says whether it can. Babies grow up
+  and can be kept, or traded and sold to other players. How long growing up takes: not decided.
+- **Getting better:** a sick pet recovers when the cause is fixed (cleaning its home, the right food, the right
+  conditions) or with medicine and care items from the shop.
 
 ### Not in the game (for now)
 
@@ -359,13 +367,37 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
 - **Cloud later:** cloud saves come with the online features, to keep the same game across devices. They add game
   data to What the game sends to its server.
 
+**The save and the settings are separate:**
+
+| File         | Holds                                                                     | Stored in    | In cloud saves  |
+| ------------ | ------------------------------------------------------------------------- | ------------ | --------------- |
+| **Save**     | the game: player, habitats, pets, items, wallet, progress, game time      | IndexedDB    | yes             |
+| **Settings** | this device's preferences: graphics level, sound, reduce motion, controls | localStorage | no (per device) |
+
+**The save is compact and normalized:**
+
+- **Only state, never content:** a pet stores its breed's id (`"betta"`), not the breed's data; an item stores its
+  id and position. Breed, item and habitat data always come from `content/`, so they can be fixed or rebalanced
+  without touching saves.
+- **Nothing stored twice:** every pet, item and habitat has an id and is stored once; everything else points to
+  it by id (a pet's habitat, a trade's pet).
+- **Nothing that can be worked out:** values the game can recompute (a pet's look, a habitat's kind from its water
+  level) aren't saved.
+- **Defaults left out:** fields at their default value aren't written.
+- **Versioned:** every save has a version number, and old saves are migrated step by step when loaded (tested).
+- **Compressed:** the save is gzipped with the browser's built-in `CompressionStream` before it's stored or sent.
+
+**The server's database is normalized too:** players, pets, items, friends and trades are separate Postgres
+tables linked by ids, so a trade moves a pet by changing one row, and nothing can be copied or lost on the way.
+
 ### Online features
 
 Only for playing with others; never needed for the single-player game:
 
 - **Friends.**
-- **Trading and selling** pets and items between players.
-- **Competitions** (maybe). They must reward good care, never anything that harms a pet.
+- **Trading and selling** pets and items, only between players (not back to the shop). Details: later.
+- **Competitions** (later): not designed yet. One idea: the best habitats. They must reward good care, never
+  anything that harms a pet.
 
 Each one adds its data to What the game sends to its server, and comes with report and block.
 
@@ -670,28 +702,29 @@ made for everyone, so children will play too. Google's Families policy and US CO
 
 Only for online features, and only what they need. Known so far:
 
-| Data               | Why                              | Store form category |
-| ------------------ | -------------------------------- | ------------------- |
-| In-game name (IGN) | How players see each other       | User ID             |
-| Login token        | Signs the player in              | User ID             |
-| Purchases (if any) | Gives players what they paid for | Purchase history    |
+| Data               | Why                                       | Store form category    |
+| ------------------ | ----------------------------------------- | ---------------------- |
+| In-game name (IGN) | How players see each other                | User ID                |
+| Login token        | Signs the player in                       | User ID                |
+| Pet names          | Friends see them when visiting or trading | User-generated content |
+| Purchases (if any) | Gives players what they paid for          | Purchase history       |
 
 Each online feature adds its rows here before it's built (for example game data for cloud saves). Every row must
 appear in the privacy policy and in both stores' data forms.
 
 ### Player safety
 
-- **Name filter:** names are checked on the device against a word filter when chosen or changed, so it works
-  offline. The server runs the same filter (`shared/nameFilter.ts`) once more before a name goes online. The name screen says
-  "Don't use your real name."
+- **Name filter:** player and pet names are checked on the device against a word filter when chosen or changed,
+  so it works offline. The server runs the same filter (`shared/nameFilter.ts`) once more before a name goes
+  online. The player name screen says "Don't use your real name."
 - **Report:** any player can report another player's name, or anything else other players can see. Reports go to an
   admin page.
 - **Block:** blocking a player hides everything of theirs and stops anything they could send.
 - **Contact:** a support email or page, listed in the game and on the store pages.
 
-### Player pictures (undecided)
+### Player pictures (probably not)
 
-If the game lets players add their own picture, they choose who sees it:
+Likely left out. If the game ever lets players add their own picture, they choose who sees it:
 
 | Setting               | Uploaded | Notes                                                    |
 | --------------------- | -------- | -------------------------------------------------------- |
@@ -777,7 +810,7 @@ itself: the game may never be released to the stores.
 6. **Online:** friends, trading and selling, cloud saves, maybe competitions (see Online features), with report, block and delete
    account built at the same time.
 7. **Business and polish:** see Business and polish.
-8. **Release (optional):** maybe never. If it happens: installable web app first, then app stores (see Privacy and
+8. **Release (optional):** web only for now, as an installable web app. App stores maybe later (see Privacy and
    store release).
 
 ## Business and polish
@@ -814,11 +847,11 @@ Not decided unless marked.
 
 ## Open questions
 
-- How the UI helps the player notice what pets need.
-- First launch: does picking favorite pets also give a first pet?
-- Babies: which species can breed in the game, and how much of real breeding to show.
-- With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
-- Allowance: how often parents come by, and how care turns into the amount they pay.
-- Online features: decided friends, trading and selling; competitions maybe. What do competitions look like?
-- Player pictures: include them, with the visibility setting?
-- App stores: wrap the web build for Google Play and the App Store, or stay web only?
+- Notice UI: what the signs on or near a pet look like.
+- The shop: how it's laid out and what it sells at the start.
+- Care guide: where it lives (maybe the pet's info panel).
+- Allowance: how care turns into the amount parents pay.
+- Growing up: how long a baby takes to become an adult.
+- Trading and selling: details (prices, how a trade works).
+- Competitions: later; maybe best habitats.
+- App stores: later, if at all (web only for now).
