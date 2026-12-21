@@ -4,12 +4,40 @@ A living plan for the game. Update it as decisions are made.
 
 ## Concept
 
-A new pet care game for all ages. It is a new project, not a rewrite of an earlier game.
+A chill, educational pet care game for all ages. Players learn how to look after real animals by doing it: every
+pet's needs, behavior and problems work the way they do in real life. It is a new project, not a rewrite of an
+earlier game (it may have some of the same kinds of features).
 
-**Pets:** cats, dogs, birds and goats, with room to add more kinds later.
+**Pets:** cats, dogs, birds and goats, and fish in tanks, with room to add more kinds later. Each kind lives in a
+home that suits it (a house, a cage or aviary, a yard or barn, a fish tank).
 
-Still to decide: the core loop (what the player does minute to minute), the player's goal, and where the game
-takes place.
+### Pillars
+
+- **True to life:** food, housing, health and behavior follow real pet care. If it would be wrong for a real pet,
+  it's wrong in the game.
+- **Learn by doing:** players learn from what their pets show them, not from walls of text. A short care guide
+  explains why, once they've seen it.
+- **Chill:** no timers to race and no punishing grind. Neglect has real consequences, but the game is calm to play.
+
+### Core loop (draft)
+
+The core loop is what the player does over and over:
+
+1. **Notice:** pets show what they need through behavior, like real animals (a cat ignoring a dirty litter box, a
+   dog pacing by the door, a bird plucking feathers, a goat calling because it's alone).
+2. **Care:** feed the right food, clean, groom, play, exercise, give them space, take them to the vet.
+3. **See it work:** pets get healthier and happier, show new behavior and trust the player more.
+4. **Grow:** earn money and knowledge, then add a new pet or a new kind of animal, with new needs to learn.
+
+### Examples of real-life care the game teaches
+
+- **Cats:** a clean litter box, scratching posts, high places to rest; adult cats shouldn't drink milk.
+- **Dogs:** daily walks and play, training with rewards; chocolate, grapes and onions are poisonous.
+- **Birds:** a big enough cage, time out of it, company; avocado and chocolate are poisonous.
+- **Goats:** herd animals that need at least one goat friend, hay and things to browse, shelter, hoof trimming.
+- **Fish:** clean, cycled water, the right tank size and tank mates, not overfeeding.
+
+Each fact used in the game is checked against a reliable source (vets, animal welfare groups) before it ships.
 
 ## Tech stack
 
@@ -173,13 +201,14 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
 2. **Prototype:** core loop playable on desktop and phone.
-3. **Content:** cats, dogs, birds and goats, each with its own look, behavior and needs.
+3. **Content:** cats, dogs, birds, goats and fish, each with its own home, look, behavior and real-life needs.
 4. **Polish:** sound, UI, performance on low-end phones.
 5. **Release:** installable web app first, then app stores (see Privacy and store release).
 
 ## Open questions
 
-- Core loop and goal: what does the player do, and why do they come back?
+- Core loop: confirm the draft in Concept.
+- Can pets die from neglect, or only get sick and recover? (Real life vs. chill, and the audience is all ages.)
 - Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
 - Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
