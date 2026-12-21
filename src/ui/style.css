@@ -789,8 +789,22 @@ body.loading #game {
     white-space: nowrap;
   }
 
+  .stats {
+    gap: 8px;
+  }
+
+  /* The level's progress is still in the stats' label; the bar makes room for the time. */
   .level-bar {
+    display: none;
+  }
+
+  .place span {
+    max-width: 13vw;
+  }
+
+  .clock .icon {
     width: 20px;
+    height: 20px;
   }
 }
 

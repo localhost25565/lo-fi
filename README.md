@@ -23,13 +23,25 @@ bun test             # run the tests (bun test --randomize to shuffle their orde
 CI (`.github/workflows/ci.yml`) runs the type check, lint, format check, tests and build on every
 push and pull request.
 
-## Playing the prototype
+## Playing
 
-The prototype starts from a fixed, seeded sandbox with all eight starting animals in five
-habitats (saving and first launch come later). The bottom bar has **Feed** (tap the floor
-to drop a portion; `1`), **Clean** (drag to scrub; `2`), **Pets** (the habitat's pets and
-each pet's info panel) and **Home** (every habitat; switch between them). Selecting a tool
-again turns it off; `Esc` closes a panel or turns the tool off.
+The game starts on the **home map**, a honeycomb of your habitats (first launch comes later:
+for now a new game is the seeded starting world with all eight animals, 100 coins and some of
+each food). Tap a cell to fly in; pinch or scroll out past the farthest zoom to go back. The
+bottom bar has **Feed** (tap the floor to drop a portion from your supplies; `1`), **Clean**
+(drag to scrub; `2`), **Pets** (each pet's info: needs, growing up, rename, medicine),
+**Shop** (pets, food, medicine, bigger homes and tank gear) and **Home**. `Esc` closes a
+panel, turns the tool off, or goes back to the map.
+
+- **Allowance:** your parents come once a game day between 9 AM and 3 PM and pay more for
+  healthy pets and clean homes (`src/content/economy.ts`).
+- **Levels:** XP comes only from care; a new habitat unlocks at levels 10, 20 and 30
+  (`src/content/progress.ts`). Tap **+** on the map to add it.
+- **Babies:** a healthy grown-up pair of a breed, in a home with comfortable room for the
+  young once grown, can have babies. Name them in Pets.
+- **Saving:** the game saves on this device (IndexedDB, gzipped) when hidden or closed, after
+  purchases and every 20 seconds. Settings (graphics, sound, reduce motion) are saved apart,
+  per device, from the gear button on the map. Nothing happens while the game is closed.
 
 ## Dev tools
 
@@ -41,6 +53,8 @@ again turns it off; `Esc` closes a panel or turns the tool off.
 - **Game speed:** a 1×/10×/60× button (dev builds only), or `?speed=60`, to watch warning
   signs, sickness and death without waiting.
 - **Start habitat:** `?habitat=0` to `4` (dev builds only).
+- **New game:** `?new=1` ignores the save (dev builds only; the next save overwrites it).
+- **XP:** `?xp=1800` adds XP once, to check level unlocks (dev builds only).
 - **Model gallery:** `bun run gallery`, then `?breed=husky`, `?action=sleep`, `?state=sick`,
   `?angle=1.57`, `?quality=high`.
 
