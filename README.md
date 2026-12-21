@@ -37,17 +37,48 @@ push and pull request.
    built in code (`src/render/models/character.ts`). Change it any time from Settings.
 
 Then a short **tour** spotlights the real screen one step at a time and waits for you to
-do each thing: look around, feed, clean, open your pet's info, then points out the Shop
-and Home. Skip it at any step; replay it from Settings. After that, a **one-time tip**
+do each thing: look around, feed, clean, open your pet's info, points out the Shop, has
+you play as your pet for a moment, then points out Home. Skip it at any step; replay it from Settings. After that, a **one-time tip**
 explains things the first time they happen (the first hunger, dirty home, sickness,
 allowance and habitat unlock). What you've seen is saved, so nothing repeats.
 
 The game opens in your pet's home; **Home** shows the **home map**, a honeycomb of your
 habitats. Tap a cell to fly in; pinch or scroll out past the farthest zoom to go back. The
 bottom bar has **Feed** (tap the floor to drop a portion from your supplies; `1`), **Clean**
-(drag to scrub; `2`), **Pets** (each pet's info: needs, growing up, rename, medicine),
-**Shop** (pets, food, medicine, bigger homes and tank gear) and **Home**. `Esc` closes a
-panel, turns the tool off, or goes back to the map.
+(drag to scrub; in a tank, vacuum the gravel; `2`), **Build** (`3`), **Brush** (stroke a pet
+with a coat; `4`) or, in a tank, **Water** (a 25% water change; `4`), **Pets** (each pet's
+info: needs, care guide, growing up, rename, medicine, walks, time out of the cage, a tank's
+water test), **Shop** (pets, food, toys and decor, medicine, bigger homes) and **Home**.
+`Esc` closes a panel, turns the tool off, or goes back to the map.
+
+**Deeper care.** Every need is true to life and simple, with clear warning signs before
+harm, and each breed's care guide says what it needs (`src/content/animals/`):
+
+- **Grooming:** a Persian needs brushing daily, a Golden Retriever a few times a week and a
+  Husky or British Shorthair weekly. Shedding coats leave fur about, more when unbrushed.
+- **Walks and time out:** dogs need daily walks (a yard alone isn't enough, least of all for a
+  Husky); birds need time out of the cage every day. Start either from the pet's info.
+- **Play, scratching and hiding:** pets use the toys and furniture in their home: cats
+  scratch posts and climb cat trees, dogs chase balls and chew ropes, birds swing, ring bells
+  and chew, fish hide among plants and in caves. Without them the need runs down and shows.
+- **Tank water:** fish waste makes ammonia; a filter's bacteria (which take days to grow in a
+  new filter) turn it into nitrite, then nitrate; plants take up some nitrate; partial water
+  changes remove the rest (`src/content/water.ts`). Bettas need a heater, cockatiels a night
+  light against night frights, cats a litter box.
+
+**Build mode** (its own chunk, loaded when first opened): a tray of your things to place,
+and the surfaces for this home (wallpaper and floor, ground, cage lining, tank substrate and
+background). Drag an item to move it: furniture snaps to a grid and turns in quarter turns,
+plants, rocks and small toys go anywhere. A ring shows where it can go (green) or can't
+(coral). Turn it or put it away from the tray. Items bought in the Shop for the home you're
+in are placed at once. Balls roll and swings swing (a small physics engine of its own,
+`src/sim/physics/`): pets push them, and a tap flicks them.
+
+**Play as a pet:** with no tool selected, tap a pet. Move with the joystick (touch; its side
+is in Settings) or `WASD`/arrow keys; the special move is a button or `Space` (a dog
+sprints, a cat pounces, a bird flies up, a fish darts); tap **Leave** or press `Esc` to hand
+it back. The camera follows behind. A hungry, tired or sick pet is slower and can't do
+tricks, and no pet can leave its home or walk through furniture.
 
 - **Allowance:** your parents come once a game day between 9 AM and 3 PM and pay more for
   healthy pets and clean homes (`src/content/economy.ts`).
@@ -58,9 +89,11 @@ panel, turns the tool off, or goes back to the map.
 - **Saving:** the game saves on this device (IndexedDB, gzipped, versioned: older saves are
   migrated step by step in `src/save/migrate.ts`) when hidden or closed, after purchases and
   every 20 seconds. A game saved before first launch existed keeps its pets and only asks
-  for a name and a look. Settings (your name and character, graphics, sound, reduce motion,
-  replay the tour) are on the gear button on the map; graphics, sound and reduce motion
-  are saved apart, per device. Nothing happens while the game is closed.
+  for a name and a look; a game from before build mode gets each home's starting items, its
+  tank gear as placed items. Settings (your name and character, graphics, sound, reduce
+  motion, joystick side, replay the tour) are on the gear button on the map; graphics,
+  sound, reduce motion and the joystick side are saved apart, per device. Nothing happens
+  while the game is closed.
 
 ## Dev tools
 
