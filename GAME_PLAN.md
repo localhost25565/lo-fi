@@ -366,7 +366,6 @@ floating, bubbles and currents.
 - A fixed time step, so the same inputs always give the same result (and tests stay deterministic).
 - Only some items have a body; bodies that stop moving go to sleep and cost nothing.
 - Simple collision shapes only (spheres, boxes, capsules), whatever the model looks like.
-- If many objects ever need to stack and tumble, Rapier's deterministic build is the library to reach for.
 
 ## Testing
 
