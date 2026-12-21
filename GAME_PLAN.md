@@ -136,6 +136,19 @@ like every other fact.
 
 The prototype has **all eight**, each kept simple at first (see Roadmap).
 
+## Art style
+
+**Stylized low-poly 3D.**
+
+- **Shapes:** simple forms with few polygons and visible facets, but every breed still recognizable from its
+  silhouette and markings (a Husky's mask, a Persian's flat face, a betta's long fins). True to life in what makes
+  each animal itself, simplified in everything else.
+- **Color:** flat or softly blended colors from a small palette rather than detailed textures.
+- **Light:** soft lighting with a warm day and a calm night, to match the chill pace.
+- **Performance:** low polygon counts and few textures help hold 60 fps on the low graphics setting.
+- **Not decided:** whether models are built in code or made in a 3D tool (such as Blender) and loaded as files,
+  and how animals are animated.
+
 ## Controls and platforms
 
 - **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
@@ -159,16 +172,16 @@ Each one adds its data to What the game sends to its server, and comes with repo
 
 ## Tech stack
 
-| Part                         | Choice                                | Notes                                                                                                |
-| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                               |
-| 3D                           | **three.js** (latest release)         | No external engine. Art style and whether models are made in code or loaded from files: not decided. |
-| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                                       |
-| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                           |
-| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                         |
-| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                                |
-| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                        |
-| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                                       |
+| Part                         | Choice                                | Notes                                                                                       |
+| ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                      |
+| 3D                           | **three.js** (latest release)         | No external engine. Stylized low-poly 3D (see Art style); how models are made: not decided. |
+| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                              |
+| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                  |
+| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                |
+| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                       |
+| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).               |
+| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                              |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
@@ -531,6 +544,7 @@ All not decided yet.
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
+- Art: models built in code or loaded from files? How are animals animated?
 - The player: a young kid or a teen? And the setting.
 - What happens to pets while the game is closed?
 - First launch: what picking favorite pets does; character customization or not.
