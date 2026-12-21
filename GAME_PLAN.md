@@ -25,15 +25,17 @@ snakes) and plants. Each lives in a habitat that suits it (see Habitats and deco
 - **Chill pace:** the game is calm to play. Players earn money to add new pets and things, at a pace that doesn't
   rush them.
 
-### Core loop (draft)
+### Core loop
 
 The core loop is what the player does over and over:
 
 1. **Notice:** pets show what they need through behavior, like real animals (a cat ignoring a dirty litter box, a
-   dog pacing by the door, a bird plucking feathers, a goat calling because it's alone).
+   dog pacing by the door, a bird plucking feathers, a goat calling because it's alone), with UI to help: the
+   border on a habitat's cell in the home map, and simple signs on or near the pet. Behavior comes first; the UI
+   points the player to it. What the UI looks like is not decided.
 2. **Care:** feed the right amount of the right food, clean, groom, play, exercise, give them space.
 3. **See it work:** pets get healthier and happier, show new behavior and trust the player more.
-4. **Grow:** earn money and knowledge, then add a new pet, a new kind of animal or new things for their homes.
+4. **Grow:** earn allowance and XP, then add pets, items and new habitats as the player levels up.
 
 ### The player
 
@@ -655,7 +657,7 @@ Not decided unless marked.
 
 ## Open questions
 
-- Core loop: confirm the draft in Concept.
+- How the UI helps the player notice what pets need.
 - First launch: what picking favorite pets does; character customization (for pose mode) or not.
 - Babies: which species can breed in the game, and how much of real breeding to show.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
