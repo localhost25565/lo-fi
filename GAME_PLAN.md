@@ -51,8 +51,9 @@ A young kid or a teen (not decided). Their parents pay the allowance (see Money)
 ### Time
 
 - **Day and night:** a short cycle, about **5 minutes of day and 5 minutes of night** (not final).
-- **While the game is closed:** not decided. This decides whether pets can get sick or die while the player is
-  away, so it must fit the "warning signs first" rule in Life and death.
+- **While the game is closed, the game pauses.** Nothing happens to pets while the player is away: no hunger, no
+  sickness, no death, no allowance. Pets only change while the player can see them and act, which keeps the
+  "warning signs first" rule fair.
 
 ### Money
 
@@ -101,6 +102,11 @@ Pets are living beings, and the game shows it:
 - **Warning signs first:** a pet never dies without clear, growing signs the player could see and act on (behavior,
   look, messages), and with time to fix things.
 - **Shown with care:** death is calm and respectful, never graphic, since the game is for all ages.
+- **Growing up:** pets age and grow (a kitten becomes a cat, fry become fish), and their needs change as they do.
+- **No death from old age (for now):** only neglect can kill a pet.
+- **Babies:** pets of species that can breed in the game can have babies, the way they do in real life (a pair, the
+  right conditions, care for the young). Babies grow up and can be kept, traded or sold. Which species can breed:
+  decided per species, in its data.
 
 ### Not in the game (for now)
 
@@ -191,6 +197,16 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   when the server can be reached.
 - **Installable web app (PWA):** a web app manifest and a service worker let players install it to their home screen
   and play offline.
+- **Camera:** the player moves a camera around the habitats (drag to turn, pinch or scroll to zoom, tap to select).
+  There is no player character in the world for now.
+- **Pose mode (later):** the player's character appears with their pets for pictures and interactions. This is where
+  character customization would fit.
+
+### Saves
+
+- **Local first:** the game saves on the device and works fully offline.
+- **Cloud later:** cloud saves come with the online features, to keep the same game across devices. They add game
+  data to What the game sends to its server.
 
 ### Online features
 
@@ -533,12 +549,13 @@ itself: the game may never be released to the stores.
 2. **Prototype:** all eight starting animals, each simple: a basic home, a few core needs, feeding (and
    overfeeding), sickness, death, day and night. Playable on desktop and phone. All animals share one pet system
    (needs, health, life and death) so each new animal is mostly its own settings, not new code.
-3. **Core systems:** allowance from parents, the shop, saving and loading, the time-away rule.
+3. **Core systems:** allowance from parents, the shop, saving and loading on the device, pausing while closed,
+   aging and babies.
 4. **First launch:** IGN with the name filter, favorite pets, and character customization if it's in.
 5. **Deeper animals:** build on what's missing: more of each animal's real-life needs and behavior (grooming,
    walks, out-of-cage time, water quality and so on), richer homes, then new animals such as goats. Each fact is
    checked before it ships.
-6. **Online:** friends, trading and selling, maybe competitions (see Online features), with report, block and delete
+6. **Online:** friends, trading and selling, cloud saves, maybe competitions (see Online features), with report, block and delete
    account built at the same time.
 7. **Business and polish:** see Business and polish.
 8. **Release (optional):** maybe never. If it happens: installable web app first, then app stores (see Privacy and
@@ -546,7 +563,7 @@ itself: the game may never be released to the stores.
 
 ## Business and polish
 
-All not decided yet.
+Not decided unless marked.
 
 - **Making money from the game:** most likely **in-game currency bought with real money** (in-app purchases).
   No ads (decided). Rules for it:
@@ -579,11 +596,10 @@ All not decided yet.
 
 - Core loop: confirm the draft in Concept.
 - The player: a young kid or a teen? And the setting.
-- What happens to pets while the game is closed?
-- First launch: what picking favorite pets does; character customization or not.
+- First launch: what picking favorite pets does; character customization (for pose mode) or not.
+- Babies: which species can breed in the game, and how much of real breeding to show.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
 - Allowance: how often parents come by, and how care turns into the amount they pay.
 - Online features: decided friends, trading and selling; competitions maybe. What do competitions look like?
 - Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
-- Saves: local only, or cloud saves too?
