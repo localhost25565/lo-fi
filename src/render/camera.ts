@@ -83,6 +83,14 @@ export class OrbitCamera {
     this.#apply();
   }
 
+  /** Turns to look from an angle around the target (radians; 0 looks from +z). */
+  setYaw(yaw: number, instant = false): void {
+    // The nearest way round, however far the player has turned before.
+    const turns = Math.round((this.#yaw - yaw) / (Math.PI * 2));
+    this.#goalYaw = yaw + turns * Math.PI * 2;
+    if (instant) this.#yaw = this.#goalYaw;
+  }
+
   /** Turns the camera. `dx` and `dy` are fractions of the screen height dragged. */
   orbit(dx: number, dy: number): void {
     this.#goalYaw -= dx * Math.PI;
