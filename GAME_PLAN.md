@@ -216,8 +216,15 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   controls, motion and accessibility), on every platform. Notes:
   - Fluid, interruptible motion with spring animations; respects "reduce motion".
   - Tap targets at least 44 × 44 points.
-  - The guidelines are followed in spirit, but Apple's own fonts (SF Pro) and icons (SF Symbols) are licensed only
-    for Apple platforms, so the game uses its own icons and an openly licensed font.
+  - Apple's own fonts (SF Pro) and icons (SF Symbols) are licensed only for Apple platforms, so the game doesn't ship
+    them (see Fonts and Icons below).
+- **Fonts:** web-safe system fonts only, no font files to download:
+  `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. Each device shows its own
+  system font (San Francisco on Apple devices, Roboto on Android, Segoe UI on Windows), so the UI feels native
+  everywhere at no download cost.
+- **Icons:** [Lucide](https://lucide.dev/icons) (ISC license, free to use). Only the icons the game uses are bundled.
+  Icons Lucide doesn't have (pet-specific ones, for example) are drawn in Lucide's style: a 24 × 24 grid, 2px
+  strokes, round line ends and joins, no fills.
 - **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
   portrait and landscape), then scaled up for tablets and desktop.
 - **Touch first:** every action works with touch. Desktop adds **mouse and keyboard** (shortcuts are extras, never
@@ -259,6 +266,7 @@ Each one adds its data to What the game sends to its server, and comes with repo
 | Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                          |
 | Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                  |
 | Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                                 |
+| Icons                        | **Lucide** (latest)                   | ISC license. Missing icons drawn in the same style (see Controls and platforms).               |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
