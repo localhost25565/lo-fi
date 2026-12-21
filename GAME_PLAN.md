@@ -248,7 +248,8 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 
 ## Roadmap
 
-No deadlines: each phase is done when it's done. Phases can change as the plan does.
+No deadlines: each phase is done when it's done. Phases can change as the plan does. Publishing is not a goal in
+itself: the game may never be released to the stores.
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
 2. **Prototype:** one animal, end to end: its home, needs, feeding (and overfeeding), sickness, death, day and night.
@@ -260,7 +261,8 @@ No deadlines: each phase is done when it's done. Phases can change as the plan d
 6. **Online (optional):** friends and other online features, with report, block and delete account built at the same
    time.
 7. **Business and polish:** see Business and polish.
-8. **Release:** installable web app first, then app stores (see Privacy and store release).
+8. **Release (optional):** maybe never. If it happens: installable web app first, then app stores (see Privacy and
+   store release).
 
 ## Business and polish
 
@@ -268,8 +270,9 @@ All not decided yet.
 
 - **Making money from the game:** most likely **in-game currency bought with real money** (in-app purchases).
   No ads (decided). Rules for it:
-  - **Care can't be bought.** Purchases never heal, feed or save a neglected pet, and never replace the allowance
-    earned by good care. That would break the "true to life" and "animals are living beings" pillars.
+  - **Care can't be bought.** Money buys supplies (food, medicine, items), but the player must still do the care:
+    feed, clean, give the medicine. Nothing bought heals, feeds or saves a pet by itself, and nothing skips the
+    warning signs in Life and death. That would break the "true to life" and "animals are living beings" pillars.
   - **Kid-safe:** the audience is all ages, so no pressure to buy (no countdown offers, no "your pet is sad, buy
     now"), the real-money price is always shown, and no random rewards for money (loot boxes).
   - **Store billing:** in the store apps, purchases must use Google Play Billing and Apple in-app purchases. The
@@ -277,8 +280,9 @@ All not decided yet.
   - **Checked by the server:** the server verifies each purchase with the store before adding currency, so the
     game needs an account on the server for buyers.
   - **On the store forms:** purchase history is collected data (see What the game sends to its server).
-  - Not decided: whether bought currency is the same money as the allowance or a separate currency, and what it
-    buys.
+  - **Likely the same money as the allowance** (not final): bought money adds to the same balance players earn
+    from their parents.
+  - Only matters if the game is published to the stores (see Roadmap).
 - **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
   sound not required to play, options to reduce motion.
 - **Languages:** English first; others later? Keep all text in one place so it can be translated.
