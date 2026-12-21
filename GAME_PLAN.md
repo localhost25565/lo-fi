@@ -86,6 +86,24 @@ Pets are living beings, and the game shows it:
 
 Each fact used in the game is checked against a reliable source (vets, animal welfare groups) before it ships.
 
+### Starting animals
+
+The first eight, two of each kind. Goats come later. Care notes are a starting point, to be checked against sources
+like every other fact.
+
+| Kind | Animal              | What it teaches                                                                                                                                                             |
+| ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dog  | Golden Retriever    | Lots of daily exercise and play; sheds and needs regular brushing; gains weight easily if overfed.                                                                          |
+| Dog  | Husky               | Very high energy; heavy seasonal shedding; struggles in heat; escapes a yard that isn't secure. A harder dog: not every breed suits every home.                             |
+| Fish | Betta splendens     | Needs a heated, filtered tank (not a bowl), gentle water flow and access to the surface to breathe air; males can't share a tank with other males.                          |
+| Fish | Common goldfish     | The baseline fish, but not an easy one: grows large, lives many years and makes a lot of waste, so it needs a big tank or a pond. Teaches that the goldfish bowl is a myth. |
+| Bird | Budgerigar (budgie) | A flock bird: happiest in pairs or with lots of daily attention; a varied diet, not seeds only; toys to chew and climb.                                                     |
+| Bird | Cockatiel           | Social and needs daily time out of the cage; can panic in the dark ("night frights"), so a dim light at night helps; lives many years.                                      |
+| Cat  | Persian             | Long coat needs daily brushing; flat face means daily eye cleaning and care in hot weather; a calm indoor cat.                                                              |
+| Cat  | British Shorthair   | Easygoing; dense coat needs weekly brushing; prone to weight gain, so portions matter (ties into overfeeding).                                                              |
+
+The prototype starts with **one** of these (see Roadmap).
+
 ## Tech stack
 
 | Part                         | Choice                                | Notes                                                                  |
