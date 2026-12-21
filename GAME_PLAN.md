@@ -34,6 +34,25 @@ The core loop is what the player does over and over:
 3. **See it work:** pets get healthier and happier, show new behavior and trust the player more.
 4. **Grow:** earn money and knowledge, then add a new pet, a new kind of animal or new things for their homes.
 
+### The player
+
+A young kid or a teen (not decided). Their parents pay the allowance (see Money).
+
+**Setting:** not decided.
+
+### First launch
+
+1. **In-game name (IGN):** asked first, checked by the name filter (see Player safety).
+2. **Favorite pets:** the player picks the pets they like (cats, dogs, birds, fish). How this shapes their start,
+   such as their first pet, is not decided.
+3. **Character customization:** maybe; not decided.
+
+### Time
+
+- **Day and night:** a short cycle, about **5 minutes of day and 5 minutes of night** (not final).
+- **While the game is closed:** not decided. This decides whether pets can get sick or die while the player is
+  away, so it must fit the "warning signs first" rule in Life and death.
+
 ### Money
 
 Players earn an **allowance from their parents for taking good care of their pets**. Healthy, happy pets and clean
@@ -225,17 +244,43 @@ If the game lets players add their own picture, they choose who sees it:
 
 This is a plan, not legal advice: check Google's and Apple's current policy pages before submitting.
 
-## Milestones
+## Roadmap
+
+No deadlines: each phase is done when it's done. Phases can change as the plan does.
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
-2. **Prototype:** core loop playable on desktop and phone.
-3. **Content:** cats, dogs, birds, goats and fish, each with its own home, look, behavior and real-life needs.
-4. **Polish:** sound, UI, performance on low-end phones.
-5. **Release:** installable web app first, then app stores (see Privacy and store release).
+2. **Prototype:** one animal, end to end: its home, needs, feeding (and overfeeding), sickness, death, day and night.
+   Playable on desktop and phone. Proves the core loop before anything else is built.
+3. **Core systems:** allowance from parents, the shop, saving and loading, the time-away rule.
+4. **First launch:** IGN with the name filter, favorite pets, and character customization if it's in.
+5. **More animals:** add the other kinds one at a time (cats, dogs, birds, goats, fish), each with its own home,
+   look, behavior and real-life needs, and each fact checked before it ships.
+6. **Online (optional):** friends and other online features, with report, block and delete account built at the same
+   time.
+7. **Business and polish:** see Business and polish.
+8. **Release:** installable web app first, then app stores (see Privacy and store release).
+
+## Business and polish
+
+All not decided yet.
+
+- **Making money from the game:** free, paid once, or free with purchases. No ads (decided). Purchases inside the
+  store apps must use Google's and Apple's own billing, and they change the store forms.
+- **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
+  sound not required to play, options to reduce motion.
+- **Languages:** English first; others later? Keep all text in one place so it can be translated.
+- **Performance:** runs smoothly on low-end phones; small download.
+- **Sound and music:** a calm mood to match the game.
+- **Fact sources:** a list of the vet and animal-welfare sources each care fact comes from.
+- **Name:** is "lo-fi" the game's name, or only the repository's?
 
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
+- The player: a young kid or a teen? And the setting.
+- Which animal comes first in the prototype?
+- What happens to pets while the game is closed?
+- First launch: what picking favorite pets does; character customization or not.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
 - Allowance: how often parents come by, and how care turns into the amount they pay.
 - Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
