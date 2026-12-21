@@ -697,6 +697,73 @@ floating, bubbles and currents.
 - Only some items have a body; bodies that stop moving go to sleep and cost nothing.
 - Simple collision shapes only (spheres, boxes, capsules), whatever the model looks like.
 
+## Performance
+
+Target: a steady **60 fps on the low graphics setting**, on low-end phones, with no stutters. Every technique here
+is standard practice in shipped games; each one is used where profiling shows it's needed, not everywhere at once.
+
+### Budgets
+
+Starting targets for the low setting, checked on the test phone (adjust after profiling):
+
+| Budget                       | Low setting                           |
+| ---------------------------- | ------------------------------------- |
+| Frame time                   | under 16.6 ms (60 fps), with headroom |
+| Draw calls                   | about 100 or fewer                    |
+| Triangles on screen          | about 100,000 or fewer                |
+| Shadow-casting lights        | 1                                     |
+| Memory allocations per frame | none in the main loop                 |
+
+### The game loop
+
+- **Fixed time step with interpolation:** the simulation steps at a fixed rate; rendering runs every frame and
+  draws between the last two steps, so motion is smooth and the simulation stays deterministic.
+- **Different systems, different rates:** physics every step; needs, health and economy a few times per second;
+  pet decisions (which item to use, where to go) every second or so, spread across pets so they never all think on
+  the same frame (time slicing).
+- **Only what matters runs in full:** every habitat keeps simulating, but only the open one is animated and drawn
+  in detail.
+- **Rest when nothing changes:** when the scene is still (paused, menus open), the game draws less often to save
+  battery and heat.
+
+### Rendering
+
+- **Few draw calls:**
+  - static decor in a habitat is **merged** into a few meshes;
+  - repeated things (food, bubbles, plants, grass, pebbles) use **instancing** (`InstancedMesh`);
+  - many different static items can share one draw with `BatchedMesh`.
+- **Few materials:** colors come from vertex colors, so most models share a handful of materials (fewer shader
+  switches). Shaders are **compiled up front** (`renderer.compile`) while loading, so nothing hitches the first time
+  something appears.
+- **Level of detail:** the modeling kit builds fewer facets on low and for distant objects (`LOD`).
+- **Cheap shadows:** one shadow-casting light; the shadow map is redrawn only when something moves; on low, small
+  animals use a soft round shadow under them instead.
+- **Resolution:** pixel ratio capped (1 on low, up to 2 on high), and **dynamic resolution**: if frames get slow,
+  the game lowers render resolution a little before anything drops.
+- **No post-processing on low:** baked darkening where objects meet replaces screen-space effects.
+- **Animation cost:** few bones per animal; distant or background animals use simpler animation; fish swimming can
+  run in the vertex shader (on the GPU).
+- **The home map** draws each cell as a simple version or a snapshot, never every habitat in full.
+
+### Simulation and memory
+
+- **No garbage in the main loop:** reuse vectors and arrays; **object pools** for food, bubbles, particles and
+  effects; no new objects per frame. Garbage collection pauses are a common cause of stutters on phones.
+- **Spatial grid:** pets find nearby items and collisions through a simple grid, not by checking every object.
+- **Typed arrays** for hot data with many entries (particles, physics bodies).
+- **Build models in idle time:** new models are built a little at a time in spare moments
+  (`requestIdleCallback`), and built shapes are cached and shared.
+- **Clean up:** geometry, materials and listeners for a habitat are released (`dispose()`) when it closes.
+- **Web Worker (if needed):** `sim/` has no browser dependencies, so it can move to a worker thread if profiling
+  shows the main thread is busy.
+
+### Measuring
+
+- **A dev overlay:** fps, frame time, draw calls and triangles (`renderer.info`) and memory, toggled in dev builds.
+- **Profile on the real test phone** regularly (browser dev tools), not only on a desktop.
+- **Automatic quality:** the game picks the starting graphics setting from a short check of the device, and can step
+  down if it can't hold 60 fps.
+
 ## Testing
 
 ### Every test is deterministic
@@ -892,7 +959,8 @@ Not decided unless marked.
 - **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
   sound not required to play, options to reduce motion.
 - **Languages:** English first; others later? Keep all text in one place so it can be translated.
-- **Performance:** a steady **60 fps on the low graphics setting**, on low-end phones too; small download.
+- **Performance:** a steady **60 fps on the low graphics setting**, on low-end phones too; small download (see
+  Performance).
   - Graphics settings (for example low, medium, high) trade looks for speed: resolution, shadows, effects and how
     detailed models are. Low is the one that must hold 60 fps.
   - The game picks a starting setting from how fast the device runs, and players can change it.
