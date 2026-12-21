@@ -137,6 +137,19 @@ player sets it up, never from a list, and the game can show the real name ("Tank
 offers hiding to fish). A pet picks the item that best meets its most urgent need. A pet missing something it
 needs shows it, which teaches the player what to buy.
 
+**Size and upgrades.** Every habitat has a size, and size matters the way it does in real life:
+
+- **Each animal has a minimum size and a comfortable size** in its data (for example a betta's minimum tank, a
+  goldfish's much bigger one). Below the minimum it isn't sold for that habitat; between minimum and comfortable
+  it's cramped and gets stressed.
+- **Overcrowding harms pets:** too many animals for the space makes them stressed, then sick (and, in tanks,
+  dirties the water faster). Players learn real stocking limits this way.
+- **Habitats can be upgraded** to bigger sizes in the shop.
+- **Tanks** grow in real sizes, in gallons and liters: about 5 gal (19 L), then 15 gal (57 L), 40 gal (151 L) and
+  125 gal (473 L) (not final). The smallest is a small tank, not a bowl, since the game teaches that bowls are
+  wrong for fish.
+- **Other habitats** (house rooms, yards, cages): how they're upgraded is not decided.
+
 **Placement** is set per item:
 
 - **Grid:** big or structural things (furniture, beds, cat trees, litter boxes, coops, wall items, tank gear);
@@ -855,3 +868,6 @@ Not decided unless marked.
 - Trading and selling: details (prices, how a trade works).
 - Competitions: later; maybe best habitats.
 - App stores: later, if at all (web only for now).
+- Upgrades for house rooms, yards and cages: how they work.
+- The first few minutes: how a new player learns the basics without a wall of text.
+- A list of every screen and panel.
