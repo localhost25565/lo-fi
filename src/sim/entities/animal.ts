@@ -766,6 +766,7 @@ export class Animal extends Entity {
     p.x += sx * top * dt;
     p.z += sz * top * dt;
     this.#steerHeight(habitat, move, special, dt);
+    habitat.keepOutOfFurniture(this, p);
     habitat.keepInside(this, p);
     const moved = Math.hypot(p.x - x0, p.y - y0, p.z - z0);
     this.speed = moved / dt;

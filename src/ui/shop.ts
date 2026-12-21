@@ -1,14 +1,24 @@
 import { checkName } from "../../shared/nameFilter.ts";
 import { BREEDS } from "../content/animals/index.ts";
 import { nextSize } from "../content/habitats/sizes.ts";
-import { CARE_ITEMS, FOODS, TANK_GEAR } from "../content/shop/catalog.ts";
+import { ITEMS, itemsFor } from "../content/items/index.ts";
+import { CARE_ITEMS, FOODS } from "../content/shop/catalog.ts";
+import type { ItemData } from "../sim/build/item.ts";
 import type { Kind, Sex } from "../sim/entities/breed.ts";
-import type { Habitat } from "../sim/habitats/habitat.ts";
-import { Tank } from "../sim/habitats/tank.ts";
-import type { Result, World } from "../sim/world.ts";
+import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
+import { type Result, type World, itemKey } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
-import { FAIL_TEXT, HABITAT_ICON, KIND_ICON, NAME_TEXT, TEXT, habitatSize } from "./text.ts";
+import {
+  FAIL_TEXT,
+  HABITAT_ICON,
+  HABITAT_KIND_TEXT,
+  KIND_ICON,
+  NAME_TEXT,
+  TEXT,
+  USE_TEXT,
+  habitatSize,
+} from "./text.ts";
 
 type Tab = keyof typeof TEXT.shopTabs;
 
@@ -19,6 +29,8 @@ export type ShopContext = {
   /** Something was bought: save, and redraw what changed. */
   changed(habitatId?: string): void;
   close(): void;
+  /** An item was bought for the habitat on screen: start placing it. */
+  place(itemId: string): void;
 };
 
 const KINDS: readonly Kind[] = ["dog", "cat", "bird", "fish"];
@@ -48,12 +60,7 @@ export class ShopPanel implements Panel {
   signature(): string {
     const w = this.#world;
     const buying = this.#buying;
-    const homes = w.habitats
-      .map(
-        (h) =>
-          `${h.id}:${h.sizeTier.id}:${h.animals.length}:${h instanceof Tank ? `${h.gear.heater}${h.gear.filter}` : ""}`,
-      )
-      .join("|");
+    const homes = w.habitats.map((h) => `${h.id}:${h.sizeTier.id}:${h.animals.length}`).join("|");
     return `${this.#tab}:${w.wallet.coins}:${JSON.stringify(w.inventory.toJSON())}:${homes}:${buying ? `${buying.breed}:${buying.habitat}:${buying.sex}:${buying.error}` : ""}`;
   }
 
@@ -72,9 +79,11 @@ export class ShopPanel implements Panel {
         ? this.#renderPets()
         : this.#tab === "food"
           ? this.#renderFood()
-          : this.#tab === "care"
-            ? this.#renderCare()
-            : this.#renderHomes();
+          : this.#tab === "items"
+            ? this.#renderItems()
+            : this.#tab === "care"
+              ? this.#renderCare()
+              : this.#renderHomes();
     return `<div class="sheet-head"><h2>${TEXT.shop}</h2>${coins}${close}</div>
       <div class="segmented" role="tablist">${tabs}</div>
       <ul class="cards shop-list">${body}</ul>`;
@@ -128,6 +137,47 @@ export class ShopPanel implements Panel {
     }).join("");
   }
 
+  /** Toys, decor and gear: for the home on screen first, then the player's other kinds of home. */
+  #renderItems(): string {
+    const world = this.#world;
+    const here = this.#ctx.habitat()?.kind;
+    const kinds: HabitatKind[] = [];
+    if (here) kinds.push(here);
+    for (const habitat of world.habitats)
+      if (!kinds.includes(habitat.kind)) kinds.push(habitat.kind);
+    const shown = new Set<string>();
+    const rows: string[] = [];
+    for (const kind of kinds) {
+      const items = itemsFor(kind).filter((data) => !shown.has(data.id));
+      if (items.length === 0) continue;
+      rows.push(
+        `<li class="list-head">${icon(HABITAT_ICON[kind])}<span>${HABITAT_KIND_TEXT[kind].name}</span></li>`,
+      );
+      for (const data of items) {
+        shown.add(data.id);
+        rows.push(this.#itemRow(data, kind === here));
+      }
+    }
+    return rows.join("");
+  }
+
+  #itemRow(data: ItemData, here: boolean): string {
+    const world = this.#world;
+    const afford = world.wallet.canAfford(data.price);
+    const uses = [...new Set((data.offers ?? []).map((offer) => USE_TEXT[offer.action]))];
+    const owned = world.inventory.count(itemKey(data.id));
+    const note = [
+      uses.length ? `${TEXT.offers}: ${uses.join(", ").toLowerCase()}` : "",
+      owned ? `${TEXT.owned} ${owned}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return `<li><button type="button" class="card shop-item" data-action="shop-thing" data-item="${data.id}" data-here="${here}" ${afford ? "" : 'aria-disabled="true"'}>
+      <span class="card-icon">${icon(data.gear ? "zap" : data.offers ? "smile" : "blocks")}</span>
+      <span class="card-text"><strong>${escape(data.name)}</strong><small>${escape(data.about)}</small>${note ? `<small>${escape(note)}</small>` : ""}</span>
+      ${price(data.price, !afford)}</button></li>`;
+  }
+
   #renderCare(): string {
     const world = this.#world;
     return CARE_ITEMS.map((item) => {
@@ -150,15 +200,6 @@ export class ShopPanel implements Panel {
         <span class="card-text"><strong>${escape(habitat.name)}</strong><small>${escape(habitatSize(habitat))}</small>
         <small>${next ? escape(TEXT.upgradeTo(next.name)) : TEXT.biggest}</small></span>
         ${next ? price(next.price, !afford) : ""}</button></li>`);
-      if (!(habitat instanceof Tank)) continue;
-      for (const gear of TANK_GEAR) {
-        const has = habitat.gear[gear.id];
-        const gearAfford = world.wallet.canAfford(gear.price);
-        rows.push(`<li><button type="button" class="card shop-item sub" data-action="shop-gear" data-id="${habitat.id}" data-gear="${gear.id}" ${!has && gearAfford ? "" : 'aria-disabled="true"'}>
-          <span class="card-icon">${icon(gear.id === "heater" ? "thermometer" : "droplets")}</span>
-          <span class="card-text"><strong>${escape(gear.name)}</strong><small>${escape(TEXT.forHome(habitat.name))}</small></span>
-          ${has ? `<span class="chip level-0">${TEXT.gearOwned}</span>` : price(gear.price, !gearAfford)}</button></li>`);
-      }
     }
     return rows.join("");
   }
@@ -249,15 +290,21 @@ export class ShopPanel implements Panel {
         this.#report(world.buyUpgrade(id), next ? TEXT.bought(next.name.toLowerCase()) : "", id);
         return true;
       }
-      case "shop-gear": {
-        const id = target.dataset.id ?? "";
-        const gear = TANK_GEAR.find((g) => g.id === target.dataset.gear);
-        if (gear)
-          this.#report(
-            world.buyGear(id, gear.id),
-            TEXT.bought(`an ${gear.name.toLowerCase()}`),
-            id,
-          );
+      case "shop-thing": {
+        const id = target.dataset.item ?? "";
+        const result = world.buyItem(id);
+        if (!result.ok) {
+          this.#ctx.toast(FAIL_TEXT[result.reason]);
+          return true;
+        }
+        const name = ITEMS[id]?.name ?? id;
+        this.#ctx.changed();
+        if (target.dataset.here === "true") {
+          this.#ctx.close();
+          this.#ctx.place(id);
+        } else {
+          this.#ctx.toast(TEXT.boughtItem(name));
+        }
         return true;
       }
     }

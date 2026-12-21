@@ -7,7 +7,7 @@ import type { WorldEvent } from "./step.ts";
  */
 
 /** The tour's steps, in order. Each waits for the player to do it for real. */
-export const TOUR_STEPS = ["look", "feed", "clean", "pets", "shop", "home"] as const;
+export const TOUR_STEPS = ["look", "feed", "clean", "pets", "shop", "play", "home"] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 /** One-time tips, shown the first time each thing happens. */

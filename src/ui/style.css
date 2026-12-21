@@ -1605,3 +1605,350 @@ body.launching .tour {
   justify-self: end;
   margin: 4px 0 0;
 }
+
+/* ---------- Deeper care: Build, Brush and Water ---------- */
+
+.hud:not([data-brush="true"]) .brush-tool,
+.hud:not([data-kind="tank"]) .water-button {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  .bottom-bar {
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .bottom-bar button {
+    min-width: 44px;
+    padding: 4px 2px;
+    font-size: 10px;
+  }
+
+  .divider {
+    margin: 0 2px;
+  }
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.pet-actions:empty {
+  display: none;
+}
+
+.list-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 4px 2px;
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.list-head .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Build mode's tray: above the bottom bar on phones, a side card on wide screens. */
+.build-tray {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--safe-bottom) + var(--bar-height) + 24px);
+  max-height: min(34vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+  border-radius: var(--radius);
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 8px 40px rgb(0 0 0 / 0.18);
+  animation: sheet-in 0.45s var(--spring);
+}
+
+@media (min-width: 760px) {
+  .build-tray {
+    left: auto;
+    right: 16px;
+    width: 360px;
+    max-height: calc(100vh - 220px);
+  }
+}
+
+.build-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.build-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+}
+
+.build-head small {
+  display: block;
+  margin-top: 2px;
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.build-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.build-actions button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.things {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.thing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 112px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.05);
+  text-align: left;
+}
+
+.thing strong {
+  font-size: 14px;
+}
+
+.thing small {
+  color: var(--label-2);
+  font-size: 12px;
+}
+
+.build-row {
+  margin-top: 8px;
+}
+
+.build-label {
+  display: block;
+  margin: 0 2px 4px;
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.surface-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.surface-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: rgb(0 0 0 / 0.05);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.surface-chip small {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--label-2);
+  font-size: 12px;
+}
+
+.surface-chip small .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.surface-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ---------- Playing as a pet ---------- */
+
+.hud[data-controlling="true"] .bottom-bar,
+.hud[data-controlling="true"] .hint,
+body.controlling .build-tray {
+  display: none;
+}
+
+.control {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.control[hidden] {
+  display: none;
+}
+
+.control-top {
+  position: absolute;
+  top: calc(var(--safe-top) + 66px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-title,
+.control-leave,
+.control-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.12);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.control-leave {
+  pointer-events: auto;
+  background: var(--accent);
+  color: #fff;
+}
+
+.control-stick {
+  position: absolute;
+  left: 28px;
+  bottom: calc(var(--safe-bottom) + 32px);
+  display: grid;
+  place-items: center;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.35);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.8);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.control-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--material-strong);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+
+.control-actions {
+  position: absolute;
+  right: 28px;
+  bottom: calc(var(--safe-bottom) + 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.control[data-side="right"] .control-stick {
+  left: auto;
+  right: 28px;
+}
+
+.control[data-side="right"] .control-actions {
+  right: auto;
+  left: 28px;
+  align-items: flex-start;
+}
+
+.control-status {
+  max-width: min(60vw, 320px);
+  white-space: normal;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.control-special {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+  transition: transform 0.2s var(--spring);
+}
+
+.control-special:active {
+  transform: scale(0.92);
+}
+
+.control-special:disabled {
+  opacity: 0.45;
+}
+
+@media (max-width: 420px) {
+  .control-status {
+    display: none;
+  }
+}

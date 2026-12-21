@@ -84,6 +84,11 @@ export class SettingsPanel implements Panel {
         ["on", TEXT.on],
         ["off", TEXT.off],
       ] as const)}
+      <h3>${TEXT.stickSide}</h3>
+      ${segmented("set-stick", s.stick, [
+        ["left", TEXT.left],
+        ["right", TEXT.right],
+      ] as const)}
       <p class="field-note">${TEXT.saved}</p>
       <button type="button" class="danger" data-action="start-over">${TEXT.startOver}</button>`;
   }
@@ -103,6 +108,10 @@ export class SettingsPanel implements Panel {
         return true;
       case "set-motion":
         settings.reduceMotion = value === "system" ? null : value === "on";
+        this.#ctx.change(settings);
+        return true;
+      case "set-stick":
+        settings.stick = value === "right" ? "right" : "left";
         this.#ctx.change(settings);
         return true;
       case "edit-character":

@@ -83,6 +83,37 @@ export class OrbitCamera {
     this.#apply();
   }
 
+  /**
+   * Follows a moving subject (a pet the player plays as): the target, distance
+   * and pitch become goals the camera springs toward, and it swings round
+   * toward `behind` (a yaw) at `turnRate` per second.
+   */
+  follow(
+    target: Vector3,
+    distance: number,
+    pitch: number,
+    behind: number,
+    turnRate: number,
+    dt: number,
+  ): void {
+    this.#goalTarget.copy(target);
+    this.#goalDistance = MathUtils.clamp(
+      distance,
+      this.#limits.minDistance,
+      this.#limits.maxDistance,
+    );
+    this.#goalPitch = pitch;
+    this.#fitWidth = 0;
+    let turn = behind - this.#goalYaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.#goalYaw += turn * Math.min(1, turnRate * dt);
+  }
+
+  /** The angle it looks from around its target (radians; 0 looks from +z). */
+  get yaw(): number {
+    return this.#yaw;
+  }
+
   /** Turns to look from an angle around the target (radians; 0 looks from +z). */
   setYaw(yaw: number, instant = false): void {
     // The nearest way round, however far the player has turned before.

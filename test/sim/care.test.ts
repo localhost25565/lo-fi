@@ -275,6 +275,22 @@ describe("playing as a pet", () => {
     expect(dog.controlled).toBe(false);
   });
 
+  test("a steered pet walks around furniture, not through it", () => {
+    const { world, habitat, pets } = petWorld(["goldenRetriever"]);
+    const dog = pets[0]!;
+    const house = habitat.layout.items.find((i) => i.data.id === "dogHouse")!;
+    dog.placeAt(house.x - 2.5, 0, house.z);
+    world.control(dog.id);
+    world.steer(1, 0);
+    const half = house.data.size.w / 2;
+    for (let i = 0; i < 6; i++) {
+      run(world, 1);
+      const inside =
+        Math.abs(dog.position.x - house.x) < half && Math.abs(dog.position.z - house.z) < half;
+      expect(inside).toBe(false);
+    }
+  });
+
   test("a dog's sprint is faster than its run; a tired dog can't sprint", () => {
     const distance = (tired: boolean, sprint: boolean) => {
       const { world, pets } = petWorld(["husky"]);

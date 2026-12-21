@@ -8,9 +8,11 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   Plane,
   Quaternion,
   Ray,
+  RingGeometry,
   Sphere,
   Vector3,
 } from "three";
@@ -94,6 +96,7 @@ export abstract class HabitatView {
   #moving: MovingItem[] = [];
   #target: Group;
   #layoutVersion = -1;
+  #marker: Mesh | null = null;
   #surfaceKey = "";
 
   protected constructor(habitat: Habitat, quality: QualitySettings, displaySize: number) {
@@ -305,6 +308,46 @@ export abstract class HabitatView {
     out.copy(local).divideScalar(this.scale);
     const { width, depth } = this.habitat.spec;
     return Math.abs(out.x) <= width * 0.55 && Math.abs(out.z) <= depth * 0.55;
+  }
+
+  /**
+   * Shows which item is selected in build mode: a ring around its footprint,
+   * green where it can go and coral where it can't. Null hides it.
+   */
+  showSelection(item: Item | null, ok = true): void {
+    if (!item) {
+      if (this.#marker) this.#marker.visible = false;
+      return;
+    }
+    if (!this.#marker) {
+      const ring = new RingGeometry(0.86, 1, 40);
+      ring.rotateX(-Math.PI / 2);
+      this.#marker = new Mesh(
+        this.own(ring),
+        this.own(new MeshBasicMaterial({ transparent: true, opacity: 0.85, depthTest: false })),
+      );
+      this.#marker.renderOrder = 3;
+      this.content.add(this.#marker);
+    }
+    const marker = this.#marker;
+    const { w, d } = item.data.size;
+    const quarter = Math.round(item.turn / (Math.PI / 2)) % 2 !== 0;
+    const round = item.data.placement === "free";
+    const rx = (round ? Math.max(w, d) : quarter ? d : w) / 2;
+    const rz = (round ? Math.max(w, d) : quarter ? w : d) / 2;
+    const pad = Math.max(0.02, Math.min(rx, rz) * 0.15);
+    marker.scale.set(rx * 1.15 + pad, 1, rz * 1.15 + pad);
+    marker.position.set(item.x, this.habitat.itemY(item) + 0.005, item.z);
+    (marker.material as MeshBasicMaterial).color.setHex(ok ? palette.mint : palette.coral);
+    marker.visible = true;
+  }
+
+  /** Where a ray meets the level plane at `height` (meters), in the habitat's meters. */
+  pickAt(ray: Ray, height: number, out: Vector3): boolean {
+    plane.set(UP, -height * this.scale);
+    if (!ray.intersectPlane(plane, local)) return false;
+    out.copy(local).divideScalar(this.scale);
+    return true;
   }
 
   /** The item a ray from the camera points at (its box), nearest first; null for none. */

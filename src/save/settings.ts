@@ -2,7 +2,7 @@ import { type QualityLevel, isQualityLevel } from "../render/quality.ts";
 
 /**
  * This device's settings, kept apart from the save (never in cloud saves):
- * graphics level, sound and reduce motion. Stored in localStorage.
+ * graphics level, sound, reduce motion and the joystick side. Stored in localStorage.
  */
 export type Settings = {
   /** Null: picked automatically for this device. */
@@ -10,6 +10,8 @@ export type Settings = {
   sound: boolean;
   /** Null: follow the system setting. */
   reduceMotion: boolean | null;
+  /** Which side the joystick sits on when playing as a pet. */
+  stick: "left" | "right";
 };
 
 const KEY = "lo-fi:settings";
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   graphics: null,
   sound: true,
   reduceMotion: null,
+  stick: "left",
 };
 
 /** Reads settings from stored text, keeping only valid values (anything else is the default). */
@@ -31,6 +34,7 @@ export function parseSettings(text: string | null): Settings {
     if (isQualityLevel(data.graphics)) settings.graphics = data.graphics;
     if (typeof data.sound === "boolean") settings.sound = data.sound;
     if (typeof data.reduceMotion === "boolean") settings.reduceMotion = data.reduceMotion;
+    if (data.stick === "right") settings.stick = "right";
   } catch {
     // Unreadable settings: start from the defaults.
   }
@@ -43,6 +47,7 @@ export function stringifySettings(settings: Settings): string {
   if (settings.graphics !== null) data.graphics = settings.graphics;
   if (!settings.sound) data.sound = false;
   if (settings.reduceMotion !== null) data.reduceMotion = settings.reduceMotion;
+  if (settings.stick !== "left") data.stick = settings.stick;
   return JSON.stringify(data);
 }
 

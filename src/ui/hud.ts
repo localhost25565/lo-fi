@@ -3,6 +3,7 @@ import { FOODS } from "../content/shop/catalog.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
 import type { Cell } from "../sim/home/home.ts";
+import { Tank } from "../sim/habitats/tank.ts";
 import { tipFor } from "../sim/onboarding.ts";
 import { xpForLevel } from "../sim/progress/progress.ts";
 import type { WorldEvent } from "../sim/step.ts";
@@ -32,7 +33,7 @@ import {
   stateMessage,
 } from "./text.ts";
 
-export type Tool = "feed" | "clean";
+export type Tool = "feed" | "clean" | "build" | "brush";
 
 export type HudActions = {
   selectTool(tool: Tool | null): void;
@@ -49,6 +50,8 @@ export type HudActions = {
   opened(kind: Sheet["kind"] | "none"): void;
   /** Whether one-time tips may show now (not during the tour). */
   tipsAllowed(): boolean;
+  /** Play as a pet. */
+  control(petId: string): void;
 };
 
 export type Sheet =
@@ -92,6 +95,7 @@ export class Hud {
   #panels = new Map<"shop" | "settings", Panel>();
   #lastRefresh = -Infinity;
   #wasSick = new Set<string>();
+  #controlling = false;
   #el: {
     root: HTMLElement;
     place: HTMLElement;
@@ -138,6 +142,12 @@ export class Hud {
           ${icon("utensils")}<span>${TEXT.feed}</span></button>
         <button type="button" class="tool in-habitat" data-action="tool" data-tool="clean" aria-pressed="false" aria-keyshortcuts="2">
           ${icon("brushCleaning")}<span>${TEXT.clean}</span></button>
+        <button type="button" class="tool in-habitat" data-action="tool" data-tool="build" aria-pressed="false" aria-keyshortcuts="3">
+          ${icon("hammer")}<span>${TEXT.build}</span></button>
+        <button type="button" class="tool in-habitat brush-tool" data-action="tool" data-tool="brush" aria-pressed="false" aria-keyshortcuts="4">
+          ${icon("brush")}<span>${TEXT.brush}</span></button>
+        <button type="button" class="in-habitat water-button" data-action="water" aria-keyshortcuts="4">
+          ${icon("waves")}<span>${TEXT.water}</span></button>
         <span class="divider in-habitat" aria-hidden="true"></span>
         <button type="button" class="in-habitat" data-action="pets">${icon("pawPrint")}<span>${TEXT.pets}</span></button>
         <button type="button" data-action="shop">${icon("shoppingBag")}<span>${TEXT.shop}</span></button>
@@ -176,6 +186,8 @@ export class Hud {
   setHabitat(habitat: Habitat | null): void {
     this.#habitat = habitat;
     this.#el.root.dataset.mode = habitat ? "habitat" : "map";
+    this.#el.root.dataset.kind = habitat?.kind ?? "";
+    this.#el.root.dataset.brush = String(this.#canBrush());
     const iconName = habitat ? HABITAT_ICON[habitat.kind] : "house";
     const name = habitat ? habitat.name : TEXT.yourHome;
     this.#el.place.innerHTML = `${icon(iconName)}<span>${escape(name)}</span>`;
@@ -195,6 +207,18 @@ export class Hud {
     this.#refresh(true);
   }
 
+  /** Whether a pet here has a coat to brush. */
+  #canBrush(): boolean {
+    return this.#habitat?.animals.some((a) => a.alive && a.need("grooming")) ?? false;
+  }
+
+  /** Playing as a pet: the bottom bar and sheets step aside. */
+  setControlling(on: boolean): void {
+    this.#controlling = on;
+    this.#el.root.dataset.controlling = String(on);
+    if (on) this.#closeSheet();
+  }
+
   get sheetOpen(): boolean {
     return this.#sheet !== null;
   }
@@ -206,8 +230,14 @@ export class Hud {
       button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
     }
     this.#el.hint.hidden = tool === null;
-    this.#el.hint.textContent =
-      tool === "feed" ? TEXT.feedHint : tool === "clean" ? TEXT.cleanHint : "";
+    const hints: Record<Tool, string> = {
+      feed: TEXT.feedHint,
+      clean: TEXT.cleanHint,
+      build: "",
+      brush: TEXT.brushHint,
+    };
+    this.#el.hint.textContent = tool ? hints[tool] : "";
+    this.#el.hint.hidden = !tool || !hints[tool];
   }
 
   /** A calm message. */
@@ -307,6 +337,10 @@ export class Hud {
         changed = true;
       } else if (event.type === "grownUp") {
         this.toast(TEXT.grew(event.name));
+      } else if (event.type === "back") {
+        this.toast(
+          event.away === "walk" ? TEXT.backFromWalk(event.name) : TEXT.backFromOuting(event.name),
+        );
       }
     }
     for (const group of groups.values()) {
@@ -354,6 +388,8 @@ export class Hud {
     this.#el.home.dataset.attention = String(this.#habitat && elsewhere >= 2 ? elsewhere : 0);
     const here = this.#habitat?.attention ?? 0;
     this.#el.place.dataset.attention = String(here >= 2 ? here : 0);
+    const brush = String(this.#canBrush());
+    if (this.#el.root.dataset.brush !== brush) this.#el.root.dataset.brush = brush;
 
     const sheet = this.#sheet;
     if (!sheet) return;
@@ -420,6 +456,27 @@ export class Hud {
       sheet.error = "";
       this.#refresh(true);
       this.#el.sheetBody.querySelector<HTMLInputElement>("input[name=name]")?.focus();
+    } else if (action === "water" && this.#habitat) {
+      const result = this.#world.changeWater(this.#habitat.id);
+      if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
+      else {
+        this.toast(TEXT.waterChanged);
+        this.#actions.changed();
+      }
+    } else if (action === "take-out" && sheet?.kind === "pet") {
+      const result = this.#world.takeOut(sheet.id);
+      const animal = this.#world.animal(sheet.id);
+      if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
+      else if (animal) {
+        this.toast(
+          result.value === "walk" ? TEXT.walkStarted(animal.name) : TEXT.outStarted(animal.name),
+        );
+        this.#actions.changed();
+      }
+      this.#refresh(true);
+    } else if (action === "play-as" && sheet?.kind === "pet") {
+      this.#closeSheet();
+      this.#actions.control(sheet.id);
     } else if (action === "medicine" && sheet?.kind === "pet") {
       const result = this.#world.giveMedicine(sheet.id);
       if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
@@ -461,12 +518,18 @@ export class Hud {
   }
 
   #key(event: KeyboardEvent): void {
-    if (event.target instanceof HTMLInputElement) return;
+    if (event.target instanceof HTMLInputElement || this.#controlling) return;
     const inHabitat = this.#habitat !== null;
     if (event.key === "1" && inHabitat) {
       this.#actions.selectTool(this.#tool === "feed" ? null : "feed");
     } else if (event.key === "2" && inHabitat) {
       this.#actions.selectTool(this.#tool === "clean" ? null : "clean");
+    } else if (event.key === "3" && inHabitat) {
+      this.#actions.selectTool(this.#tool === "build" ? null : "build");
+    } else if (event.key === "4" && inHabitat && this.#habitat instanceof Tank) {
+      this.#el.root.querySelector<HTMLElement>(".water-button")?.click();
+    } else if (event.key === "4" && inHabitat && this.#canBrush()) {
+      this.#actions.selectTool(this.#tool === "brush" ? null : "brush");
     } else if (event.key === "Escape") {
       if (this.#sheet) this.#closeSheet();
       else if (this.#tool) this.#actions.selectTool(null);
@@ -536,7 +599,7 @@ export class Hud {
         .join("|");
     }
     const animal = this.#world.animal(sheet.id);
-    return `${sheet.id}:${animal?.name}:${animal?.state}:${animal?.needs.length}:${animal?.isBaby}:${animal?.medicine && animal.medicine > 0}:${sheet.renaming}:${sheet.error}:${this.#world.inventory.count("medicine")}`;
+    return `${sheet.id}:${animal?.away}:${animal?.name}:${animal?.state}:${animal?.needs.length}:${animal?.isBaby}:${animal?.medicine && animal.medicine > 0}:${sheet.renaming}:${sheet.error}:${this.#world.inventory.count("medicine")}`;
   }
 
   #renderSheet(sheet: Sheet): string {
@@ -603,6 +666,19 @@ export class Hud {
       ? `<div class="health"><span>${icon("baby")} ${TEXT.growingUp}</span><span class="meter" aria-hidden="true"><span class="fill" data-bind="growth"></span></span><span data-bind="growthText"></span></div>`
       : "";
     const sexIcon = animal.sex === "female" ? "venus" : "mars";
+    const alive = animal.state !== "dead";
+    const out = animal.need("outing") ? TEXT.letOut : animal.need("exercise") ? TEXT.walk : "";
+    const outing =
+      alive && out
+        ? animal.away
+          ? `<p class="field-note" data-bind="away"></p>`
+          : `<button type="button" class="secondary" data-action="take-out">${icon(animal.need("outing") ? "doorOpen" : "footprints")}<span>${out}</span></button>`
+        : "";
+    const play =
+      alive && !animal.away
+        ? `<button type="button" class="secondary" data-action="play-as">${icon("gamepad")}<span>${escape(TEXT.playAs(animal.name))}</span></button>`
+        : "";
+    const water = habitat instanceof Tank ? `<p class="about" data-bind="water"></p>` : "";
     return `<div class="sheet-head">${back}<h2>${escape(animal.name)}<small>${escape(animal.breed.fullName ?? animal.breed.name)}</small></h2>
         <button type="button" class="icon-button" data-action="rename" aria-label="${TEXT.rename}">${icon("pencil")}</button>${close}</div>
       ${rename}
@@ -610,10 +686,12 @@ export class Hud {
       <div class="health"><span>${TEXT.health}</span><span class="meter" aria-hidden="true"><span class="fill" data-bind="health"></span></span><span data-bind="healthText"></span></div>
       ${growing}
       ${medicine}
+      <div class="pet-actions">${outing}${play}</div>
       ${memorial}
       <h3>${TEXT.needs}</h3><ul class="needs">${needs}</ul>
       <h3>${TEXT.about}</h3>
       <p class="about">${icon(sexIcon)} ${animal.sex === "female" ? TEXT.female : TEXT.male} · ${TEXT.personality}: ${animal.personality} · ${TEXT.age}: <span data-bind="age"></span>${animal.isBaby ? ` (${BABY_WORD[animal.breed.kind]})` : ""} · ${escape(habitat ? habitatSize(habitat) : "")}</p>
+      ${water}
       <h3>${TEXT.careGuide}</h3><ul class="care">${care}</ul>
       <p class="about">${escape(animal.breed.food.name)}: ${TEXT.owned} ${this.#world.inventory.count(FOODS[animal.breed.kind].id)}</p>`;
   }
@@ -648,6 +726,21 @@ export class Hud {
     if (growth) growth.style.width = `${(animal.growth * 100).toFixed(1)}%`;
     const growthText = body.querySelector<HTMLElement>('[data-bind="growthText"]');
     if (growthText) growthText.textContent = `${Math.floor(animal.growth * 100)}%`;
+    const away = body.querySelector<HTMLElement>('[data-bind="away"]');
+    if (away && animal.away) {
+      away.textContent = TEXT.out(
+        animal.away === "walk" ? TEXT.onWalk : TEXT.outOfCage,
+        Math.ceil(animal.awayLeft),
+      );
+    }
+    const water = body.querySelector<HTMLElement>('[data-bind="water"]');
+    const tank = animal.habitat;
+    if (water && tank instanceof Tank) {
+      const t = tank.test;
+      const ppm = (v: number) => v.toFixed(v < 10 ? 2 : 0);
+      const text = `${TEXT.waterTest(ppm(t.ammonia), ppm(t.nitrite), ppm(t.nitrate))} ${tank.waterQuality < 0.8 ? TEXT.waterHigh : TEXT.waterSafe}.`;
+      if (water.textContent !== text) water.textContent = text;
+    }
     const age = body.querySelector<HTMLElement>('[data-bind="age"]');
     if (age) age.textContent = ageText(animal.age);
     for (const need of animal.needs) {

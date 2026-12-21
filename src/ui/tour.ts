@@ -4,14 +4,16 @@ import { escape } from "./panel.ts";
 import { LAUNCH_TEXT, TOUR_TEXT } from "./text.ts";
 
 /** What the player just did, as far as the tour cares. */
-type TourTool = "feed" | "clean" | "none";
+type TourTool = "feed" | "clean" | "build" | "brush" | "none";
 
 export type TourSignal =
   | "look"
   | "fed"
   | "scrubbed"
   | "home"
-  | `tool:${"feed" | "clean" | "none"}`
+  | "controlled"
+  | "released"
+  | `tool:${TourTool}`
   | `sheet:${"pets" | "pet" | "shop" | "settings" | "add" | "none"}`;
 
 export type TourHost = {
@@ -45,6 +47,7 @@ export class Tour {
   #step: TourStep | null;
   #tool: TourTool = "none";
   #sheet = "none";
+  #controlling = false;
   #target: string | null = null;
   #lastFollow = -Infinity;
   #key = "";
@@ -77,6 +80,7 @@ export class Tour {
   signal(signal: TourSignal): void {
     if (signal.startsWith("tool:")) this.#tool = signal.slice(5) as TourTool;
     if (signal.startsWith("sheet:")) this.#sheet = signal.slice(6);
+    if (signal === "controlled") this.#controlling = true;
     const step = this.#step;
     const done =
       (step === "look" && signal === "look") ||
@@ -84,7 +88,9 @@ export class Tour {
       (step === "clean" && signal === "scrubbed") ||
       (step === "pets" && signal === "sheet:pet") ||
       (step === "shop" && signal === "sheet:shop") ||
+      (step === "play" && signal === "released" && this.#controlling) ||
       (step === "home" && signal === "home");
+    if (signal === "released") this.#controlling = false;
     if (done) this.#finishStep();
     else this.#show();
   }
@@ -144,6 +150,10 @@ export class Tour {
           : { target: '.bottom-bar [data-action="pets"]', text: TOUR_TEXT.petsOpen(name) };
       case "shop":
         return { target: '.bottom-bar [data-action="shop"]', text: TOUR_TEXT.shop, next: true };
+      case "play":
+        return this.#controlling
+          ? { target: ".control-leave", text: TOUR_TEXT.playMove }
+          : { target: null, text: TOUR_TEXT.playTap(name) };
       case "home":
         return { target: ".bottom-bar .home-button", text: TOUR_TEXT.home, next: true };
     }

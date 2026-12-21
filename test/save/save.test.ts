@@ -168,7 +168,12 @@ describe("save versions", () => {
 
 describe("settings", () => {
   test("are saved apart from the game, and round-trip", () => {
-    const settings = { graphics: "high" as const, sound: false, reduceMotion: true };
+    const settings = {
+      graphics: "high" as const,
+      sound: false,
+      reduceMotion: true,
+      stick: "right" as const,
+    };
     expect(parseSettings(stringifySettings(settings))).toEqual(settings);
     expect(parseSettings(stringifySettings(DEFAULT_SETTINGS))).toEqual(DEFAULT_SETTINGS);
   });

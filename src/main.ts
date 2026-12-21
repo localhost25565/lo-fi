@@ -17,6 +17,8 @@ import type { HabitatKind } from "./sim/habitats/habitat.ts";
 import { type Cell, freeCells } from "./sim/home/home.ts";
 import { createNewGame } from "./sim/newGame.ts";
 import type { World } from "./sim/world.ts";
+import type { BuildMode } from "./ui/build.ts";
+import type { ControlOverlay } from "./ui/control.ts";
 import type { FirstLaunch, LaunchHost } from "./ui/firstLaunch.ts";
 import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
@@ -249,6 +251,7 @@ const panels = {
           toast: (message) => hud.toast(message),
           changed,
           close: () => hud.closeSheet(),
+          place: (itemId) => void startBuild(itemId),
         }),
     ),
   settings: () =>
@@ -292,6 +295,7 @@ const hud = new Hud(document.body, world, {
   loadPanel: (kind) => panels[kind](),
   opened: (kind: Sheet["kind"] | "none") => tourSignal(`sheet:${kind}`),
   tipsAllowed: () => !tour,
+  control: (id) => void takeControl(id),
 });
 
 /** Something changed through the HUD: save, and redraw a habitat that was rebuilt. */
@@ -326,6 +330,7 @@ function syncMap(): void {
 function showMap(): void {
   if (mode === "map" || opening || launch) return;
   mode = "map";
+  releaseControl();
   view?.dispose();
   view = null;
   signs.clear();
@@ -357,12 +362,13 @@ async function openHabitat(id: string, rebuild = false): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, FLY_MS));
     }
     const next = await createHabitatView(habitat, quality);
+    if (!rebuild) releaseControl();
     view?.dispose();
     signs.clear();
     view = next;
     mode = "habitat";
     labels.visible = false;
-    gestures.tool = null;
+    gestures.tool = currentTool ? tools[currentTool] : lookTool;
     scene.show(next);
     if (!rebuild) {
       const { target, distance, minDistance, maxDistance } = next.framing;
@@ -436,7 +442,133 @@ const lastScrub = new Vector3();
 let scrubbing = false;
 let dirtAtStart = 0;
 
+/** No tool: tap a pet to play as it, or flick a ball or a swing. */
+const lookTool: PointerTool = {
+  tap(x, y) {
+    if (!view || world.controlled) return;
+    setRay(x, y);
+    const animal = view.pickAnimal(raycaster.ray);
+    if (animal) {
+      void takeControl(animal.id);
+      return;
+    }
+    const item = view.pickItem(raycaster.ray);
+    const body = item?.body;
+    if (!item || !body) return;
+    // Away from the camera, harder in a bigger home.
+    const dir = raycaster.ray.direction;
+    const length = Math.hypot(dir.x, dir.z) || 1;
+    const push = Math.max(0.4, Math.min(3, view.habitat.spec.width * 0.35));
+    if (body.spec.type === "hinge") {
+      world.pushItem(view.habitat.id, item.id, (dir.x / length) * 3, 0);
+    } else {
+      world.pushItem(view.habitat.id, item.id, (dir.x / length) * push, (dir.z / length) * push);
+    }
+  },
+  dragStart: () => false,
+  drag() {},
+  dragEnd() {},
+};
+
+let brushing: { id: string; before: number } | null = null;
+const lastBrush = new Vector3();
+let brushPicked = false;
+
+/** Picks the point under the finger at a pet's height (brush strokes move over its back). */
+function pickAtPet(x: number, y: number, height: number): boolean {
+  if (!view) return false;
+  setRay(x, y);
+  return view.pickAt(raycaster.ray, height, hit);
+}
+
+let build: BuildMode | null = null;
+let currentTool: Tool | null = null;
+
+/** Build mode's code, loaded the first time it's needed. */
+async function loadBuild(): Promise<BuildMode> {
+  if (build) return build;
+  const { BuildMode } = await import("./ui/build.ts");
+  build = new BuildMode(document.body, {
+    world,
+    view: () => view,
+    pick(x, y, height, out) {
+      if (!view) return false;
+      setRay(x, y);
+      if (!view.pickAt(raycaster.ray, height, hit)) return false;
+      out.x = hit.x;
+      out.z = hit.z;
+      return true;
+    },
+    pickItem(x, y) {
+      if (!view) return null;
+      setRay(x, y);
+      return view.pickItem(raycaster.ray);
+    },
+    toast: (message) => hud.toast(message),
+    changed: () => void save(),
+    close: () => selectTool(null),
+  });
+  return build;
+}
+
+/** Opens Build, placing a just-bought item if given. */
+async function startBuild(itemId?: string): Promise<void> {
+  if (!view) {
+    hud.toast(TEXT.boughtItem(itemId ?? ""));
+    return;
+  }
+  const builder = await loadBuild();
+  selectTool("build");
+  builder.open();
+  if (itemId) builder.place(itemId);
+}
+
 const tools: Record<Tool, PointerTool> = {
+  build: {
+    tap: (x, y) => build?.tool.tap(x, y),
+    dragStart: (x, y) => build?.tool.dragStart(x, y) ?? false,
+    drag: (x, y) => build?.tool.drag(x, y),
+    dragEnd: () => build?.tool.dragEnd(),
+  },
+  brush: {
+    tap() {},
+    // A drag that starts on a pet with a coat brushes it; elsewhere it turns the camera.
+    dragStart(x, y) {
+      if (!view) return false;
+      setRay(x, y);
+      const animal = view.pickAnimal(raycaster.ray);
+      const need = animal?.need("grooming");
+      if (!animal || !need) return false;
+      brushing = { id: animal.id, before: need.value };
+      brushPicked = false;
+      this.drag(x, y);
+      return true;
+    },
+    drag(x, y) {
+      scrubber.hidden = false;
+      scrubber.style.transform = `translate(${x}px, ${y}px)`;
+      const animal = brushing ? world.animal(brushing.id) : undefined;
+      if (!animal) return;
+      const height = animal.position.y + animal.breed.length * animal.size * 0.35;
+      if (!pickAtPet(x, y, height)) {
+        brushPicked = false;
+        return;
+      }
+      if (brushPicked) world.brush(animal.id, hit.distanceTo(lastBrush));
+      lastBrush.copy(hit);
+      brushPicked = true;
+    },
+    dragEnd() {
+      scrubber.hidden = true;
+      const animal = brushing ? world.animal(brushing.id) : undefined;
+      const need = animal?.need("grooming");
+      if (animal && need && brushing && brushing.before < 0.95 && need.value >= 1) {
+        hud.toast(TEXT.brushed(animal.name));
+        void save();
+      }
+      brushing = null;
+    },
+  },
   feed: {
     tap(x, y) {
       if (!view || !pickFloor(x, y)) return;
@@ -484,11 +616,90 @@ const tools: Record<Tool, PointerTool> = {
 };
 
 function selectTool(tool: Tool | null): void {
-  if (mode === "habitat") gestures.tool = tool ? tools[tool] : null;
+  if (tool && world.controlled) releaseControl();
+  const was = currentTool;
+  currentTool = tool;
+  if (mode === "habitat") gestures.tool = tool ? tools[tool] : lookTool;
   canvas?.classList.toggle("tool-feed", tool === "feed");
-  canvas?.classList.toggle("tool-clean", tool === "clean");
+  canvas?.classList.toggle("tool-clean", tool === "clean" || tool === "brush");
+  if (tool === "build" && was !== "build") {
+    void loadBuild().then((builder) => {
+      if (currentTool === "build") builder.open();
+    });
+  } else if (tool !== "build" && was === "build") {
+    build?.close();
+  }
   hud.setTool(tool);
   tourSignal(`tool:${tool ?? "none"}`);
+}
+
+// ---------- Playing as a pet ----------
+
+let control: ControlOverlay | null = null;
+const follow = new Vector3();
+
+/** The player takes control of a pet in the habitat on screen. */
+async function takeControl(id: string): Promise<void> {
+  const animal = world.animal(id);
+  if (!view || !animal || animal.habitat !== view.habitat) return;
+  const result = world.control(id);
+  if (!result.ok) {
+    hud.toast(FAIL_TEXT[result.reason]);
+    return;
+  }
+  if (currentTool) selectTool(null);
+  if (!control) {
+    const { ControlOverlay } = await import("./ui/control.ts");
+    control = new ControlOverlay(document.body, {
+      leave: releaseControl,
+      special: () => world.special(),
+    });
+  }
+  if (world.controlled !== animal) return;
+  control.show(animal, settings.stick);
+  hud.setControlling(true);
+  document.body.classList.add("controlling");
+  camera.onZoomOut = null;
+  tourSignal("controlled");
+}
+
+/** Hands the pet back to its own choices, and frames the habitat again. */
+function releaseControl(): void {
+  if (!control?.active && !world.controlled) return;
+  world.release();
+  control?.hide();
+  hud.setControlling(false);
+  document.body.classList.remove("controlling");
+  if (view && mode === "habitat") {
+    const { target, distance, minDistance, maxDistance } = view.framing;
+    camera.frame(target, distance, minDistance, maxDistance, false, view.displayWidth, 0.42);
+    camera.onZoomOut = showMap;
+  }
+  void save();
+  tourSignal("released");
+}
+
+/** Steers the pet from the stick (relative to the camera) and keeps the camera behind it. */
+function updateControl(dt: number): void {
+  if (!control?.active) return;
+  const animal = world.controlled;
+  if (!animal || !view || animal.habitat !== view.habitat) {
+    releaseControl();
+    return;
+  }
+  control.update();
+  const { x, y } = control.input;
+  const yaw = camera.yaw;
+  // Up on the stick is away from the camera; right is the camera's right.
+  world.steer(Math.cos(yaw) * x - Math.sin(yaw) * y, -Math.sin(yaw) * x - Math.cos(yaw) * y);
+  const length = animal.breed.length * animal.size;
+  follow.set(animal.position.x, animal.position.y + length * 0.5, animal.position.z);
+  view.toDisplay(follow);
+  const distance = Math.max(2.2, Math.min(9, length * view.scale * 5));
+  // Low behind small pets; under water in a tank, nearly level.
+  const pitch = view.habitat.kind === "tank" ? 0.12 : length < 0.4 ? 0.22 : 0.32;
+  const moving = Math.hypot(x, y) > 0.2 && y > -0.5;
+  camera.follow(follow, distance, pitch, animal.heading + Math.PI, moving ? 1.4 : 0, dt);
 }
 
 // ---------- Pausing while closed ----------
@@ -536,6 +747,7 @@ if (process.env.NODE_ENV !== "production") {
 
 const step = (dt: number): void => world.step(dt);
 let lastMapSync = 0;
+let lastBuildSync = 0;
 
 function frame(now: number): void {
   const elapsed = timer.tick(now);
@@ -549,6 +761,11 @@ function frame(now: number): void {
     launch?.stage?.update(now / 1000, reduceMotion());
   } else if (mode === "habitat") {
     view?.update(clock.alpha, elapsed, now / 1000, world.daylight);
+    updateControl(Math.min(elapsed || 1 / 60, 0.1));
+    if (build && now - lastBuildSync > 250) {
+      lastBuildSync = now;
+      build.update();
+    }
   } else {
     if (now - lastMapSync > 500) {
       lastMapSync = now;

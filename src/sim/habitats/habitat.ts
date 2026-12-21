@@ -477,6 +477,29 @@ export class Habitat {
   }
 
   /** Moves food, toys and pets; spoils old food. Runs every simulation step. */
+  /**
+   * Pushes a walking pet out of solid furniture it would walk into (a dog
+   * house, a sofa); low things (rugs, bowls, toys) it walks over, and a pet up
+   * in the air above something passes over it.
+   */
+  keepOutOfFurniture(animal: Animal, point: Vec3): void {
+    const radius = animal.breed.length * animal.size * 0.35;
+    for (const item of this.layout.items) {
+      const data = item.data;
+      if (data.zone !== "floor" || data.placement !== "grid" || data.size.h < 0.3) continue;
+      if (point.y - this.floorY > data.size.h * 0.9) continue;
+      const shape = footprintOf(data, item.x, item.z, item.turn);
+      const dx = point.x - shape.x;
+      const dz = point.z - shape.z;
+      const ox = shape.hw + radius - Math.abs(dx);
+      const oz = shape.hd + radius - Math.abs(dz);
+      if (ox <= 0 || oz <= 0) continue;
+      // Out the nearest side.
+      if (ox < oz) point.x += Math.sign(dx || 1) * ox;
+      else point.z += Math.sign(dz || 1) * oz;
+    }
+  }
+
   step(dt: number, ctx: StepContext): void {
     this.syncLayout();
     for (const food of this.food) {
