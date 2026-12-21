@@ -53,12 +53,16 @@ export function isQualityLevel(value: unknown): value is QualityLevel {
 
 /**
  * The starting level. A `?quality=low|medium|high` URL parameter wins (for
- * testing); otherwise touch-first devices (phones, tablets) start on low and
- * everything else on medium. The automatic speed check and the saved setting
- * come later.
+ * testing), then the player's saved setting; otherwise touch-first devices (phones, tablets) start on low and
+ * everything else on medium. The automatic speed check comes later.
  */
-export function pickQuality(search: string, coarsePointer: boolean): QualityLevel {
+export function pickQuality(
+  search: string,
+  coarsePointer: boolean,
+  saved: QualityLevel | null = null,
+): QualityLevel {
   const asked = new URLSearchParams(search).get("quality");
   if (isQualityLevel(asked)) return asked;
+  if (saved) return saved;
   return coarsePointer ? "low" : "medium";
 }

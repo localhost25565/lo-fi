@@ -65,6 +65,9 @@ export abstract class HabitatView {
   #shownMess = -1;
   #disposables: { dispose(): void }[] = [];
   #detail: Detail;
+  /** Pets whose views are being made (a pet bought or born while the habitat is open). */
+  #loading = new Set<string>();
+  #disposed = false;
 
   protected constructor(habitat: Habitat, quality: QualitySettings, displaySize: number) {
     this.habitat = habitat;
@@ -189,8 +192,36 @@ export abstract class HabitatView {
     return point.multiplyScalar(this.scale);
   }
 
+  /** Adds views for pets that arrived (bought or born) and removes ones for pets that left. */
+  #syncAnimals(): void {
+    const pets = this.habitat.animals;
+    for (let i = this.animals.length - 1; i >= 0; i--) {
+      const view = this.animals[i] as AnimalView;
+      if (!pets.includes(view.animal)) {
+        view.dispose();
+        this.animals.splice(i, 1);
+      }
+    }
+    for (const animal of pets) {
+      if (this.#loading.has(animal.id) || this.animals.some((v) => v.animal === animal)) continue;
+      this.#loading.add(animal.id);
+      void AnimalView.create(animal, this.#detail).then((view) => {
+        this.#loading.delete(animal.id);
+        if (this.#disposed || !this.habitat.animals.includes(animal)) {
+          view.dispose();
+          return;
+        }
+        this.animals.push(view);
+        this.content.add(view.mesh);
+      });
+    }
+  }
+
   /** Draws the latest state. `alpha` is how far between the last two simulation steps. */
   update(alpha: number, dt: number, time: number, _daylight: number): void {
+    if (this.animals.length + this.#loading.size !== this.habitat.animals.length) {
+      this.#syncAnimals();
+    }
     for (const view of this.animals) view.update(alpha, dt, time);
 
     // Food: one instance per portion, sized by what's left.
@@ -230,6 +261,7 @@ export abstract class HabitatView {
   }
 
   dispose(): void {
+    this.#disposed = true;
     for (const view of this.animals) view.dispose();
     for (const item of this.#disposables) item.dispose();
     this.#disposables.length = 0;

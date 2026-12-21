@@ -2,7 +2,15 @@ import { Color, DirectionalLight, HemisphereLight, Scene } from "three";
 import { setRimLight } from "./materials.ts";
 import { palette } from "./palette.ts";
 import type { QualitySettings } from "./quality.ts";
-import type { HabitatView } from "./views/habitatView.ts";
+import type { Group } from "three";
+import type { Framing } from "./views/habitatView.ts";
+
+/** Anything the scene can show: a habitat in full detail, or the home map. */
+export type SceneView = {
+  readonly root: Group;
+  readonly framing: Framing;
+  readonly indoor: boolean;
+};
 
 const daySky = new Color(palette.skyDay);
 const duskSky = new Color(palette.skyDusk);
@@ -22,7 +30,7 @@ export class GameScene {
   readonly scene = new Scene();
   #hemi: HemisphereLight;
   #sun: DirectionalLight;
-  #view: HabitatView | null = null;
+  #view: SceneView | null = null;
   #background = new Color(palette.skyDay);
 
   constructor(quality: QualitySettings) {
@@ -44,12 +52,12 @@ export class GameScene {
     this.#sun = sun;
   }
 
-  get view(): HabitatView | null {
+  get view(): SceneView | null {
     return this.#view;
   }
 
-  /** Shows a habitat's view (the previous one is removed, not disposed). */
-  show(view: HabitatView): void {
+  /** Shows a view (the previous one is removed, not disposed). */
+  show(view: SceneView): void {
     if (this.#view) this.scene.remove(this.#view.root);
     this.#view = view;
     this.scene.add(view.root);

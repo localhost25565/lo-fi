@@ -34,6 +34,8 @@ export class SignLayer {
       if (!bubble) {
         const element = document.createElement("div");
         element.className = "sign";
+        // Hidden until it has something to say (an empty bubble showed as a white square at 0, 0).
+        element.hidden = true;
         this.#root.append(element);
         bubble = { element, key: "" };
         this.#bubbles.set(animal.id, bubble);

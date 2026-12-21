@@ -99,12 +99,31 @@ export function buildDecor(spec: DecorSpec, context: DecorContext): DecorParts {
       smooth(
         roundedBox(1.2, 0.8, 1.1, 0.07, detail, { bottom: palette.butter, top: palette.cream }),
       );
+      // Two roof halves sloping down from one ridge: each half's inner top edge sits on the ridge.
+      const length = 0.82;
+      const thickness = 0.08;
+      const pitch = 0.62;
+      const ridge = 1.32;
       for (const side of [-1, 1]) {
-        const roof = roundedBox(0.82, 0.08, 1.25, 0.03, detail, solid(palette.coral));
-        roof.rotateZ(side * 0.62);
-        roof.translate(side * 0.31, 0.98, 0);
+        const roof = roundedBox(length, thickness, 1.25, 0.03, detail, solid(palette.coral));
+        const angle = -side * pitch;
+        roof.rotateZ(angle);
+        // Where the inner top edge (x = -side × length / 2, y = thickness) ends up after turning.
+        const ix = (-side * length) / 2;
+        const x = ix * Math.cos(angle) - thickness * Math.sin(angle);
+        const y = ix * Math.sin(angle) + thickness * Math.cos(angle);
+        roof.translate(-x, ridge - y, 0);
         smooth(roof);
       }
+      // Gable walls under the roof: a triangular prism from the top of the walls to the ridge.
+      const half = 0.6;
+      const radius = (2 * half) / Math.sqrt(3);
+      const gable = new CylinderGeometry(radius, radius, 1.08, 3, 1).toNonIndexed();
+      gable.rotateX(-Math.PI / 2);
+      const rise = ridge - 0.06 - 0.8;
+      gable.scale(1, rise / (1.5 * radius), 1);
+      gable.translate(0, 0.8 + (radius / 2) * (rise / (1.5 * radius)), 0);
+      smooth(paintGradient(gable, { bottom: palette.cream, top: palette.cream }));
       smooth(
         roundedBox(0.44, 0.52, 0.04, 0.04, detail, solid(palette.ink)).translate(0, 0.04, 0.54),
       );

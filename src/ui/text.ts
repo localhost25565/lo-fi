@@ -1,9 +1,11 @@
+import type { NameCheck } from "../../shared/nameFilter.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import type { LifeState } from "../sim/entities/entity.ts";
 import type { Need, NeedId } from "../sim/entities/need.ts";
 import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
 import { Tank } from "../sim/habitats/tank.ts";
+import type { FailReason } from "../sim/world.ts";
 import type { IconName } from "./icons.ts";
 
 /** Every piece of player-facing text lives here, so it can be translated later. */
@@ -28,6 +30,110 @@ export const TEXT = {
   cleanHint: "Drag to scrub it clean.",
   cleanDone: "Sparkling clean.",
   inMemory: "In memory",
+  shop: "Shop",
+  settings: "Settings",
+  level: "Level",
+  coins: "coins",
+  yourHome: "Home",
+  buy: "Buy",
+  free: "Free",
+  owned: "You have",
+  name: "Name",
+  namePlaceholder: "Name your pet",
+  nameHint: "Friends may see pet names. Don't use real names.",
+  female: "Female",
+  male: "Male",
+  sex: "Sex",
+  chooseHome: "Which home?",
+  rename: "Rename",
+  save: "Save",
+  cancel: "Cancel",
+  giveMedicine: "Give medicine",
+  medicineWorking: "Medicine is working",
+  baby: "Baby",
+  growingUp: "Growing up",
+  grownUp: "Grown up",
+  addHabitat: "Add a habitat",
+  addHabitatHint: "Pick what to build here.",
+  newHabitatReady: "A new habitat is ready to add. Tap + on your home map.",
+  outOfFood: (food: string) => `Out of ${food.toLowerCase()}. Buy more in the shop.`,
+  noPetsToFeed: "No pets here to feed.",
+  bought: (what: string) => `Bought ${what}.`,
+  welcome: (name: string) => `Welcome home, ${name}!`,
+  graphics: "Graphics",
+  auto: "Auto",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  sound: "Sound",
+  on: "On",
+  off: "Off",
+  system: "System",
+  reduceMotion: "Reduce motion",
+  startOver: "Start over",
+  startOverConfirm: "Start a new game? Your pets, coins and progress on this device will be lost.",
+  graphicsReload: "The new graphics setting applies when the game restarts.",
+  saved: "Saved on this device.",
+  pinchBack: "Pinch out to go back to your home.",
+  shopTabs: { pets: "Pets", food: "Food", care: "Care", homes: "Homes" },
+  upgradeTo: (name: string) => `Upgrade to ${name}`,
+  biggest: "Biggest size",
+  gearOwned: "Installed",
+  forHome: (home: string) => `For ${home}`,
+  wouldBeCramped: "Would be cramped: pets get stressed, then sick",
+  levelUp: (level: number) => `Level ${level}! Your pets are lucky to have you.`,
+  allowance: (amount: number, care: number) =>
+    care > 0.85
+      ? `Your parents gave you ${amount} coins for looking after your pets so well.`
+      : care > 0.5
+        ? `Your parents gave you ${amount} coins. Healthier pets and cleaner homes earn more.`
+        : `Your parents gave you ${amount} coins, and asked you to take better care of your pets.`,
+  born: (mother: string, count: number, word: string) =>
+    `${mother} had ${count === 1 ? `a ${word}` : `${count} ${word}s`}! Name ${count === 1 ? "it" : "them"} in Pets.`,
+  grew: (name: string) => `${name} is all grown up.`,
+};
+
+/** What young of each kind are called. */
+export const BABY_WORD: Record<Kind, string> = {
+  dog: "puppy",
+  cat: "kitten",
+  bird: "chick",
+  fish: "fry",
+};
+
+/** Why a purchase or action didn't happen, in a few words. */
+export const FAIL_TEXT: Record<FailReason, string> = {
+  price: "Not enough coins",
+  name: "Please pick another name",
+  full: "No room left",
+  "too-small": "Needs a bigger home",
+  "wrong-home": "Can't live here",
+  "wrong-unit": "Can't live here",
+  biggest: "Already the biggest size",
+  "has-gear": "Already installed",
+  "not-tank": "For tanks only",
+  "not-sick": "Only for a sick pet",
+  "none-left": "None left: buy some in the shop",
+  "not-ready": "Level up to add a habitat",
+  cell: "Pick a free spot next to your home",
+  unknown: "Something went wrong",
+};
+
+/** Why a name can't be used. */
+export const NAME_TEXT: Record<Exclude<NameCheck, { ok: true }>["reason"], string> = {
+  empty: "Type a name.",
+  "too-long": "That name is too long.",
+  characters: "Use letters and numbers only.",
+  "not-allowed": "Please pick a kinder name.",
+  contact: "Names can't include numbers or addresses to contact someone.",
+};
+
+/** A habitat kind's name when adding one, and what it's for. */
+export const HABITAT_KIND_TEXT: Record<HabitatKind, { name: string; about: string }> = {
+  house: { name: "House room", about: "For cats (and indoor dogs)." },
+  yard: { name: "Yard", about: "For dogs: room to run." },
+  cage: { name: "Cage", about: "For birds, with perches." },
+  tank: { name: "Tank", about: "For fish. Starts as a 5 gal bowl." },
 };
 
 export const NEED_NAME: Record<NeedId, string> = {

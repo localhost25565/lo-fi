@@ -93,6 +93,9 @@ describe("babies", () => {
       expect(baby.age).toBeLessThan(0.1);
     }
     expect(mother.breedRest).toBeGreaterThan(0);
+    // Born only into room they'll still have once grown: the home stays comfortable.
+    for (const baby of babies) baby.age = breed("budgie").growth.adultAge;
+    expect(habitat.spaceRatio).toBeGreaterThanOrEqual(1);
     expect(world.events.some((e) => e.type === "born")).toBe(true);
     // Babies are named by the player, through the name filter.
     expect(world.renamePet(babies[0]!.id, "Pip Squeak")).toEqual({ ok: true, value: "Pip Squeak" });
@@ -103,6 +106,8 @@ describe("babies", () => {
     const two = (a: "female" | "male", b: "female" | "male") => {
       const world = new World(SEED);
       const habitat = world.addHabitat(homeFor(world, "persian"));
+      // 45 m²: room for two grown cats and one more.
+      habitat.resize(habitatSize("room45"));
       const first = world.adopt(
         habitat,
         new Animal("a", "A", breed("persian"), "lazy", { sex: a }),
@@ -126,9 +131,9 @@ describe("babies", () => {
     hungry.first.food.set(0);
     hungry.first.updateHealth(1);
     expect(canBreed(hungry.first, hungry.habitat)).toBe(false);
-    // No room: a third cat fills the 30 m² room.
+    // No room: a kitten already here will need the last 15 m² once it's grown.
     const full = two("female", "male");
-    full.habitat.add(new Animal("c", "C", breed("britishShorthair"), "lazy"));
+    full.habitat.add(new Animal("c", "C", breed("persian"), "lazy", { age: 0 }));
     expect(canBreed(full.first, full.habitat)).toBe(false);
   });
 

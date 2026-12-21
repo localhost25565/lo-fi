@@ -1,4 +1,4 @@
-import type { SkinnedMesh } from "three";
+import type { Bone, SkinnedMesh } from "three";
 import { LOOKS } from "../../content/animals/index.ts";
 import type { Animal } from "../../sim/entities/animal.ts";
 import type { Animator, PoseInput } from "../animation/animator.ts";
@@ -44,10 +44,12 @@ export function loadModelModule(breedId: string): Promise<ModelModule> {
 export class AnimalView {
   readonly animal: Animal;
   readonly mesh: SkinnedMesh;
-  /** Height of the model's top, in meters, for placing signs above it. */
-  readonly height: number;
+  /** Height of a grown-up's top, in meters. */
+  readonly adultHeight: number;
   #animator: Animator;
   #pose: PoseInput;
+  #head: Bone | undefined;
+  #shownGrowth = -1;
 
   private constructor(animal: Animal, module: ModelModule, detail: Detail) {
     this.animal = animal;
@@ -62,7 +64,8 @@ export class AnimalView {
     mesh.castShadow = true;
     mesh.name = animal.name;
     this.mesh = mesh;
-    this.height = model.height;
+    this.adultHeight = model.height;
+    this.#head = bones.find((bone) => bone.name === "head");
     this.#animator = module.createAnimator(bones, look, animal.breed);
     let seed = 0;
     for (const char of animal.id) seed = (seed * 31 + char.charCodeAt(0)) % 1000;
@@ -81,9 +84,39 @@ export class AnimalView {
     return new AnimalView(animal, await loadModelModule(animal.breed.id), detail);
   }
 
+  /** Height of the model's top as it is now (babies are smaller), for placing signs above it. */
+  get height(): number {
+    return this.adultHeight * this.mesh.scale.y;
+  }
+
+  /**
+   * Babies: smaller, rounder and with bigger heads and shorter legs, growing
+   * into adult proportions. Only redone when the growth changes visibly.
+   */
+  #grow(): void {
+    const animal = this.animal;
+    const growth = Math.round(animal.growth * 100) / 100;
+    if (growth === this.#shownGrowth) return;
+    this.#shownGrowth = growth;
+    const young = 1 - growth;
+    const size = animal.size;
+    // Squashed a little top to bottom (shorter legs) and wider (rounder).
+    this.mesh.scale.set(
+      size * (1 + 0.14 * young),
+      size * (1 - 0.16 * young),
+      size * (1 + 0.06 * young),
+    );
+    if (this.#head) {
+      const head = 1 + 0.45 * young;
+      // Undo the squash on the head so it stays round.
+      this.#head.scale.set(head / (1 + 0.14 * young), head / (1 - 0.16 * young), head);
+    }
+  }
+
   /** `alpha` is how far between the last two simulation steps this frame is. */
   update(alpha: number, dt: number, time: number): void {
     const { animal, mesh } = this;
+    this.#grow();
     const a = animal.previous;
     const b = animal.position;
     mesh.position.set(

@@ -3,14 +3,24 @@ import { Animal } from "./entities/animal.ts";
 import type { Habitat } from "./habitats/habitat.ts";
 import type { StepContext } from "./step.ts";
 
-/** A baby takes this share of an adult's space at birth (matches Animal). */
-const NEWBORN_SPACE = 0.4;
+/**
+ * Whether the home has comfortable room for one more of a breed once every pet
+ * in it is grown up, so young never leave their home cramped as they grow.
+ */
+function roomForOneMore(habitat: Habitat, breed: Animal["breed"]): boolean {
+  if (!habitat.canHouse(breed).ok) return false;
+  let comfortable = breed.space.comfortable;
+  for (const animal of habitat.animals) {
+    if (animal.alive) comfortable += animal.breed.space.comfortable;
+  }
+  return comfortable <= habitat.size + 1e-9;
+}
 
 /**
  * Whether a pet could have young now: its species breeds in captivity (its
  * data has `breeding`), it's female, grown up, healthy, rested since its last
  * young, and there's a grown-up healthy male of its breed in the same home,
- * with room in the home for at least one baby.
+ * with comfortable room in the home for at least one more once all are grown.
  */
 export function canBreed(mother: Animal, habitat: Habitat): boolean {
   const breeding = mother.breed.breeding;
@@ -20,7 +30,7 @@ export function canBreed(mother: Animal, habitat: Habitat): boolean {
     (a) => a.sex === "male" && a.breed === mother.breed && !a.isBaby && a.state === "healthy",
   );
   if (!father) return false;
-  return habitat.canHouse(mother.breed, NEWBORN_SPACE).ok;
+  return roomForOneMore(habitat, mother.breed);
 }
 
 /**
@@ -43,7 +53,7 @@ export function updateBreeding(
     const litter = ctx.random.int(breeding.litter[0], breeding.litter[1]);
     const babies: string[] = [];
     for (let i = 0; i < litter; i++) {
-      if (!habitat.canHouse(mother.breed, NEWBORN_SPACE).ok) break;
+      if (!roomForOneMore(habitat, mother.breed)) break;
       const baby = new Animal(
         newId(),
         `Baby ${babies.length + 1}`,

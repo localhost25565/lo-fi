@@ -21,11 +21,33 @@ import sun from "./icons/sun.svg" with { type: "text" };
 import thermometer from "./icons/thermometer.svg" with { type: "text" };
 import users from "./icons/users.svg" with { type: "text" };
 import utensils from "./icons/utensils.svg" with { type: "text" };
+import shoppingBag from "./icons/shopping-bag.svg" with { type: "text" };
+import coins from "./icons/coins.svg" with { type: "text" };
+import star from "./icons/star.svg" with { type: "text" };
+import plus from "./icons/plus.svg" with { type: "text" };
+import settings from "./icons/settings.svg" with { type: "text" };
+import pill from "./icons/pill.svg" with { type: "text" };
+import baby from "./icons/baby.svg" with { type: "text" };
+import pencil from "./icons/pencil.svg" with { type: "text" };
+import chevronLeft from "./icons/chevron-left.svg" with { type: "text" };
+import mars from "./icons/mars.svg" with { type: "text" };
+import venus from "./icons/venus.svg" with { type: "text" };
 import x from "./icons/x.svg" with { type: "text" };
 import zap from "./icons/zap.svg" with { type: "text" };
 
 /** Every icon the game uses: Lucide's, plus our own in Lucide's style (src/ui/icons/). */
 const SVG = {
+  shoppingBag,
+  coins,
+  star,
+  plus,
+  settings,
+  pill,
+  baby,
+  pencil,
+  chevronLeft,
+  mars,
+  venus,
   alert,
   bed,
   bird,
