@@ -180,24 +180,90 @@ The prototype has **all eight**, each kept simple at first (see Roadmap).
 
 ## Art style
 
-**Stylized low-poly 3D.**
+**Stylized, soft-faceted low-poly 3D.** Few polygons, but soft: light rolls gently across shapes, colors blend in
+smooth gradients, and everything is matte. Cute and cozy, but true to life in what makes each animal itself.
 
-- **Shapes:** simple forms with few polygons and visible facets, but every breed still recognizable from its
-  silhouette and markings (a Husky's mask, a Persian's flat face, a betta's long fins). True to life in what makes
-  each animal itself, simplified in everything else.
-- **Color:** flat or softly blended colors from a small palette rather than detailed textures.
-- **Light:** soft lighting with a warm day and a calm night, to match the chill pace.
-- **Performance:** low polygon counts and few textures help hold 60 fps on the low graphics setting.
+The style was worked out from reference images. They are not stored in the repository (some aren't free to use),
+and no image, model or character from them is copied: only the style is described here.
+
+### Three looks, one world
+
+| Look                       | Used for                             | In short                                                                                        |
+| -------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| **Soft-faceted animals**   | every pet and animal                 | Real breed proportions, low-poly silhouettes, smooth shading, soft color gradients, glossy eyes |
+| **Rounded toy-like items** | furniture, pet items, decor, gear    | Chunky shapes with rounded, bevelled edges, like vinyl toys or clay                             |
+| **Chunky faceted nature**  | rocks, trees, plants, coral, terrain | Broad visible facets, stacked tiers (pine trees), simple blobs (bushes)                         |
+
+All three share the same palette, matte finish and lighting, which is what makes them feel like one world.
+
+### Animals
+
+- **Real proportions:** each breed is recognizable from its silhouette alone (a Golden Retriever's build and
+  feathered tail, a Husky's mask and curled tail, a Persian's flat face and round body, a betta's long fins). Not
+  big-headed cartoon animals.
+- **Low-poly silhouette, soft surface:** facets show on the outline (ears, muzzles, legs, fin edges); across the
+  body they only show as gentle changes in tone.
+- **Soft color gradients:** deeper color on the back, lighter on the belly, as on real animals; some shift hue
+  across the body (a betta's white body blushing into colored fins).
+- **Markings:** clean color regions. Soft-edged where real markings blend (a goldfish's faint bands), crisp where
+  they're crisp (a tuxedo cat's white chest and socks).
+- **Thin parts** (ears, fins, wings, tails) are thin shapes with a little thickness; fins are paler toward the edge
+  and slightly see-through on higher settings.
+- **Faces:** glossy bead eyes with a small highlight (the only shiny part); pets seen up close also get a colored
+  iris. Shaped noses, simple mouths, a pink tongue when panting.
+- **Real coat colors:** colors follow real breeds and varieties (no pink or blue dogs).
+- **Babies:** rounder bodies, bigger heads and shorter legs than adults, growing into adult proportions.
+- **Poses with personality:** sitting, lying down, rolling over, stretching, mid-stride.
+
+### Items and decor
+
+- Rounded, bevelled edges and chunky, slightly squashed proportions: thick cushions, stubby legs, big knobs.
+- Mostly one solid color per part, with small simple decals where needed (paw prints, stripes).
+- Cute touches on pet items are welcome (a frog-shaped bowl, a cat-ear bowl).
+
+### Nature
+
+- Rocks and cliffs with broad flat facets; moss as separate caps on top.
+- Trees as stacked chunky tiers; bushes as simple rounded blobs; leaves as flat shapes with zigzag edges.
+- Ground and sand mostly flat color, with at most a faint variation.
+
+### Color
+
+- **Pastel-bright:** saturated but soft, never neon or harsh; natural colors for animals and plants.
+- **One palette in one place** (`src/render/palette.ts`), used by every model, so everything matches.
+- **No detailed textures:** color comes from vertex colors and gradients.
+
+### Light and materials
+
+- **Soft light from above:** a sky-and-ground light (`HemisphereLight`) plus one soft main light.
+- **Clear, soft shadows** on the ground, and gentle darkening where objects meet the ground or each other
+  (computed once when a model is built, not live).
+- **A faint lighter edge** on animals (a small rim-light tweak to the standard material) to separate them from the
+  background.
+- **Matte everywhere,** except eyes (glossy) and things that are shiny in real life (water, glass).
+- **Warm day, calm night,** to match the chill pace.
+
+### Characters (pose mode, later)
+
+- The player is a teen (13 to 16): proportions of a young teen, not a small child; simple friendly face (bead
+  eyes, small smile), rounded hands.
+- **Built from parts in slots:** hair, hat, top, bottoms, shoes, full outfits, so character customization can swap
+  them.
+
+### Performance
+
+- Low polygon counts and no textures help hold 60 fps on the low graphics setting.
+- Effects that cost more (see-through fins, extra detail) are only on higher settings.
 
 ### Models built in code
 
 Every model is built in code: no model or texture files. To make that look and move well:
 
-- **A modeling kit** of reusable builders in `src/render/kit/`: lofted bodies (a smooth spine with cross-sections),
+- **A modeling kit** of reusable builders in `src/render/kit/`: rounded boxes and capsules (for items), lofted bodies (a smooth spine with cross-sections),
   tubes for legs, tails and necks, shells, fins and wings, ears and beaks. Each breed is the kit plus numbers:
   proportions, colors and markings live in the breed's data file.
-- **Markings painted in code:** masks, patches, stripes and spots are colors on the model's vertices, worked out
-  from where each vertex sits on the body.
+- **Gradients and markings painted in code:** back-to-belly and hue gradients, masks, patches, stripes and spots
+  are colors on the model's vertices, worked out from where each vertex sits on the body.
 - **Detail scales with the graphics setting:** the same builder makes fewer facets on low and more on high.
 - **One shape per breed is built once** and shared by every pet of that breed.
 
@@ -420,7 +486,8 @@ lo-fi/
 │   ├── render/             THREE.JS ONLY: draws the sim's state, never changes it
 │   │   ├── scene.ts, camera.ts
 │   │   ├── quality.ts      graphics settings (low must hold 60 fps)
-│   │   ├── kit/            modeling kit: lofted bodies, tubes, fins, wings, skeletons
+│   │   ├── palette.ts      the one color palette
+│   │   ├── kit/            modeling kit: rounded boxes, lofted bodies, tubes, fins, wings, skeletons
 │   │   ├── animation/      gaits, swimming, springs, poses and blending
 │   │   └── views/          EntityView, AnimalView, PlantView, HabitatView, ItemView…
 │   ├── ui/                 mobile-first screens: HUD, shop, build mode, pet panel, first launch, settings
