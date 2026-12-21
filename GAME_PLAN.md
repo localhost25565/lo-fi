@@ -199,10 +199,11 @@ made for everyone, so children will play too. Google's Families policy and US CO
 
 Only for online features, and only what they need. Known so far:
 
-| Data               | Why                        | Store form category |
-| ------------------ | -------------------------- | ------------------- |
-| In-game name (IGN) | How players see each other | User ID             |
-| Login token        | Signs the player in        | User ID             |
+| Data               | Why                              | Store form category |
+| ------------------ | -------------------------------- | ------------------- |
+| In-game name (IGN) | How players see each other       | User ID             |
+| Login token        | Signs the player in              | User ID             |
+| Purchases (if any) | Gives players what they paid for | Purchase history    |
 
 Each online feature adds its rows here before it's built (for example game data for cloud saves). Every row must
 appear in the privacy policy and in both stores' data forms.
@@ -241,6 +242,7 @@ If the game lets players add their own picture, they choose who sees it:
       requests (Google requires one).
 - [ ] Name filter, report and block working.
 - [ ] Support contact published.
+- [ ] In-app purchases set up in both stores, verified by the server, with the real price shown.
 
 This is a plan, not legal advice: check Google's and Apple's current policy pages before submitting.
 
@@ -264,8 +266,19 @@ No deadlines: each phase is done when it's done. Phases can change as the plan d
 
 All not decided yet.
 
-- **Making money from the game:** free, paid once, or free with purchases. No ads (decided). Purchases inside the
-  store apps must use Google's and Apple's own billing, and they change the store forms.
+- **Making money from the game:** most likely **in-game currency bought with real money** (in-app purchases).
+  No ads (decided). Rules for it:
+  - **Care can't be bought.** Purchases never heal, feed or save a neglected pet, and never replace the allowance
+    earned by good care. That would break the "true to life" and "animals are living beings" pillars.
+  - **Kid-safe:** the audience is all ages, so no pressure to buy (no countdown offers, no "your pet is sad, buy
+    now"), the real-money price is always shown, and no random rewards for money (loot boxes).
+  - **Store billing:** in the store apps, purchases must use Google Play Billing and Apple in-app purchases. The
+    web version needs its own payment provider, or no purchases on the web.
+  - **Checked by the server:** the server verifies each purchase with the store before adding currency, so the
+    game needs an account on the server for buyers.
+  - **On the store forms:** purchase history is collected data (see What the game sends to its server).
+  - Not decided: whether bought currency is the same money as the allowance or a separate currency, and what it
+    buys.
 - **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
   sound not required to play, options to reduce motion.
 - **Languages:** English first; others later? Keep all text in one place so it can be translated.
