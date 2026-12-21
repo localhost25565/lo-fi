@@ -128,17 +128,31 @@ Each one adds its data to What the game sends to its server, and comes with repo
 
 ## Tech stack
 
-| Part                         | Choice                                | Notes                                                                  |
-| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------- |
-| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests. |
-| 3D                           | **three.js** (latest release)         | All visuals generated in code; no external engine.                     |
-| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                         |
-| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                             |
-| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                           |
-| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).  |
+| Part                         | Choice                                | Notes                                                                                                |
+| ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Runtime, bundler, dev server | **Bun 1.5**                           | `bun --hot` for dev, `Bun.build` for production, `bun test` for tests.                               |
+| 3D                           | **three.js** (latest release)         | No external engine. Art style and whether models are made in code or loaded from files: not decided. |
+| Language                     | **JavaScript, typed with TypeScript** | TypeScript is used **only for type checking**.                                                       |
+| Linting                      | **`bun lint`**                        | Built into Bun. No ESLint.                                                                           |
+| Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                         |
+| Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                                |
+| Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                        |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
+
+### Online
+
+The server is Bun too: `Bun.serve` handles both HTTP and WebSockets, so no extra server library is needed.
+
+- **HTTP** for one-off requests: sign up, load a friend list, post a trade or a sale.
+- **A WebSocket** for live updates while the game is open: friends coming online, a trade offer arriving, a trade
+  both players are in at once, competitions as they happen.
+- **The server decides.** Every trade, sale and competition result is checked on the server, so a modified game
+  can't duplicate pets or money.
+- **Drops are normal.** Phones close connections when the app goes to the background or the network changes. The
+  game reconnects quietly, catches up on what it missed, and keeps working offline in between.
+- **Hosting** must allow long-lived connections (an always-on server, not short-lived serverless functions).
 
 ### Commands
 
