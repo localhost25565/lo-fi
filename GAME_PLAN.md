@@ -39,13 +39,35 @@ The core loop is what the player does over and over:
 
 A young kid or a teen (not decided). Their parents pay the allowance (see Money).
 
-**Setting:** not decided.
+### Setting: the home map
+
+The player's home is a **honeycomb of habitats**, like the app grid on Apple Watch. Each cell is one habitat shown
+as a cut-away room, open at the front like a dollhouse, in the stylized low-poly style.
+
+- **Only what the player has is shown:** their habitats, plus an empty cell when a new habitat is ready to add. No
+  locked cells.
+- **Tap a cell** and the camera flies into that habitat; pinch out to go back to the map.
+- **Pets that need attention** are shown on their cell, most likely with a border around it (not final). It must
+  not rely on color alone (for example, it also pulses or thickens).
+- **The map grows outward** from the center as habitats are added; the player chooses where each new one goes.
+- **Habitats can repeat:** a player can have several of the same type (for example three tanks set up as an
+  aquarium, a paludarium and a terrarium).
+- **All habitats keep running** while the game is open. Only the one the player is in is drawn in full detail;
+  on the map the others are drawn simply, to protect 60 fps.
+
+### Levels
+
+- **XP comes from care:** feeding the right amount, cleaning, playing, healthy pets, raising babies. Neglect earns
+  none.
+- **XP can't be bought.** Levels show how good a carer the player is.
+- **New habitats unlock at levels,** for example 10, 20 and 30. The levels are data, tuned by playtesting.
+- **On each unlock** the player picks the habitat type (house room, yard, cage, tank) and where it goes on the map.
 
 ### First launch
 
 1. **In-game name (IGN):** asked first, checked by the name filter (see Player safety).
-2. **Favorite pets:** the player picks the pets they like (cats, dogs, birds, fish). How this shapes their start,
-   such as their first pet, is not decided.
+2. **Favorite pets:** the player picks the pets they like (cats, dogs, birds, fish). This decides their first
+   habitat; whether it also gives them a first pet is not decided.
 3. **Character customization:** maybe; not decided.
 
 ### Time
@@ -189,6 +211,12 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
 
 ## Controls and platforms
 
+- **Apple's design guidelines:** the UI and animation follow the latest Apple Human Interface Guidelines (layout,
+  controls, motion and accessibility), on every platform. Notes:
+  - Fluid, interruptible motion with spring animations; respects "reduce motion".
+  - Tap targets at least 44 × 44 points.
+  - The guidelines are followed in spirit, but Apple's own fonts (SF Pro) and icons (SF Symbols) are licensed only
+    for Apple platforms, so the game uses its own icons and an openly licensed font.
 - **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
   portrait and landscape), then scaled up for tablets and desktop.
 - **Touch first:** every action works with touch. Desktop adds **mouse and keyboard** (shortcuts are extras, never
@@ -307,6 +335,8 @@ lo-fi/
 │   ├── main.ts             starts everything, runs the frame loop
 │   ├── sim/                GAME RULES: pure logic, no three.js, no DOM, no network
 │   │   ├── world.ts        the whole game: step(dt) updates everything
+│   │   ├── home/           Home (the honeycomb map), Cell (hex coordinates)
+│   │   ├── progress/       XP, levels, unlocks
 │   │   ├── clock.ts        day/night, game time
 │   │   ├── random.ts       seeded random (never Math.random)
 │   │   ├── entities/       Entity, Animal, Plant, Need
@@ -595,7 +625,7 @@ Not decided unless marked.
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
-- The player: a young kid or a teen? And the setting.
+- The player: a young kid or a teen?
 - First launch: what picking favorite pets does; character customization (for pose mode) or not.
 - Babies: which species can breed in the game, and how much of real breeding to show.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
