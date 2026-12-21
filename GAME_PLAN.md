@@ -372,6 +372,19 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   and play offline.
 - **Camera:** the player moves a camera around the habitats (drag to turn, pinch or scroll to zoom, tap to select).
   There is no player character in the world for now.
+- **Play as a pet:** the player can take control of one of their pets and move around as it.
+  - **Controls:** a joystick on touch screens (on either side, for left- or right-handed players), WASD or arrow
+    keys on desktop, plus a button for the kind's special move (a dog runs and fetches, a cat pounces and climbs, a
+    bird flies and perches, a fish swims and darts).
+  - **Camera:** follows behind the pet on springs, low to the ground for small animals and underwater in tanks.
+  - **True to life:** the pet can only do what it could do right now. A hungry, tired or sick pet is slow and can't
+    dart or jump; a pet can't leave its habitat.
+  - **Uses the same world:** the pet can play with items and physics toys (push a ball, ring a bell) and meet the
+    other pets, and its needs keep changing as normal.
+  - **In the code:** the player's input replaces the pet's own choices with a "steer" action into `sim/`, so the
+    rules stay the same and testable. Leaving (a button or `Esc`) hands the pet back to its own behavior.
+  - **How it starts:** not decided. Tapping a pet may already open its info panel, so taking control could be a
+    button there, a double tap or a long press.
 - **Pose mode (later):** the player's character appears with their pets for pictures and interactions, wearing
   the look the player made (see Customization).
 
@@ -872,3 +885,4 @@ Not decided unless marked.
 - Upgrades for house rooms, yards and cages: how they work.
 - The first few minutes: how a new player learns the basics without a wall of text.
 - A list of every screen and panel.
+- Play as a pet: which gesture starts it.
