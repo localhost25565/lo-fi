@@ -230,7 +230,7 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
-- With no vets, how does a sick pet get better: fixing the cause of the sickness, medicine bought in a shop, or both?
+- With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
 - How do players earn money?
 - Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
 - Player pictures: include them, with the visibility setting?
