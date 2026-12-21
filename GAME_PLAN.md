@@ -304,7 +304,11 @@ All not decided yet.
 - **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
   sound not required to play, options to reduce motion.
 - **Languages:** English first; others later? Keep all text in one place so it can be translated.
-- **Performance:** runs smoothly on low-end phones; small download.
+- **Performance:** a steady **60 fps on the low graphics setting**, on low-end phones too; small download.
+  - Graphics settings (for example low, medium, high) trade looks for speed: resolution, shadows, effects and how
+    detailed models are. Low is the one that must hold 60 fps.
+  - The game picks a starting setting from how fast the device runs, and players can change it.
+  - Still to decide: which phone counts as "low-end" to test on.
 - **Sound and music:** a calm mood to match the game.
 - **Fact sources:** a list of the vet and animal-welfare sources each care fact comes from.
 - **Name:** is "lo-fi" the game's name, or only the repository's?
