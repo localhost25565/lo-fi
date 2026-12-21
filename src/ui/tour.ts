@@ -4,6 +4,8 @@ import { escape } from "./panel.ts";
 import { LAUNCH_TEXT, TOUR_TEXT } from "./text.ts";
 
 /** What the player just did, as far as the tour cares. */
+type TourTool = "feed" | "clean" | "none";
+
 export type TourSignal =
   | "look"
   | "fed"
@@ -41,7 +43,7 @@ export class Tour {
   #spot: HTMLElement;
   #bubble: HTMLElement;
   #step: TourStep | null;
-  #tool: "feed" | "clean" | "none" = "none";
+  #tool: TourTool = "none";
   #sheet = "none";
   #target: string | null = null;
   #lastFollow = -Infinity;
@@ -73,7 +75,7 @@ export class Tour {
 
   /** Something happened in the game; moves the tour on when it's what the step waits for. */
   signal(signal: TourSignal): void {
-    if (signal.startsWith("tool:")) this.#tool = signal.slice(5) as typeof this.#tool;
+    if (signal.startsWith("tool:")) this.#tool = signal.slice(5) as TourTool;
     if (signal.startsWith("sheet:")) this.#sheet = signal.slice(6);
     const step = this.#step;
     const done =
