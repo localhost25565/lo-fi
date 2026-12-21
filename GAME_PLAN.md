@@ -305,7 +305,8 @@ The server is Bun too: `Bun.serve` handles both HTTP and WebSockets, so no extra
   can't duplicate pets or money.
 - **Drops are normal.** Phones close connections when the app goes to the background or the network changes. The
   game reconnects quietly, catches up on what it missed, and keeps working offline in between.
-- **Hosting** must allow long-lived connections (an always-on server, not short-lived serverless functions).
+- **Hosting** must allow long-lived connections (a running server, not short-lived serverless functions). See
+  Hosting.
 
 ### Commands
 
@@ -603,7 +604,31 @@ If the game lets players add their own picture, they choose who sees it:
 
 This is a plan, not legal advice: check Google's and Apple's current policy pages before submitting.
 
-## Roadmap
+## Hosting
+
+**[Render](https://render.com), on the free plan for now.** Two separate services:
+
+| Part                          | Render service                     | When                                |
+| ----------------------------- | ---------------------------------- | ----------------------------------- |
+| The game (built PWA, `dist/`) | **Static site** (free)             | From the prototype on               |
+| The online server (`server/`) | **Web service** running Bun (free) | From the Online phase (see Roadmap) |
+| The database                  | To decide when the server is built | From the Online phase               |
+
+What the free plan means (as of the last check; confirm against Render's current pricing and docs before relying on
+it):
+
+- **The game itself is unaffected.** A static site has no server to sleep, and the game is offline first.
+- **The free web service sleeps when idle** (after about 15 minutes with no traffic) and takes up to about a minute
+  to wake on the next request. Online features are slow to connect after a quiet spell, then normal. The game
+  already treats dropped and late connections as normal (see Online), so it keeps working while the server wakes.
+- **Free monthly hours are limited**, shared by all free services in the account.
+- **No persistent disk on free web services:** files written by the server are lost on each restart or deploy, so
+  player data can't live in a file such as SQLite there.
+- **Free Postgres expires** after a set number of days unless upgraded. Fine for testing, not for real players'
+  accounts.
+
+So: free hosting is enough for the prototype and for testing online features. Before real players rely on online
+features (accounts, trades, cloud saves), move the server and database to a paid plan or another host.
 
 No deadlines: each phase is done when it's done. Phases can change as the plan does. Publishing is not a goal in
 itself: the game may never be released to the stores.
