@@ -15,9 +15,14 @@ home that suits it (a house, a cage or aviary, a yard or barn, a fish tank).
 
 - **True to life:** food, housing, health and behavior follow real pet care. If it would be wrong for a real pet,
   it's wrong in the game.
+- **Simple over exact:** when real life is too complicated to explain or build, keep the lesson and simplify the
+  details. Players should always be able to tell what went wrong and how to fix it.
+- **Animals are living beings:** care matters. Neglect has real consequences, up to a pet dying (see Life and
+  death).
 - **Learn by doing:** players learn from what their pets show them, not from walls of text. A short care guide
   explains why, once they've seen it.
-- **Chill:** no timers to race and no punishing grind. Neglect has real consequences, but the game is calm to play.
+- **Chill pace:** the game is calm to play. Players earn money to add new pets and things, at a pace that doesn't
+  rush them.
 
 ### Core loop (draft)
 
@@ -25,15 +30,32 @@ The core loop is what the player does over and over:
 
 1. **Notice:** pets show what they need through behavior, like real animals (a cat ignoring a dirty litter box, a
    dog pacing by the door, a bird plucking feathers, a goat calling because it's alone).
-2. **Care:** feed the right food, clean, groom, play, exercise, give them space, take them to the vet.
+2. **Care:** feed the right amount of the right food, clean, groom, play, exercise, give them space.
 3. **See it work:** pets get healthier and happier, show new behavior and trust the player more.
-4. **Grow:** earn money and knowledge, then add a new pet or a new kind of animal, with new needs to learn.
+4. **Grow:** earn money and knowledge, then add a new pet, a new kind of animal or new things for their homes.
+
+### Life and death
+
+Pets are living beings, and the game shows it:
+
+- **Neglect and overfeeding** both harm pets. Not feeding, not cleaning, overfeeding or the wrong home makes a pet
+  unhappy, then sick.
+- **A pet that is really neglected can die.** No rehoming instead: the loss is meant to be felt.
+- **Warning signs first:** a pet never dies without clear, growing signs the player could see and act on (behavior,
+  look, messages), and with time to fix things.
+- **Shown with care:** death is calm and respectful, never graphic, since the game is for all ages.
+
+### Not in the game (for now)
+
+- **Vets.**
+- **Harmful foods** such as chocolate: everything the game offers is safe food; the lesson is the right food in the
+  right amount.
 
 ### Examples of real-life care the game teaches
 
-- **Cats:** a clean litter box, scratching posts, high places to rest; adult cats shouldn't drink milk.
-- **Dogs:** daily walks and play, training with rewards; chocolate, grapes and onions are poisonous.
-- **Birds:** a big enough cage, time out of it, company; avocado and chocolate are poisonous.
+- **Cats:** a clean litter box, scratching posts, high places to rest.
+- **Dogs:** daily walks and play, training with rewards.
+- **Birds:** a big enough cage, time out of it, company.
 - **Goats:** herd animals that need at least one goat friend, hay and things to browse, shelter, hoof trimming.
 - **Fish:** clean, cycled water, the right tank size and tank mates, not overfeeding.
 
@@ -208,7 +230,8 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 ## Open questions
 
 - Core loop: confirm the draft in Concept.
-- Can pets die from neglect, or only get sick and recover? (Real life vs. chill, and the audience is all ages.)
+- With no vets, how does a sick pet get better: fixing the cause of the sickness, medicine bought in a shop, or both?
+- How do players earn money?
 - Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
 - Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
