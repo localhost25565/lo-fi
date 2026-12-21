@@ -227,6 +227,25 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
     committed. Lucide's ISC license is kept beside them (`src/ui/icons/LICENSE`), as the license requires.
   - Icons Lucide doesn't have (pet-specific ones, for example) are drawn as our own SVGs in Lucide's style: a
     24 × 24 grid, 2px strokes, round line ends and joins, no fills, `currentColor` so they take the text color.
+  - **Minimal SVG:** each file keeps only the `viewBox` and the shapes. No `xmlns`, `width`, `height`, `class`,
+    `id`, comments, metadata or stroke and fill attributes. Icons are placed inline in the page, and one CSS rule
+    gives them all the same look:
+
+    ```svg
+    <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+    ```
+
+    ```css
+    .icon {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    ```
 - **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
   portrait and landscape), then scaled up for tablets and desktop.
 - **Touch first:** every action works with touch. Desktop adds **mouse and keyboard** (shortcuts are extras, never
