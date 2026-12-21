@@ -24,6 +24,10 @@ import { Player, type PlayerJSON } from "./player.ts";
 import { Progress, type ProgressJSON } from "./progress/progress.ts";
 import { Random } from "./random.ts";
 import type { StepContext, WorldEvent } from "./step.ts";
+import { type TradeGoods, type TradePick, isTradeableItem, petProblem } from "./trade.ts";
+
+/** How many received deliveries a game remembers (enough to never take one twice). */
+const RECEIVED_KEEP = 200;
 
 /** Needs and health update this often (seconds): a few times a second, not every step. */
 export const NEEDS_INTERVAL = 0.25;
@@ -49,6 +53,8 @@ export type FailReason =
   | "busy"
   | "not-needed"
   | "baby"
+  | "no-home"
+  | "trade"
   | "unknown";
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; reason: FailReason };
@@ -76,6 +82,8 @@ export type WorldJSON = {
   allowance: AllowanceJSON;
   habitats: HabitatJSON[];
   pets: AnimalJSON[];
+  /** Trades received (their delivery keys, newest last), so none is taken twice. */
+  received?: string[];
 };
 
 const fail = (reason: FailReason): { ok: false; reason: FailReason } => ({ ok: false, reason });
@@ -104,6 +112,7 @@ export class World {
   #nextId = 1;
   #ctx: StepContext;
   #controlled: Animal | null = null;
+  #received: string[] = [];
 
   constructor(seed: number, dayNight: DayNightOptions = {}) {
     this.random = new Random(seed);
@@ -498,6 +507,125 @@ export class World {
     return ok(named.name);
   }
 
+  // ---------- Trading with other players ----------
+
+  /** Whether the player can give these (owns them, and every pet is well enough to go). */
+  canGive(pick: TradePick): Result {
+    for (const id of pick.pets) {
+      const animal = this.animal(id);
+      if (!animal) return fail("unknown");
+      const problem = petProblem(animal);
+      if (problem === "unwell") return fail("unwell");
+      if (problem === "busy") return fail("busy");
+    }
+    if (new Set(pick.pets).size !== pick.pets.length) return fail("unknown");
+    for (const [id, count] of Object.entries(pick.items)) {
+      if (!isTradeableItem(id)) return fail("trade");
+      if (!Number.isInteger(count) || count < 1) return fail("trade");
+      if (this.inventory.count(id) < count) return fail("none-left");
+    }
+    if (!Number.isInteger(pick.coins) || pick.coins < 0) return fail("trade");
+    if (!this.wallet.canAfford(pick.coins)) return fail("price");
+    return ok(undefined);
+  }
+
+  /**
+   * Takes what the player gives out of the game (pets leave their homes), as it
+   * travels. Nothing is taken unless all of it can be.
+   */
+  give(pick: TradePick): Result<TradeGoods> {
+    const can = this.canGive(pick);
+    if (!can.ok) return can;
+    const pets: AnimalJSON[] = [];
+    for (const id of pick.pets) {
+      const animal = this.animal(id);
+      if (!animal?.habitat) continue;
+      if (this.#controlled === animal) this.release();
+      pets.push(animal.toJSON());
+      animal.habitat.remove(animal);
+    }
+    const items: Record<string, number> = {};
+    for (const [id, count] of Object.entries(pick.items)) {
+      for (let i = 0; i < count; i++) this.inventory.use(id);
+      items[id] = count;
+    }
+    this.wallet.spend(pick.coins);
+    return ok({ pets, items, coins: pick.coins });
+  }
+
+  /** The best home for a pet of a breed: one with room, comfortable first. */
+  homeFor(breedId: string): Habitat | null {
+    const breed = BREEDS[breedId];
+    if (!breed) return null;
+    let cramped: Habitat | null = null;
+    for (const habitat of this.habitats) {
+      const check = habitat.canHouse(breed);
+      if (check.ok && !check.cramped) return habitat;
+      if (check.ok) cramped ??= habitat;
+    }
+    return cramped;
+  }
+
+  /** Whether a delivery with this key was already received. */
+  hasReceived(key: string): boolean {
+    return this.#received.includes(key);
+  }
+
+  /**
+   * Receives goods from a trade: pets move into homes with room for them (each
+   * as it was, with a new id in this game), items and coins are added. With a
+   * key, a delivery is taken only once. Nothing is received unless every pet
+   * has a home ("no-home": it waits until there's room).
+   */
+  receive(goods: TradeGoods, key?: string): Result {
+    if (key !== undefined && this.hasReceived(key)) return ok(undefined);
+    const placed: Animal[] = [];
+    for (const json of goods.pets) {
+      const breed = BREEDS[json.breed];
+      const home = breed ? this.homeFor(json.breed) : null;
+      if (!breed || !home) {
+        for (const animal of placed) animal.habitat?.remove(animal);
+        return fail("no-home");
+      }
+      const animal = Animal.fromJSON(
+        { ...json, id: this.newId("p"), away: undefined, awayLeft: undefined },
+        breed,
+        this.random.next(),
+      );
+      placed.push(this.adopt(home, animal));
+    }
+    this.#addGoods(goods);
+    if (key !== undefined) {
+      this.#received.push(key);
+      if (this.#received.length > RECEIVED_KEEP) this.#received.shift();
+    }
+    return ok(undefined);
+  }
+
+  /**
+   * Puts back what `give` took when the trade didn't happen: each pet in the
+   * home it came from (or any with room), with its own id.
+   */
+  takeBack(goods: TradeGoods): void {
+    for (const json of goods.pets) {
+      const breed = BREEDS[json.breed];
+      if (!breed || this.animal(json.id)) continue;
+      const home = this.habitat(json.habitat) ?? this.homeFor(json.breed) ?? this.habitats[0];
+      if (!home) continue;
+      const animal = Animal.fromJSON(json, breed, this.random.next());
+      // Back where it lived, even if the home has filled up since.
+      home.animals.push(animal);
+      animal.habitat = home;
+      animal.settleSigns();
+    }
+    this.#addGoods(goods);
+  }
+
+  #addGoods(goods: TradeGoods): void {
+    for (const [id, count] of Object.entries(goods.items)) this.inventory.add(id, count);
+    this.wallet.earn(goods.coins);
+  }
+
   // ---------- The home map ----------
 
   /** The cells the habitats sit in on the home map. */
@@ -552,6 +680,7 @@ export class World {
     if (Object.keys(progress).length > 0) json.progress = progress;
     const player = this.player.toJSON();
     if (Object.keys(player).length > 0) json.player = player;
+    if (this.#received.length > 0) json.received = [...this.#received];
     return json;
   }
 
@@ -568,6 +697,7 @@ export class World {
     world.progress.habitatsAdded = progress.habitatsAdded;
     world.player = Player.fromJSON(json.player);
     world.allowance = Allowance.fromJSON(json.allowance);
+    for (const key of json.received ?? []) if (typeof key === "string") world.#received.push(key);
     for (const habitatJson of json.habitats) world.addHabitat(habitatFromJSON(habitatJson));
     let index = 0;
     for (const petJson of json.pets) {

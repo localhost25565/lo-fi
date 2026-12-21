@@ -166,6 +166,8 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   busy: "Out right now",
   baby: "Too young yet",
   "not-needed": "Not needed now",
+  "no-home": "Needs a home with room first",
+  trade: "Can't be traded",
   unknown: "Something went wrong",
 };
 
