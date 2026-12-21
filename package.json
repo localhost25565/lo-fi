@@ -7,6 +7,7 @@
     "gallery": "bun --hot ./gallery.html",
     "build": "bun scripts/build.ts",
     "preview": "bun scripts/preview.ts",
+    "server": "bun server/index.ts",
     "typecheck": "bunx tsc --noEmit",
     "lint": "bun lint --no-script",
     "fmt": "bun fmt --no-script",

@@ -7,6 +7,23 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Postgres for the server tests (test/server/); they skip without DATABASE_URL.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lofi
+          POSTGRES_PASSWORD: lofi
+          POSTGRES_DB: lofi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lofi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://lofi:lofi@localhost:5432/lofi_test
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
