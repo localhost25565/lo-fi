@@ -21,7 +21,7 @@ snakes) and plants. Each lives in a habitat that suits it (see Habitats and deco
 - **Animals are living beings:** care matters. Neglect has real consequences, up to a pet dying (see Life and
   death).
 - **Learn by doing:** players learn from what their pets show them, not from walls of text. A short care guide
-  explains why, once they've seen it (maybe in the pet's info panel; not decided).
+  explains why, once they've seen it, in the pet's info panel.
 - **Chill pace:** the game is calm to play. Players earn money to add new pets and things, at a pace that doesn't
   rush them.
 
@@ -884,7 +884,6 @@ Not decided unless marked.
 
 - Notice UI: what the signs on or near a pet look like.
 - The shop: how it's laid out and what it sells at the start.
-- Care guide: where it lives (maybe the pet's info panel).
 - Allowance: how care turns into the amount parents pay.
 - Growing up: how long a baby takes to become an adult.
 - Trading and selling: details (prices, how a trade works).
