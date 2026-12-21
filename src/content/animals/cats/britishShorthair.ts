@@ -13,6 +13,9 @@ export const britishShorthair: Breed = {
   space: { unit: "m²", min: 10, comfortable: 15 },
   needsFeatures: ["indoors"],
   traits: {},
+  price: 180,
+  growth: { adultAge: 5, birthSize: 0.3 },
+  breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 5 },
   care: [
     "Easygoing and calm.",
     "Its dense coat needs brushing once a week.",

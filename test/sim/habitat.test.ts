@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { aviary, bettaBowl, livingRoom } from "../../src/content/habitats/presets.ts";
+import { aviary, backyard, bettaBowl, livingRoom } from "../../src/content/habitats/presets.ts";
+import { habitatSize } from "../../src/content/habitats/sizes.ts";
 import { TANK_SIZES, tankSize } from "../../src/content/habitats/tanks.ts";
 import { Animal } from "../../src/sim/entities/animal.ts";
 import { Cage } from "../../src/sim/habitats/cage.ts";
@@ -8,16 +9,11 @@ import { Tank } from "../../src/sim/habitats/tank.ts";
 import { Yard } from "../../src/sim/habitats/yard.ts";
 import { createSandbox } from "../../src/sim/sandbox.ts";
 import { World } from "../../src/sim/world.ts";
-import { SEED, breed, run } from "./helpers.ts";
+import { SEED, breed, run, stock } from "./helpers.ts";
 
 const tankOf = (sizeId: string, gear = { heater: false, filter: true }) => {
   const size = tankSize(sizeId);
-  return new Tank(
-    "t",
-    { ...bettaBowl, size: size.gallons, width: size.width, depth: size.depth, height: size.height },
-    size,
-    gear,
-  );
+  return new Tank("t", bettaBowl, size, gear);
 };
 
 describe("habitat size limits", () => {
@@ -41,21 +37,21 @@ describe("habitat size limits", () => {
   });
 
   test("pets only live where their needs are met: fish need water, cats live indoors", () => {
-    const yard = new Yard("y", { ...livingRoom, size: 90 });
+    const yard = new Yard("y", backyard, habitatSize("yard90"));
     expect(yard.canHouse(breed("persian"))).toEqual({ ok: false, reason: "wrong-home" });
-    expect(new House("h", livingRoom).canHouse(breed("betta"))).toEqual({
+    expect(new House("h", livingRoom, habitatSize("room30")).canHouse(breed("betta"))).toEqual({
       ok: false,
       reason: "wrong-home",
     });
-    expect(new House("h", livingRoom).canHouse(breed("budgie"))).toEqual({
+    expect(new House("h", livingRoom, habitatSize("room30")).canHouse(breed("budgie"))).toEqual({
       ok: false,
       reason: "wrong-home",
     });
-    expect(new Cage("c", aviary).canHouse(breed("budgie")).ok).toBe(true);
+    expect(new Cage("c", aviary, habitatSize("cage1")).canHouse(breed("budgie")).ok).toBe(true);
   });
 
   test("overcrowding: each pet takes space, and a full habitat takes no more", () => {
-    const room = new House("h", livingRoom);
+    const room = new House("h", livingRoom, habitatSize("room30"));
     const add = (id: string) =>
       room.add(new Animal(`p${room.animals.length}`, "Pet", breed(id), "lazy"));
     add("persian");
@@ -68,7 +64,7 @@ describe("habitat size limits", () => {
   });
 
   test("a cramped pet gets stressed, then sick", () => {
-    const world = new World(SEED);
+    const world = stock(new World(SEED));
     const tank = world.addHabitat(tankOf("tank40"));
     const fish = world.adopt(tank, new Animal("p", "Fish", breed("goldfish"), "lazy"));
     const states = new Set<string>();

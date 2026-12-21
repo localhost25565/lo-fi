@@ -13,6 +13,9 @@ export const cockatiel: Breed = {
   space: { unit: "m²", min: 0.4, comfortable: 0.6 },
   needsFeatures: ["perches"],
   traits: { company: { with: "bird" } },
+  price: 70,
+  growth: { adultAge: 4, birthSize: 0.5 },
+  breeding: { litter: [1, 2], chancePerDay: 0.4, restDays: 4 },
   care: [
     "Social: needs company and time out of the cage every day.",
     "Can panic in the dark (\u201cnight frights\u201d), so a dim light at night helps.",

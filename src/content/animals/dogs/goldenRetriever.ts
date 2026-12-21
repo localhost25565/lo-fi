@@ -13,6 +13,9 @@ export const goldenRetriever: Breed = {
   space: { unit: "m²", min: 20, comfortable: 40 },
   needsFeatures: [],
   traits: { exercise: { perDay: 2 } },
+  price: 250,
+  growth: { adultAge: 6, birthSize: 0.35 },
+  breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 6 },
   care: [
     "Needs lots of exercise and play every day.",
     "Sheds a lot and needs regular brushing.",

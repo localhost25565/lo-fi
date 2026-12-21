@@ -14,6 +14,9 @@ export const goldfish: Breed = {
   space: { unit: "gal", min: 40, comfortable: 75 },
   needsFeatures: ["water"],
   traits: { aquatic: { minTemp: 16, maxTemp: 24 } },
+  price: 15,
+  growth: { adultAge: 4, birthSize: 0.2 },
+  breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
   care: [
     "Grows large (up to 30 cm) and lives many years.",
     "Makes a lot of waste, so it needs a big filtered tank or a pond.",

@@ -1,14 +1,17 @@
-import type { HabitatSpec } from "../../sim/habitats/habitat.ts";
-import { tankSize } from "./tanks.ts";
+import type { HabitatKind, HabitatPreset } from "../../sim/habitats/habitat.ts";
 
 /**
- * Starting habitat layouts with simple placeholder decor (build mode comes
- * later). Positions in meters from the floor's center; +z is the open front.
+ * Habitat layouts with simple placeholder decor (build mode comes later).
+ * Positions in meters from the floor's center at the preset's own size; +z is
+ * the open front. A bigger size spreads the layout out to fit. Tank gear
+ * (heater, filter) is drawn from what the tank has, not listed here.
  */
 
-export const backyard: HabitatSpec = {
+export const backyard: HabitatPreset = {
+  id: "backyard",
+  kind: "yard",
   name: "Backyard",
-  size: 90,
+  size: "yard90",
   width: 10,
   depth: 9,
   height: 1.2,
@@ -24,9 +27,11 @@ export const backyard: HabitatSpec = {
   ],
 };
 
-export const livingRoom: HabitatSpec = {
+export const livingRoom: HabitatPreset = {
+  id: "livingRoom",
+  kind: "house",
   name: "Living room",
-  size: 30,
+  size: "room30",
   width: 6,
   depth: 5,
   height: 2.6,
@@ -42,9 +47,11 @@ export const livingRoom: HabitatSpec = {
   ],
 };
 
-export const aviary: HabitatSpec = {
+export const aviary: HabitatPreset = {
+  id: "aviary",
+  kind: "cage",
   name: "Aviary",
-  size: 1.06,
+  size: "cage1",
   width: 1.25,
   depth: 0.85,
   height: 1.5,
@@ -62,29 +69,29 @@ export const aviary: HabitatSpec = {
   ],
 };
 
-const bowl = tankSize("bowl5");
-export const bettaBowl: HabitatSpec = {
+export const bettaBowl: HabitatPreset = {
+  id: "bettaBowl",
+  kind: "tank",
   name: "Betta bowl",
-  size: bowl.gallons,
-  width: bowl.width,
-  depth: bowl.depth,
-  height: bowl.height,
+  size: "bowl5",
+  width: 0.36,
+  depth: 0.36,
+  height: 0.3,
   rest: { x: 0.04, y: 0.06, z: -0.05 },
   decor: [
     { item: "plant", x: 0.06, z: -0.07, scale: 0.16 },
     { item: "rock", x: -0.06, z: 0.04, scale: 0.12 },
-    { item: "heater", x: -0.07, z: -0.1 },
-    { item: "filter", x: 0.1, z: -0.06, scale: 0.55 },
   ],
 };
 
-const big = tankSize("tank125");
-export const goldfishTank: HabitatSpec = {
+export const goldfishTank: HabitatPreset = {
+  id: "goldfishTank",
+  kind: "tank",
   name: "Goldfish tank",
-  size: big.gallons,
-  width: big.width,
-  depth: big.depth,
-  height: big.height,
+  size: "tank125",
+  width: 1.83,
+  depth: 0.46,
+  height: 0.53,
   rest: { x: -0.55, y: 0.1, z: -0.05 },
   decor: [
     { item: "plant", x: -0.65, z: -0.12, scale: 0.28 },
@@ -92,6 +99,24 @@ export const goldfishTank: HabitatSpec = {
     { item: "rock", x: 0.35, z: -0.08, scale: 0.3 },
     { item: "rock", x: -0.25, z: 0.06, scale: 0.18 },
     { item: "driftwood", x: 0.05, z: -0.12, scale: 0.8 },
-    { item: "filter", x: 0.82, z: -0.18 },
   ],
 };
+
+/** Every preset, by id (saves store the id, never the layout). */
+export const PRESETS: Readonly<Record<string, HabitatPreset>> = Object.fromEntries(
+  [backyard, livingRoom, aviary, bettaBowl, goldfishTank].map((preset) => [preset.id, preset]),
+);
+
+/** The layout a new habitat of each kind starts from, and the name it gets. */
+export const NEW_HABITAT: Readonly<Record<HabitatKind, { preset: string; name: string }>> = {
+  house: { preset: "livingRoom", name: "Room" },
+  yard: { preset: "backyard", name: "Yard" },
+  cage: { preset: "aviary", name: "Cage" },
+  tank: { preset: "bettaBowl", name: "Tank" },
+};
+
+export function preset(id: string): HabitatPreset {
+  const found = PRESETS[id];
+  if (!found) throw new Error(`No habitat preset ${id}`);
+  return found;
+}

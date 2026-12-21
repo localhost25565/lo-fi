@@ -14,6 +14,9 @@ export const betta: Breed = {
   space: { unit: "gal", min: 5, comfortable: 5 },
   needsFeatures: ["water"],
   traits: { aquatic: { minTemp: 24, maxTemp: 28 } },
+  price: 20,
+  growth: { adultAge: 3, birthSize: 0.25 },
+  breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
   care: [
     "Needs a heated, filtered tank (not an unheated bowl) of 5 gallons or more.",
     "Likes gentle water flow, and must reach the surface to breathe air.",

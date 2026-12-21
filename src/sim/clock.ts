@@ -146,6 +146,11 @@ export class DayNight {
     return Math.floor((time + this.#offset) / this.cycle);
   }
 
+  /** Game time at an hour of the in-game clock on game day `day` (day 0 is the first). */
+  timeAt(day: number, hour: number): number {
+    return day * this.cycle + this.#secondsAfterDawn(hour) - this.#offset;
+  }
+
   isNight(time: number): boolean {
     return this.sinceDawn(time) >= this.dayLength;
   }

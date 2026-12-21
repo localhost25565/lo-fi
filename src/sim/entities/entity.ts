@@ -22,6 +22,8 @@ export type EntityJSON = {
   age?: number;
   health?: number;
   sick?: boolean;
+  /** What harmed it most recently (kept so a memorial can say what it died of). */
+  cause?: NeedId;
   needs: Record<string, number>;
 };
 
@@ -99,6 +101,15 @@ export class Entity {
     return 1;
   }
 
+  /** How fast health falls and comes back compared with usual (medicine changes both). */
+  protected harmRate(): number {
+    return 1;
+  }
+
+  protected healRate(): number {
+    return 1;
+  }
+
   /** Works out stress from the needs and moves health. `dt` in seconds. */
   updateHealth(dt: number): void {
     if (!this.alive) return;
@@ -118,9 +129,12 @@ export class Entity {
 
     if (this.#stress > STRESS_EPSILON) {
       this.#cause = this.#worst;
-      this.#health = Math.max(0, this.#health - (this.#stress / SECONDS_TO_DIE_AT_WORST) * dt);
+      this.#health = Math.max(
+        0,
+        this.#health - ((this.#stress * this.harmRate()) / SECONDS_TO_DIE_AT_WORST) * dt,
+      );
     } else {
-      this.#health = Math.min(1, this.#health + dt / SECONDS_TO_HEAL);
+      this.#health = Math.min(1, this.#health + (this.healRate() * dt) / SECONDS_TO_HEAL);
     }
     if (this.#health < SICK_BELOW) this.#sick = true;
     else if (this.#health > WELL_ABOVE) this.#sick = false;
@@ -133,6 +147,7 @@ export class Entity {
     if (this.age !== 0) json.age = this.age;
     if (this.#health !== 1) json.health = this.#health;
     if (this.#sick) json.sick = true;
+    if (this.#cause) json.cause = this.#cause;
     return json;
   }
 
@@ -141,6 +156,7 @@ export class Entity {
     this.age = json.age ?? 0;
     this.#health = json.health ?? 1;
     this.#sick = json.sick ?? false;
+    this.#cause = json.cause ?? null;
     for (const need of this.needs) {
       const value = json.needs[need.id];
       if (value !== undefined) need.set(value);

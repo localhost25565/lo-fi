@@ -14,6 +14,9 @@ export const budgie: Breed = {
   space: { unit: "m²", min: 0.25, comfortable: 0.4 },
   needsFeatures: ["perches"],
   traits: { company: { with: "bird" } },
+  price: 40,
+  growth: { adultAge: 3, birthSize: 0.5 },
+  breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
   care: [
     "A flock bird: happiest in pairs, or with lots of daily attention.",
     "Needs a varied diet, not seeds only.",

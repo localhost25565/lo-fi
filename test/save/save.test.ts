@@ -1,0 +1,131 @@
+import { describe, expect, test } from "bun:test";
+import { decode, encode, fromSave, toSave } from "../../src/save/codec.ts";
+import { SAVE_VERSION } from "../../src/save/format.ts";
+import { type Migration, SaveError, migrate } from "../../src/save/migrate.ts";
+import { DEFAULT_SETTINGS, parseSettings, stringifySettings } from "../../src/save/settings.ts";
+import { createSandbox } from "../../src/sim/sandbox.ts";
+import type { World } from "../../src/sim/world.ts";
+import { careForAll, run, stock } from "../sim/helpers.ts";
+
+/** A game a little way in: time passed, coins earned and spent, food on the floor, a baby. */
+function playedGame(): World {
+  const world = stock(createSandbox());
+  world.wallet.earn(500);
+  run(world, 400, () => careForAll(world));
+  const cage = world.habitats.find((h) => h.kind === "cage")!;
+  world.buyUpgrade(cage.id);
+  world.buyPet("budgie", cage.id, "Sunny", "male");
+  const room = world.habitats.find((h) => h.kind === "house")!;
+  world.feed(room.id, 0.5, 0.5);
+  world.buyItem("medicine");
+  return world;
+}
+
+describe("saving and loading", () => {
+  test("a save round-trips exactly", async () => {
+    const world = playedGame();
+    const save = toSave(world);
+    expect(save.v).toBe(SAVE_VERSION);
+    const bytes = await encode(save);
+    const loaded = fromSave(await decode(bytes));
+    expect(toSave(loaded)).toEqual(save);
+    expect(loaded.time).toBe(world.time);
+    expect(loaded.wallet.coins).toBe(world.wallet.coins);
+    expect(loaded.progress.xp).toBe(world.progress.xp);
+    expect(loaded.inventory.toJSON()).toEqual(world.inventory.toJSON());
+    expect(loaded.habitats.map((h) => [h.id, h.name, h.size, h.cell])).toEqual(
+      world.habitats.map((h) => [h.id, h.name, h.size, h.cell]),
+    );
+    const pets = (w: World) =>
+      w.habitats.flatMap((h) => h.animals.map((a) => [a.id, a.name, a.sex, a.age, a.health, h.id]));
+    expect(pets(loaded)).toEqual(pets(world));
+  });
+
+  test("a loaded game plays on the same as the one it was saved from", () => {
+    const world = playedGame();
+    const loaded = fromSave(JSON.parse(JSON.stringify(toSave(world))));
+    // The game decides from its seeded random: the same state gives the same future.
+    run(world, 120);
+    run(loaded, 120);
+    expect(loaded.wallet.coins).toBe(world.wallet.coins);
+    expect(loaded.time).toBe(world.time);
+    for (const habitat of world.habitats) {
+      expect(loaded.habitat(habitat.id)?.dirt).toBeCloseTo(habitat.dirt, 6);
+    }
+  });
+
+  test("the save is compact and normalized: content by id, pets stored once, defaults left out", () => {
+    const save = toSave(playedGame());
+    const text = JSON.stringify(save);
+    // No breed or layout data, only ids.
+    expect(text).not.toContain("careGuide");
+    expect(text).not.toContain("mealsPerDay");
+    expect(text).not.toContain("decor");
+    // Each pet once, pointing at its habitat; habitats don't list pets.
+    const ids = save.pets.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const pet of save.pets) expect(save.habitats.some((h) => h.id === pet.habitat)).toBe(true);
+    for (const habitat of save.habitats) expect("animals" in habitat).toBe(false);
+    // Defaults left out: females have no `sex`, full health has no `health`.
+    for (const pet of save.pets) {
+      expect(pet.sex).not.toBe("female");
+      expect(pet.health).not.toBe(1);
+    }
+  });
+
+  test("the stored save is gzipped", async () => {
+    const save = toSave(playedGame());
+    const bytes = await encode(save);
+    expect(bytes[0]).toBe(0x1f);
+    expect(bytes[1]).toBe(0x8b);
+    expect(bytes.length).toBeLessThan(JSON.stringify(save).length);
+  });
+});
+
+describe("save versions", () => {
+  test("old saves are migrated step by step, in order", () => {
+    const steps: Record<number, Migration> = {
+      1: (s) => ({ ...s, v: 2, coins: (s.coins as number) * 10 }),
+      2: (s) => ({ ...s, v: 3, wallet: { coins: s.coins }, coins: undefined }),
+    };
+    expect(migrate({ v: 1, coins: 5 }, steps, 3)).toEqual({
+      v: 3,
+      wallet: { coins: 50 },
+      coins: undefined,
+    });
+    expect(migrate({ v: 2, coins: 5 }, steps, 3)).toEqual({
+      v: 3,
+      wallet: { coins: 5 },
+      coins: undefined,
+    });
+  });
+
+  test("a save already at this version loads as it is", () => {
+    const save = toSave(playedGame());
+    expect(migrate(save)).toBe(save as unknown as ReturnType<typeof migrate>);
+  });
+
+  test("broken, unknown and newer saves are refused, never guessed at", () => {
+    expect(() => migrate(null)).toThrow(SaveError);
+    expect(() => migrate({ coins: 1 })).toThrow(SaveError);
+    expect(() => migrate({ v: SAVE_VERSION + 1 })).toThrow(SaveError);
+    // A missing step stops the load instead of skipping a version.
+    expect(() => migrate({ v: 1 }, {}, 3)).toThrow(SaveError);
+    // A step that skips a version is caught.
+    expect(() => migrate({ v: 1 }, { 1: (s) => ({ ...s, v: 3 }) }, 3)).toThrow(SaveError);
+  });
+});
+
+describe("settings", () => {
+  test("are saved apart from the game, and round-trip", () => {
+    const settings = { graphics: "high" as const, sound: false, reduceMotion: true };
+    expect(parseSettings(stringifySettings(settings))).toEqual(settings);
+    expect(parseSettings(stringifySettings(DEFAULT_SETTINGS))).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test("anything unreadable falls back to the defaults", () => {
+    expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings("{not json")).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings('{"v":1,"graphics":"ultra","sound":"yes"}')).toEqual(DEFAULT_SETTINGS);
+  });
+});

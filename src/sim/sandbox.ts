@@ -1,4 +1,5 @@
 import { BREEDS } from "../content/animals/index.ts";
+import { STARTING_COINS, STARTING_FOOD } from "../content/economy.ts";
 import {
   aviary,
   backyard,
@@ -6,41 +7,50 @@ import {
   goldfishTank,
   livingRoom,
 } from "../content/habitats/presets.ts";
+import { habitatSize } from "../content/habitats/sizes.ts";
 import { tankSize } from "../content/habitats/tanks.ts";
+import { FOODS } from "../content/shop/catalog.ts";
 import { Animal } from "./entities/animal.ts";
+import type { Kind } from "./entities/breed.ts";
 import { Cage } from "./habitats/cage.ts";
 import type { Habitat } from "./habitats/habitat.ts";
 import { House } from "./habitats/house.ts";
 import { Tank } from "./habitats/tank.ts";
 import { Yard } from "./habitats/yard.ts";
+import { freeCells } from "./home/home.ts";
 import { World } from "./world.ts";
 
 /** The prototype's fixed starting seed. */
 export const SANDBOX_SEED = 20261221;
 
 /**
- * The prototype's fixed starting world (saving and first launch come later):
- * all eight starting animals, each in a habitat that suits it.
+ * The starting world for now (first launch comes in a later phase): all eight
+ * starting animals, each grown up and in a habitat that suits it, laid out on
+ * the home map, with starting coins and some of each food.
  */
 export function createSandbox(seed = SANDBOX_SEED): World {
   const world = new World(seed);
+  world.wallet.earn(STARTING_COINS);
+  for (const kind of Object.keys(FOODS) as Kind[]) {
+    world.inventory.add(FOODS[kind].id, STARTING_FOOD);
+  }
   const homes: [Habitat, [breed: string, name: string][]][] = [
     [
-      new Yard(world.newId("h"), backyard),
-      [
-        ["goldenRetriever", "Biscuit"],
-        ["husky", "Koda"],
-      ],
-    ],
-    [
-      new House(world.newId("h"), livingRoom),
+      new House(world.newId("h"), livingRoom, habitatSize("room30")),
       [
         ["persian", "Mochi"],
         ["britishShorthair", "Earl"],
       ],
     ],
     [
-      new Cage(world.newId("h"), aviary),
+      new Yard(world.newId("h"), backyard, habitatSize("yard90")),
+      [
+        ["goldenRetriever", "Biscuit"],
+        ["husky", "Koda"],
+      ],
+    ],
+    [
+      new Cage(world.newId("h"), aviary, habitatSize("cage1")),
       [
         ["budgie", "Kiwi"],
         ["cockatiel", "Pip"],
@@ -60,13 +70,19 @@ export function createSandbox(seed = SANDBOX_SEED): World {
   ];
   let index = 0;
   for (const [habitat, pets] of homes) {
+    const cell = freeCells(world.usedCells)[0];
+    if (cell) habitat.cell = cell;
     world.addHabitat(habitat);
     for (const [breedId, name] of pets) {
       const breed = BREEDS[breedId];
       if (!breed) throw new Error(`No breed ${breedId}`);
       const personality = Animal.randomPersonality(world.random);
+      const sex = world.random.chance(0.5) ? "female" : "male";
       // Spread their thinking over the first second (time slicing).
-      const animal = new Animal(world.newId("p"), name, breed, personality, (index++ * 0.13) % 1);
+      const animal = new Animal(world.newId("p"), name, breed, personality, {
+        sex,
+        thinkOffset: (index++ * 0.13) % 1,
+      });
       world.adopt(habitat, animal);
     }
   }

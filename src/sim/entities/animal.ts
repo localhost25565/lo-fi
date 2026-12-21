@@ -4,7 +4,9 @@ import type { StepContext } from "../step.ts";
 import { makeTraits } from "../traits/index.ts";
 import type { Trait } from "../traits/trait.ts";
 import { type Vec3, setVec3, vec3 } from "../vec.ts";
-import type { Breed, Personality } from "./breed.ts";
+import { MEDICINE } from "../../content/economy.ts";
+import { XP } from "../../content/progress.ts";
+import type { Breed, Personality, Sex } from "./breed.ts";
 import { Entity, type EntityJSON, type LifeState } from "./entity.ts";
 import type { Food } from "./food.ts";
 import { Need, type NeedId } from "./need.ts";
@@ -27,19 +29,48 @@ const FOOD_PER_MEAL = 0.4;
 
 export const PERSONALITIES: readonly Personality[] = ["playful", "shy", "lazy", "curious"];
 
-/** How each personality changes behavior (never needs): how often it moves, how fast. */
-const PERSONALITY: Record<Personality, { activity: number; pace: number }> = {
-  playful: { activity: 0.7, pace: 1.15 },
-  shy: { activity: 0.35, pace: 0.9 },
-  lazy: { activity: 0.2, pace: 0.8 },
-  curious: { activity: 0.6, pace: 1 },
+/**
+ * How each personality changes behavior, never needs: how often it moves and
+ * how fast (`activity`, `pace`), how often it dashes about in play (`play`),
+ * and where it likes to be (`explore`: above 0 it comes to the open front to
+ * see what's going on, below 0 it keeps to the back, near its bed).
+ */
+export const PERSONALITY: Readonly<
+  Record<Personality, { activity: number; pace: number; play: number; explore: number }>
+> = {
+  playful: { activity: 0.7, pace: 1.15, play: 0.12, explore: 0.1 },
+  shy: { activity: 0.35, pace: 0.9, play: 0, explore: -0.5 },
+  lazy: { activity: 0.2, pace: 0.8, play: 0, explore: 0 },
+  curious: { activity: 0.6, pace: 1, play: 0.03, explore: 0.4 },
 };
+
+/** Options for a new pet. A pet from the shop is grown up; a baby is born at age 0. */
+export type AnimalOptions = {
+  sex?: Sex;
+  /** Age in game days. Default: just grown up. */
+  age?: number;
+  /** Seconds until it first decides what to do (spreads pets' thinking out). */
+  thinkOffset?: number;
+};
+
+/** A baby eats this much more often than an adult, at birth. */
+const BABY_APPETITE = 0.5;
+/** A baby takes this share of an adult's space at birth, growing to all of it. */
+const BABY_SPACE = 0.4;
 
 type Goal = "none" | "wander" | "run" | "eat" | "rest";
 
 export type AnimalJSON = EntityJSON & {
   breed: string;
+  /** The habitat it lives in. */
+  habitat: string;
   personality: Personality;
+  /** Only when male (female is the default). */
+  sex?: Sex;
+  /** Game days of medicine left. */
+  medicine?: number;
+  /** Game days before it can have young again. */
+  breedRest?: number;
   x: number;
   y: number;
   z: number;
@@ -56,7 +87,12 @@ export class Animal extends Entity {
   readonly breed: Breed;
   readonly traits: readonly Trait[];
   readonly personality: Personality;
+  readonly sex: Sex;
   habitat: Habitat | null = null;
+  /** Game days of medicine left (it slows harm and speeds healing). */
+  medicine = 0;
+  /** Game days before it can have young again. */
+  breedRest = 0;
 
   /** Position in its habitat (meters) now and at the step before, for smooth drawing. */
   readonly position: Vec3 = vec3();
@@ -81,11 +117,19 @@ export class Animal extends Entity {
   #signLow = true;
   #shownState: LifeState = "healthy";
 
-  constructor(id: string, name: string, breed: Breed, personality: Personality, thinkOffset = 0) {
+  constructor(
+    id: string,
+    name: string,
+    breed: Breed,
+    personality: Personality,
+    options: AnimalOptions = {},
+  ) {
     super(id, name);
     this.breed = breed;
     this.personality = personality;
-    this.#think = thinkOffset;
+    this.sex = options.sex ?? "female";
+    this.age = options.age ?? breed.growth.adultAge;
+    this.#think = options.thinkOffset ?? 0;
     // Food: 0.3 to 1.2 is fine; below is hungry, above is overfed (both harm).
     this.food = this.addNeed(
       new Need(
@@ -103,6 +147,39 @@ export class Animal extends Entity {
     // Space: 1 is comfortable; at its minimum size it is as cramped as it gets.
     const floor = breed.space.min / breed.space.comfortable;
     this.addNeed(new Need({ id: "space", low: 1, floor: Math.min(floor, 0.99), weight: 0.4 }));
+  }
+
+  /** How grown up it is: 0 at birth to 1 grown up. */
+  get growth(): number {
+    return Math.min(1, Math.max(0, this.age / this.breed.growth.adultAge));
+  }
+
+  get isBaby(): boolean {
+    return this.growth < 1;
+  }
+
+  /** Its size compared with an adult (babies are small). */
+  get size(): number {
+    const birth = this.breed.growth.birthSize;
+    return birth + (1 - birth) * this.growth;
+  }
+
+  /** How much of an adult's space it takes. */
+  get spaceScale(): number {
+    return BABY_SPACE + (1 - BABY_SPACE) * this.growth;
+  }
+
+  /** Gives it a dose of medicine (the player does; see MEDICINE). */
+  giveMedicine(): void {
+    this.medicine = MEDICINE.days;
+  }
+
+  protected override harmRate(): number {
+    return this.medicine > 0 ? MEDICINE.harm : 1;
+  }
+
+  protected override healRate(): number {
+    return this.medicine > 0 ? MEDICINE.heal : 1;
   }
 
   /** True while it's running for exercise. */
@@ -183,6 +260,8 @@ export class Animal extends Entity {
         this.action = "eat";
         const bite = Math.min(this.#meal.amount, EAT_RATE * dt);
         this.#meal.amount -= bite;
+        // Eating while not yet full is feeding the right amount: that earns XP.
+        if (this.food.value < 1) ctx.xp += (bite / PORTION) * XP.perPortionEaten;
         this.food.add(bite);
         if (this.#meal.amount <= 1e-6) this.#meal.clear();
       } else if (this.#goal === "rest") {
@@ -201,9 +280,24 @@ export class Animal extends Entity {
     if (!this.alive) return;
     const habitat = this.habitat;
     const asleep = this.isSleeping;
+    const wasBaby = this.isBaby;
     this.age += dt / ctx.cycle;
+    if (wasBaby && !this.isBaby) {
+      ctx.xp += XP.babyGrownUp;
+      ctx.events.push({
+        type: "grownUp",
+        habitatId: habitat?.id ?? "",
+        animalId: this.id,
+        name: this.name,
+      });
+    }
+    if (this.medicine > 0) this.medicine = Math.max(0, this.medicine - dt / ctx.cycle);
+    if (this.breedRest > 0) this.breedRest = Math.max(0, this.breedRest - dt / ctx.cycle);
+    // Babies grow fast and eat more often.
+    const appetite = 1 + BABY_APPETITE * (1 - this.growth);
     this.food.add(
-      (-FOOD_PER_MEAL * this.breed.food.mealsPerDay * dt * (asleep ? 0.5 : 1)) / ctx.cycle,
+      (-FOOD_PER_MEAL * this.breed.food.mealsPerDay * appetite * dt * (asleep ? 0.5 : 1)) /
+        ctx.cycle,
     );
     // Awake, rest runs down over most of a day; a good sleep restores it in two minutes.
     this.rest.add(asleep ? dt / 120 : -dt / (0.75 * ctx.cycle));
@@ -213,10 +307,18 @@ export class Animal extends Entity {
     }
     for (const trait of this.traits) trait.update(this, dt, ctx);
     this.updateHealth(dt);
+    if (this.state === "healthy") ctx.xp += (XP.perHealthyPetMinute * dt) / 60;
     this.#updateSigns(ctx);
   }
 
-  #updateSigns(ctx: StepContext): void {
+  /** Works out its signs without making news (after loading a save: nothing new happened). */
+  settleSigns(): void {
+    const quiet: StepContext["events"] = [];
+    this.#updateSigns({ events: quiet } as Pick<StepContext, "events">);
+    this.#shownState = this.state;
+  }
+
+  #updateSigns(ctx: Pick<StepContext, "events">): void {
     const habitatId = this.habitat?.id ?? "";
     let level = 0;
     let signNeed: Need | null = null;
@@ -289,6 +391,7 @@ export class Animal extends Entity {
       else habitat.randomSpot(this, random, this.#target);
       return;
     }
+    const personality = PERSONALITY[this.personality];
     for (const trait of this.traits) {
       if (trait.wantsToRun(this) && random.chance(0.6)) {
         this.#goal = "run";
@@ -297,16 +400,38 @@ export class Animal extends Entity {
         return;
       }
     }
-    const { activity } = PERSONALITY[this.personality];
-    const busy = this.breed.moves === "swims" ? Math.max(activity, 0.6) : activity;
+    // Playful pets dash about now and then, just for fun.
+    if (this.#goal !== "run" && random.chance(personality.play)) {
+      this.#goal = "run";
+      this.#running = true;
+      habitat.randomSpot(this, random, this.#target);
+      return;
+    }
+    const busy =
+      this.breed.moves === "swims" ? Math.max(personality.activity, 0.6) : personality.activity;
     if (this.#goal === "none" || this.action === "idle") {
       if (random.chance(busy)) {
         this.#goal = "wander";
         habitat.randomSpot(this, random, this.#target);
+        this.#leanTarget(habitat, personality.explore);
       } else {
         this.#stop();
       }
     }
+  }
+
+  /** Curious pets drift toward the open front; shy ones toward the back, near their bed. */
+  #leanTarget(habitat: Habitat, explore: number): void {
+    if (explore === 0) return;
+    const t = this.#target;
+    if (explore > 0) {
+      t.z += (habitat.spec.depth / 2 - t.z) * explore;
+    } else {
+      const rest = habitat.spec.rest;
+      t.x += (rest.x - t.x) * -explore;
+      t.z += (rest.z - t.z) * -explore;
+    }
+    habitat.keepInside(this, t);
   }
 
   #stop(): void {
@@ -329,7 +454,12 @@ export class Animal extends Entity {
     const state = this.state;
     const health = state === "dying" ? 0.35 : state === "sick" ? 0.55 : 1;
     const fast = this.#goal === "run" || (this.#goal === "eat" && this.food.value < 0.6);
-    const top = (fast ? this.breed.speed.run : this.breed.speed.walk) * pace * health;
+    // Little ones have little legs.
+    const top =
+      (fast ? this.breed.speed.run : this.breed.speed.walk) *
+      pace *
+      health *
+      (0.5 + 0.5 * this.size);
     const move = Math.min(distance - reach * 0.5, top * dt);
     this.position.x += (dx / distance) * move;
     this.position.y += (dy / distance) * move;
@@ -362,21 +492,31 @@ export class Animal extends Entity {
     const json: AnimalJSON = {
       ...super.toJSON(),
       breed: this.breed.id,
+      habitat: this.habitat?.id ?? "",
       personality: this.personality,
       x: this.position.x,
       y: this.position.y,
       z: this.position.z,
     };
+    if (this.sex !== "female") json.sex = this.sex;
     if (this.heading !== 0) json.heading = this.heading;
+    if (this.medicine > 0) json.medicine = this.medicine;
+    if (this.breedRest > 0) json.breedRest = this.breedRest;
     return json;
   }
 
-  static fromJSON(json: AnimalJSON, breed: Breed): Animal {
-    const animal = new Animal(json.id, json.name, breed, json.personality);
+  /** Remakes a saved pet (not yet in a habitat). `breed` comes from content, never the save. */
+  static fromJSON(json: AnimalJSON, breed: Breed, thinkOffset = 0): Animal {
+    const animal = new Animal(json.id, json.name, breed, json.personality, {
+      sex: json.sex ?? "female",
+      thinkOffset,
+    });
     animal.restore(json);
     animal.placeAt(json.x, json.y, json.z);
     animal.heading = json.heading ?? 0;
     animal.previousHeading = animal.heading;
+    animal.medicine = json.medicine ?? 0;
+    animal.breedRest = json.breedRest ?? 0;
     return animal;
   }
 }

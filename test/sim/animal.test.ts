@@ -47,6 +47,7 @@ describe("needs over time", () => {
       const { world, habitat, pets } = petWorld([id, ...friend]);
       const pet = pets[0]!;
       const seen = new Set<LifeState>();
+      const startAge = pet.age;
       run(world, 3000, () => {
         care(world, habitat, pet);
         seen.add(pet.state);
@@ -56,7 +57,7 @@ describe("needs over time", () => {
         sick: false,
       });
       expect(pet.health).toBeGreaterThan(0.9);
-      expect(pet.age).toBeCloseTo(5, 1);
+      expect(pet.age - startAge).toBeCloseTo(5, 1);
     }
   });
 

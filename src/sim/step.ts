@@ -14,7 +14,22 @@ export type WorldEvent =
       low: boolean;
       level: number;
     }
-  | { type: "habitat"; habitatId: string; name: string; dirty: boolean };
+  | { type: "habitat"; habitatId: string; name: string; dirty: boolean }
+  | { type: "grownUp"; habitatId: string; animalId: string; name: string }
+  | {
+      type: "born";
+      habitatId: string;
+      /** The mother's name, and the babies' ids. */
+      name: string;
+      babies: string[];
+    }
+  | {
+      type: "allowance";
+      amount: number;
+      /** How well the pets were cared for since the parents last came, 0 to 1. */
+      care: number;
+    }
+  | { type: "level"; level: number; newHabitat: boolean };
 
 /** Everything a step needs from the world. One object, reused every step. */
 export type StepContext = {
@@ -27,4 +42,6 @@ export type StepContext = {
   daylight: number;
   random: Random;
   events: WorldEvent[];
+  /** XP earned this step by good care (the world adds it up). */
+  xp: number;
 };

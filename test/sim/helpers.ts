@@ -6,7 +6,9 @@ import {
   goldfishTank,
   livingRoom,
 } from "../../src/content/habitats/presets.ts";
+import { habitatSize } from "../../src/content/habitats/sizes.ts";
 import { tankSize } from "../../src/content/habitats/tanks.ts";
+import { FOODS } from "../../src/content/shop/catalog.ts";
 import { Animal } from "../../src/sim/entities/animal.ts";
 import type { Breed } from "../../src/sim/entities/breed.ts";
 import { Cage } from "../../src/sim/habitats/cage.ts";
@@ -31,11 +33,11 @@ export function homeFor(world: World, breedId: string, gear?: Partial<TankGear>)
   const id = world.newId("h");
   switch (breed(breedId).kind) {
     case "dog":
-      return new Yard(id, backyard);
+      return new Yard(id, backyard, habitatSize("yard90"));
     case "cat":
-      return new House(id, livingRoom);
+      return new House(id, livingRoom, habitatSize("room30"));
     case "bird":
-      return new Cage(id, aviary);
+      return new Cage(id, aviary, habitatSize("cage1"));
     case "fish":
       return breedId === "betta"
         ? new Tank(id, bettaBowl, tankSize("bowl5"), { heater: true, filter: true, ...gear })
@@ -43,12 +45,18 @@ export function homeFor(world: World, breedId: string, gear?: Partial<TankGear>)
   }
 }
 
+/** Gives a world plenty of every food, so tests about care never run out. */
+export function stock(world: World): World {
+  for (const food of Object.values(FOODS)) world.inventory.add(food.id, 10000);
+  return world;
+}
+
 /** A world with one pet (or more of the same home) in a suitable habitat. */
 export function petWorld(
   breedIds: string[],
   gear?: Partial<TankGear>,
 ): { world: World; habitat: Habitat; pets: Animal[] } {
-  const world = new World(SEED);
+  const world = stock(new World(SEED));
   const habitat = world.addHabitat(homeFor(world, breedIds[0] ?? "", gear));
   const pets = breedIds.map((id, i) =>
     world.adopt(habitat, new Animal(world.newId("p"), `Pet ${i}`, breed(id), "curious")),
@@ -83,3 +91,16 @@ export function runUntil(
 
 /** Every breed id. */
 export const ALL_BREEDS = Object.keys(BREEDS);
+
+/** A good carer for every habitat: the right amount of food when hungry, a clean home. */
+export function careForAll(world: World): void {
+  for (const habitat of world.habitats) {
+    for (const pet of habitat.animals) {
+      if (pet.alive && pet.food.value < 0.5 && habitat.foodLeft === 0) {
+        world.feed(habitat.id, pet.position.x, pet.position.z);
+        world.feed(habitat.id, pet.position.x, pet.position.z);
+      }
+    }
+    if (habitat.dirt > 0.2) world.clean(habitat.id, 100);
+  }
+}

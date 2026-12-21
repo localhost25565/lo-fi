@@ -17,6 +17,30 @@ export type Feature = "water" | "indoors" | "outdoors" | "perches";
 
 export type Personality = "playful" | "shy" | "lazy" | "curious";
 
+export type Sex = "female" | "male";
+
+/** How a breed grows up. Ages in game days. */
+export type Growth = {
+  /** Age at which a baby is fully grown. */
+  adultAge: number;
+  /** Size at birth compared with an adult (0 to 1). */
+  birthSize: number;
+};
+
+/**
+ * Breeding, for species that breed in captivity in real life (no entry: it
+ * doesn't breed in the game). A pair (a female and a male, both grown up and
+ * healthy) in a home with room for the young can have babies.
+ */
+export type Breeding = {
+  /** Smallest and largest litter (or clutch, or brood) kept in the game. */
+  litter: readonly [number, number];
+  /** Chance each game day that a pair in the right conditions has young. */
+  chancePerDay: number;
+  /** Game days before the mother can have young again. */
+  restDays: number;
+};
+
 export type TraitSettings = {
   /** Needs to run about every day (dogs). `perDay`: how many times a day it needs a good run. */
   exercise?: { perDay: number };
@@ -54,6 +78,10 @@ export type Breed = {
   /** What its habitat must offer. */
   needsFeatures: readonly Feature[];
   traits: TraitSettings;
+  /** Price in the shop, in coins. */
+  price: number;
+  growth: Growth;
+  breeding?: Breeding;
   /** Real-life care notes, shown in the info panel's care guide. */
   care: readonly string[];
 };

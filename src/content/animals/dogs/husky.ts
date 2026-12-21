@@ -13,6 +13,9 @@ export const husky: Breed = {
   space: { unit: "m²", min: 30, comfortable: 50 },
   needsFeatures: [],
   traits: { exercise: { perDay: 3 } },
+  price: 260,
+  growth: { adultAge: 6, birthSize: 0.35 },
+  breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 6 },
   care: [
     "Very high energy: needs a lot of running every day.",
     "Sheds heavily, especially when its coat changes with the seasons.",

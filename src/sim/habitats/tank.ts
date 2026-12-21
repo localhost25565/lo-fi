@@ -3,18 +3,21 @@ import type { Feature, SizeUnit } from "../entities/breed.ts";
 import type { Food } from "../entities/food.ts";
 import type { Random } from "../random.ts";
 import type { Vec3 } from "../vec.ts";
-import { Habitat, type HabitatKind, type HabitatSpec, clamp } from "./habitat.ts";
+import {
+  type DecorSpec,
+  Habitat,
+  type HabitatJSON,
+  type HabitatKind,
+  type HabitatPreset,
+  type HabitatSize,
+  clamp,
+} from "./habitat.ts";
 
 /** A tank size (content/habitats/tanks.ts): real sizes in gallons and liters. */
-export type TankSize = {
-  id: string;
-  name: string;
+export type TankSize = HabitatSize & {
   gallons: number;
   liters: number;
   shape: "bowl" | "box";
-  width: number;
-  depth: number;
-  height: number;
 };
 
 export type TankGear = { heater: boolean; filter: boolean };
@@ -35,15 +38,49 @@ const SINK_SPEED = 0.03;
  * and a bigger tank dilutes it. A heater keeps tropical fish warm.
  */
 export class Tank extends Habitat {
-  readonly tankSize: TankSize;
   readonly gear: TankGear;
   /** 0 (terrarium) to 1 (aquarium). Only aquariums exist in the prototype. */
   readonly waterLevel = 1;
 
-  constructor(id: string, spec: HabitatSpec, size: TankSize, gear: TankGear) {
-    super(id, spec);
-    this.tankSize = size;
-    this.gear = gear;
+  constructor(
+    id: string,
+    preset: HabitatPreset,
+    size: TankSize,
+    gear: TankGear = { heater: false, filter: false },
+    name?: string,
+  ) {
+    super(id, preset, size, name);
+    this.gear = { ...gear };
+    this.relayOut();
+  }
+
+  get tankSize(): TankSize {
+    return this.sizeTier as TankSize;
+  }
+
+  /** Adds a heater or a filter (bought in the shop). */
+  addGear(item: keyof TankGear): void {
+    this.gear[item] = true;
+    this.relayOut();
+  }
+
+  /** The layout, plus its gear where it can be seen (a heater on the back glass, a filter in the corner). */
+  protected override relayOut(): void {
+    super.relayOut();
+    if (!this.gear) return; // the base constructor lays out before the gear is set
+    const { width, depth } = this.spec;
+    const gear: DecorSpec[] = [];
+    const scale = clamp(0.4 + 0.33 * width, 0.55, 1);
+    if (this.gear.heater) gear.push({ item: "heater", x: -width * 0.2, z: -depth * 0.28 });
+    if (this.gear.filter) gear.push({ item: "filter", x: width * 0.28, z: -depth * 0.2, scale });
+    if (gear.length > 0) this.spec = { ...this.spec, decor: [...this.spec.decor, ...gear] };
+  }
+
+  override toJSON(): HabitatJSON {
+    const json = super.toJSON();
+    if (this.gear.heater) json.heater = true;
+    if (this.gear.filter) json.filter = true;
+    return json;
   }
 
   override get kind(): HabitatKind {

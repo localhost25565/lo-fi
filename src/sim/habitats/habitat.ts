@@ -22,7 +22,40 @@ export type DecorSpec = {
 /** A perch in a cage: a bar along x, centered on (x, y, z). */
 export type Perch = { x: number; y: number; z: number; length: number };
 
-/** The shape of a habitat preset (content/habitats/…). Sizes in meters. */
+/** A habitat size (content/habitats/sizes.ts): the size in its kind's unit, and its dimensions in meters. */
+export type HabitatSize = {
+  id: string;
+  kind: HabitatKind;
+  name: string;
+  /** Floor area (m²), or gallons for tanks. */
+  size: number;
+  width: number;
+  depth: number;
+  height: number;
+  /** What upgrading to this size costs in the shop, in coins. */
+  price: number;
+};
+
+/**
+ * A habitat layout (content/habitats/presets.ts): decor and resting spot,
+ * positioned for the preset's own width, depth and height. A habitat of
+ * another size spreads the layout out to fit.
+ */
+export type HabitatPreset = {
+  id: string;
+  kind: HabitatKind;
+  name: string;
+  /** The size it's laid out for. */
+  size: string;
+  width: number;
+  depth: number;
+  height: number;
+  decor: readonly DecorSpec[];
+  rest: Vec3;
+  perches?: readonly Perch[];
+};
+
+/** A habitat's layout at its current size. Sizes in meters. */
 export type HabitatSpec = {
   name: string;
   /** Size in the kind's unit: floor area (m²), or gallons for tanks. */
@@ -46,7 +79,50 @@ export const MAX_FOOD = 16;
 export const DIRT_NOTICE = 0.3;
 export const DIRT_HARM = 0.5;
 
-export type HabitatJSON = { id: string; dirt?: number; animals: string[] };
+/** Saved form of a habitat. Its pets are saved on their own and point back to it. */
+export type HabitatJSON = {
+  id: string;
+  kind: HabitatKind;
+  preset: string;
+  size: string;
+  /** Only when it differs from the preset's name. */
+  name?: string;
+  dirt?: number;
+  /** Food on the floor: x, y, z, amount, age for each portion. */
+  food?: number[];
+  /** Where it sits on the home map (hex cell q, r). */
+  at?: [number, number];
+  heater?: boolean;
+  filter?: boolean;
+};
+
+/** Lays a preset out at a size: spreads positions to fit; things get a little bigger in bigger homes. */
+export function layOut(preset: HabitatPreset, size: HabitatSize, name: string): HabitatSpec {
+  const sx = size.width / preset.width;
+  const sy = size.height / preset.height;
+  const sz = size.depth / preset.depth;
+  const grow = Math.sqrt(Math.min(sx, sz));
+  return {
+    name,
+    size: size.size,
+    width: size.width,
+    depth: size.depth,
+    height: size.height,
+    rest: { x: preset.rest.x * sx, y: preset.rest.y * sy, z: preset.rest.z * sz },
+    decor: preset.decor.map((d) => {
+      const spec: DecorSpec = { ...d, x: d.x * sx, z: d.z * sz };
+      if (d.y !== undefined) spec.y = d.y * sy;
+      if (grow !== 1) spec.scale = (d.scale ?? 1) * grow;
+      return spec;
+    }),
+    perches: preset.perches?.map((p) => ({
+      x: p.x * sx,
+      y: p.y * sy,
+      z: p.z * sz,
+      length: p.length * sx,
+    })),
+  };
+}
 
 /**
  * A place pets live: its size, conditions (temperature, cleanliness), the pets
@@ -54,7 +130,12 @@ export type HabitatJSON = { id: string; dirt?: number; animals: string[] };
  */
 export class Habitat {
   readonly id: string;
-  readonly spec: HabitatSpec;
+  readonly preset: HabitatPreset;
+  #sizeTier: HabitatSize;
+  #name: string;
+  spec: HabitatSpec;
+  /** Where it sits on the home map. */
+  cell: { q: number; r: number } = { q: 0, r: 0 };
   readonly animals: Animal[] = [];
   /** The food pool: inactive slots are free. */
   readonly food: Food[] = [];
@@ -62,10 +143,32 @@ export class Habitat {
   dirt = 0;
   #dirtyShown = false;
 
-  constructor(id: string, spec: HabitatSpec) {
+  constructor(id: string, preset: HabitatPreset, size: HabitatSize, name = preset.name) {
+    if (preset.kind !== size.kind) throw new Error(`${preset.id} doesn't fit a ${size.kind} size`);
     this.id = id;
-    this.spec = spec;
+    this.preset = preset;
+    this.#sizeTier = size;
+    this.#name = name;
+    this.spec = layOut(preset, size, name);
     for (let i = 0; i < MAX_FOOD; i++) this.food.push(new Food());
+  }
+
+  /** Its size tier (content/habitats/sizes.ts). */
+  get sizeTier(): HabitatSize {
+    return this.#sizeTier;
+  }
+
+  /** Upgrades it to a bigger size: the layout spreads out, food and pets stay inside. */
+  resize(size: HabitatSize): void {
+    if (size.kind !== this.kind) throw new Error(`${this.name} can't become a ${size.name}`);
+    this.#sizeTier = size;
+    this.relayOut();
+    for (const food of this.food) if (food.active) this.keepFoodInside(food);
+  }
+
+  /** Works out the layout again (after a resize, or new gear). */
+  protected relayOut(): void {
+    this.spec = layOut(this.preset, this.#sizeTier, this.#name);
   }
 
   get kind(): HabitatKind {
@@ -73,7 +176,7 @@ export class Habitat {
   }
 
   get name(): string {
-    return this.spec.name;
+    return this.#name;
   }
 
   get size(): number {
@@ -103,35 +206,39 @@ export class Habitat {
     return 0;
   }
 
-  /** Whether a pet of this breed could live here, with the pets already here. */
-  canHouse(breed: Breed): HousingCheck {
+  /**
+   * Whether a pet of this breed could live here, with the pets already here.
+   * `spaceScale` is how much of an adult's space it takes (babies take less).
+   * The habitat must be at least the breed's minimum size whatever its age.
+   */
+  canHouse(breed: Breed, spaceScale = 1): HousingCheck {
     for (const feature of breed.needsFeatures) {
       if (!this.features.includes(feature)) return { ok: false, reason: "wrong-home" };
     }
     if (breed.space.unit !== this.unit) return { ok: false, reason: "wrong-unit" };
     if (this.size < breed.space.min) return { ok: false, reason: "too-small" };
-    let min = breed.space.min;
-    let comfortable = breed.space.comfortable;
+    let min = breed.space.min * spaceScale;
+    let comfortable = breed.space.comfortable * spaceScale;
     for (const animal of this.animals) {
       if (!animal.alive) continue;
-      min += animal.breed.space.min;
-      comfortable += animal.breed.space.comfortable;
+      min += animal.breed.space.min * animal.spaceScale;
+      comfortable += animal.breed.space.comfortable * animal.spaceScale;
     }
-    if (this.size < min) return { ok: false, reason: "full" };
-    return { ok: true, cramped: this.size < comfortable };
+    if (this.size < min - 1e-9) return { ok: false, reason: "full" };
+    return { ok: true, cramped: this.size < comfortable - 1e-9 };
   }
 
   /** Space for everyone living here: 1 or more is comfortable, less is cramped. */
   get spaceRatio(): number {
     let comfortable = 0;
     for (const animal of this.animals)
-      if (animal.alive) comfortable += animal.breed.space.comfortable;
+      if (animal.alive) comfortable += animal.breed.space.comfortable * animal.spaceScale;
     return comfortable > 0 ? this.size / comfortable : 1;
   }
 
   /** Adds a pet. Throws if it can't live here (it isn't offered for a habitat that's too small). */
   add(animal: Animal): void {
-    const check = this.canHouse(animal.breed);
+    const check = this.canHouse(animal.breed, animal.spaceScale);
     if (!check.ok) throw new Error(`${animal.name} can't live in ${this.name}: ${check.reason}`);
     this.animals.push(animal);
     animal.habitat = this;
@@ -271,10 +378,40 @@ export class Habitat {
     return level;
   }
 
+  /** Takes a pet out (it moves elsewhere). */
+  remove(animal: Animal): void {
+    const index = this.animals.indexOf(animal);
+    if (index >= 0) this.animals.splice(index, 1);
+    if (animal.habitat === this) animal.habitat = null;
+  }
+
   toJSON(): HabitatJSON {
-    const json: HabitatJSON = { id: this.id, animals: this.animals.map((animal) => animal.id) };
+    const json: HabitatJSON = {
+      id: this.id,
+      kind: this.kind,
+      preset: this.preset.id,
+      size: this.#sizeTier.id,
+    };
+    if (this.#name !== this.preset.name) json.name = this.#name;
     if (this.dirt !== 0) json.dirt = this.dirt;
+    const food: number[] = [];
+    for (const f of this.food) if (f.active) food.push(f.x, f.y, f.z, f.amount, f.age);
+    if (food.length > 0) json.food = food;
+    if (this.cell.q !== 0 || this.cell.r !== 0) json.at = [this.cell.q, this.cell.r];
     return json;
+  }
+
+  /** Restores the saved state onto a freshly made habitat. */
+  restore(json: HabitatJSON): void {
+    this.dirt = json.dirt ?? 0;
+    this.#dirtyShown = this.dirt > DIRT_NOTICE;
+    const food = json.food ?? [];
+    for (let i = 0, slot = 0; i + 4 < food.length && slot < this.food.length; i += 5, slot++) {
+      const f = this.food[slot] as Food;
+      f.place(food[i] ?? 0, food[i + 1] ?? 0, food[i + 2] ?? 0, food[i + 3] ?? 0);
+      f.age = food[i + 4] ?? 0;
+    }
+    this.cell = { q: json.at?.[0] ?? 0, r: json.at?.[1] ?? 0 };
   }
 }
 
