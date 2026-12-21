@@ -70,8 +70,8 @@ as a cut-away room, open at the front like a dollhouse, in the stylized low-poly
 
 1. **In-game name (IGN):** asked first, checked by the name filter (see Player safety).
 2. **Favorite pets:** the player picks the kind of pets they like (cats, dogs, birds, fish). This decides their
-   first habitat only: no pet is given. The player starts with enough money to buy a first pet of that kind in
-   the shop (amount not final).
+   first habitat and their first pet: a random breed of that kind (for example a Persian or a British Shorthair
+   for cats), picked with the seeded random.
 3. **Character customization:** the player makes their character (see Customization). Changeable any time later.
 
 ### Time
@@ -162,7 +162,7 @@ Pets are living beings, and the game shows it:
 - **Growing up:** pets age and grow (a kitten becomes a cat, fry become fish), and their needs change as they do.
 - **No death from old age (for now):** only neglect can kill a pet.
 - **Babies:** a species can breed in the game if it breeds in captivity in real life, the way it does in real
-  life (a pair, the right conditions, care for the young). Each species' data says whether it can. Babies grow up
+  life (a pair, the right conditions, care for the young). Each species' data says whether it can, so every animal added later follows the same rule. Babies grow up
   and can be kept, or traded and sold to other players. How long growing up takes: not decided.
 - **Getting better:** a sick pet recovers when the cause is fixed (cleaning its home, the right food, the right
   conditions) or with medicine and care items from the shop.
