@@ -99,6 +99,77 @@ If a test wouldn't catch a bug a player could notice, it isn't worth keeping.
 
 Tests sit next to the code they test, named `*.test.ts` (for example `src/game/economy.test.ts`).
 
+## Privacy and store release
+
+### Audience
+
+**All ages**, mainly people who like caring for animals. The stores and the law treat that as a **mixed audience**:
+made for everyone, so children will play too. Google's Families policy and US COPPA (children under 13) apply.
+
+### What the game never does
+
+- **No ads.**
+- **No location.**
+- **No personal information:** no real names, emails, phone numbers or contacts.
+- **No device fingerprinting.** Telling phone from desktop is only for a responsive layout: it happens on the device
+  (CSS media queries, screen size) and is never sent anywhere.
+- **No chat or free-text messages** between players. Gifts and trades carry no notes. This keeps player names from
+  becoming a way to contact a child.
+
+### What the game does send to its server
+
+| Data                                         | Why                                | Store form category         |
+| -------------------------------------------- | ---------------------------------- | --------------------------- |
+| In-game name (IGN)                           | Friends find each other by name    | User ID                     |
+| Login token                                  | Signs the player in                | User ID                     |
+| Game saves, tank snapshots                   | Cloud save, friends visiting tanks | App activity / user content |
+| Friends list, gifts and trades               | Multiplayer                        | App activity                |
+| Random sync ID (only with cloud save)        | Tells a player's saves apart       | Device or other IDs         |
+| Frame picture (only if the player shares it) | Shown in the tank's frame          | Photos                      |
+
+Every item here must appear in the privacy policy and in both stores' data forms. Anything added later, such as
+crash reporting, gets added here first.
+
+### Player safety
+
+- **Name filter:** names are checked against a word filter when chosen or changed. The name screen says
+  "Don't use your real name."
+- **Report:** any player can report another player's name or frame picture. Reports go to an admin page.
+- **Block:** blocking a player hides their name, tanks and picture and stops their gifts and trade offers.
+- **Contact:** a support email or page, listed in the game and on the store pages.
+
+### Frame picture (undecided)
+
+The idea being considered: players choose who sees their picture.
+
+| Setting               | Uploaded | Notes                                                                    |
+| --------------------- | -------- | ------------------------------------------------------------------------ |
+| **Only me** (default) | No       | Stays on the device. Not collected, nothing to moderate.                 |
+| **Friends**           | Yes      | Only players they added can see it.                                      |
+| **Everyone**          | Yes      | Anyone who can see their tank. Most exposure: needs report to work well. |
+
+If it's kept:
+
+- **Only me** is the default, and the only choice for players under 13 (a photo of a child is personal information
+  under COPPA). A neutral age question ("What year were you born?") at first launch decides this.
+- Anyone who isn't allowed to see a picture sees a default picture made by the game.
+- Switching back to **Only me** deletes the copy on the server.
+- Every shared picture can be reported, and an admin can remove it.
+
+The other options are keeping it device-only for everyone, or removing it.
+
+### Required before submitting to the stores
+
+- [ ] Privacy policy page (public URL), matching the table above.
+- [ ] Google Play: Data safety form, target audience (all ages) and content rating questionnaire.
+- [ ] Apple: App Privacy form and age rating questionnaire.
+- [ ] Delete account in the game (deletes the IGN, saves, friends, offers and pictures on the server), plus a web
+      page for deletion requests (Google requires one).
+- [ ] Name filter, report and block working.
+- [ ] Support contact published.
+
+This is a plan, not legal advice: check Google's and Apple's current policy pages before submitting.
+
 ## Milestones
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
@@ -109,6 +180,7 @@ Tests sit next to the code they test, named `*.test.ts` (for example `src/game/e
 
 ## Open questions
 
-- What is the game, and who is it for? (Affects store kids policies if aimed at children.)
+- What is the game? (Audience decided: all ages, see Privacy and store release.)
+- Frame picture: keep with a visibility setting, keep device-only, or remove?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
 - Saves: local only, or cloud saves too?
