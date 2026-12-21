@@ -28,10 +28,15 @@ export function approach(current: number, goal: number, rate: number, dt: number
   return current + (goal - current) * (1 - Math.exp(-rate * dt));
 }
 
-/** The bones of a skeleton by name; throws if one is missing. */
+/**
+ * The bones of a skeleton by name; throws if one is missing. Animators look
+ * their bones up once, when made, never per frame.
+ */
 export function boneMap(bones: readonly Bone[]): (name: string) => Bone {
+  const byName = new Map<string, Bone>();
+  for (const bone of bones) byName.set(bone.name, bone);
   return (name) => {
-    const bone = bones.find((b) => b.name === name);
+    const bone = byName.get(name);
     if (!bone) throw new Error(`no bone ${name}`);
     return bone;
   };

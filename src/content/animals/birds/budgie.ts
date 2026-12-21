@@ -31,10 +31,10 @@ export const budgie: Breed = {
 
 export const budgieLook: BirdLook = {
   model: "bird",
-  body: { length: 0.075, radius: 0.03 },
-  head: { radius: 0.022 },
+  body: { length: 0.08, radius: 0.023 },
+  head: { radius: 0.0175 },
   beak: { size: 0.011, color: "beakHorn", cere: "cereBlue" },
-  tail: { length: 0.085, width: 0.018 },
+  tail: { length: 0.095, width: 0.016 },
   wing: { length: 0.07 },
   colors: {
     back: "budgieGreen",

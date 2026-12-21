@@ -31,8 +31,8 @@ export const britishShorthair: Breed = {
 export const britishShorthairLook: QuadrupedLook = {
   model: "quadruped",
   body: { length: 0.3, width: 0.105, height: 0.105, elevation: 0.2, chest: 1.12 },
-  neck: { length: 0.05, lean: 0.4 },
-  head: { radius: 0.08, muzzle: 0.025, muzzleWidth: 0.62 },
+  neck: { length: 0.055, lean: 0.6 },
+  head: { radius: 0.071, muzzle: 0.022, muzzleWidth: 0.66 },
   ears: { shape: "cat", size: 0.045 },
   tail: { length: 0.26, radius: 0.03, curl: 0.1, plume: 0.008 },
   legs: { radius: 0.028 },

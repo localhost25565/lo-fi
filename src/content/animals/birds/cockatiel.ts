@@ -31,8 +31,8 @@ export const cockatiel: Breed = {
 
 export const cockatielLook: BirdLook = {
   model: "bird",
-  body: { length: 0.11, radius: 0.042 },
-  head: { radius: 0.031 },
+  body: { length: 0.12, radius: 0.034 },
+  head: { radius: 0.025 },
   beak: { size: 0.015, color: "beakGrey" },
   crest: { length: 0.06, color: "cockatielYellow" },
   tail: { length: 0.15, width: 0.026 },

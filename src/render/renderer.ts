@@ -1,4 +1,12 @@
-import { type Camera, PCFShadowMap, type Scene, SRGBColorSpace, WebGLRenderer } from "three";
+import {
+  type Camera,
+  NeutralToneMapping,
+  PCFShadowMap,
+  PCFSoftShadowMap,
+  type Scene,
+  SRGBColorSpace,
+  WebGLRenderer,
+} from "three";
 import type { QualitySettings } from "./quality.ts";
 
 /** What the dev overlay shows each frame (from `renderer.info`). */
@@ -21,8 +29,12 @@ export class GameRenderer {
       powerPreference: "high-performance",
     });
     this.#renderer.outputColorSpace = SRGBColorSpace;
+    // Soft light: a gentle tone curve rolls highlights off instead of clipping them (no extra pass).
+    this.#renderer.toneMapping = NeutralToneMapping;
+    this.#renderer.toneMappingExposure = 1.05;
     this.#renderer.shadowMap.enabled = true;
-    this.#renderer.shadowMap.type = PCFShadowMap;
+    // Softer shadow edges above low (a few more texture reads per pixel).
+    this.#renderer.shadowMap.type = quality.detail > 0 ? PCFSoftShadowMap : PCFShadowMap;
     // Redraw the shadow map only when asked (see shadowsChanged).
     this.#renderer.shadowMap.autoUpdate = false;
     this.#renderer.shadowMap.needsUpdate = true;

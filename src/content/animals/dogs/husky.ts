@@ -31,13 +31,13 @@ export const husky: Breed = {
 
 export const huskyLook: QuadrupedLook = {
   model: "quadruped",
-  body: { length: 0.56, width: 0.14, height: 0.16, elevation: 0.48, chest: 1.1 },
-  neck: { length: 0.18, lean: 0.5 },
-  head: { radius: 0.1, muzzle: 0.11, muzzleWidth: 0.5 },
+  body: { length: 0.58, width: 0.135, height: 0.16, elevation: 0.44, chest: 1.1 },
+  neck: { length: 0.12, lean: 0.75 },
+  head: { radius: 0.105, muzzle: 0.095, muzzleWidth: 0.62 },
   ears: { shape: "prick", size: 0.1 },
   tail: { length: 0.36, radius: 0.04, curl: 0.95, plume: 0.04 },
-  legs: { radius: 0.037 },
-  fluff: 0.02,
+  legs: { radius: 0.043 },
+  fluff: 0.026,
   colors: {
     back: "huskyDark",
     belly: "huskyWhite",

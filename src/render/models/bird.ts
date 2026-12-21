@@ -29,7 +29,8 @@ function layout(look: BirdLook) {
   const axis = new Vector3(0, Math.sin(TILT), Math.cos(TILT));
   const center = new Vector3(0, legs + 0.75 * r, -0.12 * L);
   const at = (u: number) => center.clone().addScaledVector(axis, u);
-  const head = at(0.5 * L).add(new Vector3(0, 0.55 * hr, 0.25 * hr));
+  // The head sits down into the shoulders: birds have short-looking necks under their feathers.
+  const head = at(0.46 * L).add(new Vector3(0, 0.3 * hr, 0.22 * hr));
   return { L, r, hr, legs, axis, center, at, head };
 }
 

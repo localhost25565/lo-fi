@@ -76,9 +76,10 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   rig.add(body, spine);
 
   for (const side of [-1, 1]) {
-    const eye = beadEye(0.15 * H, palette[c.iris], detail);
+    // Set into the head, not stuck on: only the front of the bead shows.
+    const eye = beadEye(0.115 * H, palette[c.iris], detail);
     eye.rotateY(side * 1.25);
-    eye.translate(side * 0.36 * W, 0.08 * H, 0.33 * L);
+    eye.translate(side * 0.3 * W, 0.08 * H, 0.34 * L);
     rig.add(eye, root, true);
   }
 
@@ -87,16 +88,19 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const finPaint = (t: number, out: Color) =>
     out.lerpColors(finColor, finEdge, smoothstep(0.3, 1, t));
 
-  // Tail fin: forked (goldfish) or a big flowing fan (betta).
+  // Tail fin: forked (goldfish) or a soft, drooping veil (betta), with a scalloped edge.
   const TL = look.tail.length;
   const TH = look.tail.height;
-  const tail: [number, number][] = [[0, 0.1 * H]];
-  if (look.tail.flow > 0.5) {
-    for (let k = 0; k <= 10; k++) {
-      const a = Math.PI / 2 - (Math.PI * k) / 10;
-      const x = -TL * (0.35 + 0.65 * Math.cos(a));
-      const droop = look.tail.flow * 0.3 * TL * (x / TL) ** 2;
-      tail.push([x, (TH / 2) * Math.sin(a) - droop]);
+  const flow = look.tail.flow;
+  const tail: [number, number][] = [[0, 0.12 * H]];
+  if (flow > 0.5) {
+    const n = 14;
+    for (let k = 0; k <= n; k++) {
+      const a = Math.PI / 2 - (Math.PI * k) / n;
+      const scallop = 1 - 0.06 * (k % 2);
+      const x = -TL * (0.3 + 0.7 * Math.cos(a)) * scallop;
+      const droop = flow * 0.35 * TH * (1 - Math.sin(a)) * 0.5;
+      tail.push([x, (TH / 2) * Math.sin(a) * (0.85 + 0.15 * Math.cos(a)) - droop]);
     }
   } else {
     tail.push(
@@ -107,25 +111,27 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       [-0.55 * TL, -0.45 * TH],
     );
   }
-  tail.push([0, -0.1 * H]);
+  tail.push([0, -0.12 * H]);
   const tailFin = fin(tail, thickness);
   paintVertices(tailFin, (p, out) => finPaint(-p.z / TL, out));
   tailFin.translate(0, 0, -0.5 * L);
   rig.add(tailFin, s3);
 
-  // Dorsal fin on the back, anal fin underneath; long fins trail back and droop.
-  const flow = look.tail.flow;
+  // Dorsal fin on the back, anal fin underneath: rounded, long fins trailing back.
   const placeFin = (spec: FishLook["dorsal"], up: 1 | -1) => {
     const front = 0.5 * L - spec.start * L;
+    const reach = spec.length * (1 + 0.45 * flow);
     const rear = front - spec.length;
-    const baseY = up * 0.32 * H;
-    const outline: [number, number][] = [
-      [front, baseY],
-      [front - 0.25 * spec.length, baseY + up * spec.height],
-      [rear - 0.35 * spec.length * flow, baseY + up * spec.height * (0.85 - 0.4 * flow)],
-      [rear - 0.15 * spec.length * flow, baseY + up * spec.height * 0.2],
-      [rear, baseY],
-    ];
+    const baseY = up * 0.3 * H;
+    const outline: [number, number][] = [[front, baseY]];
+    const n = 8;
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const rise = Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.85)) ** 0.6;
+      const height = spec.height * (0.55 + 0.45 * Math.sin(Math.PI * 0.5 * Math.min(1, t * 2.5)));
+      outline.push([front - t * reach, baseY + up * height * Math.max(0.15, rise)]);
+    }
+    outline.push([rear, baseY]);
     const geometry = fin(up > 0 ? outline : outline.reverse(), thickness);
     paintVertices(geometry, (p, out) => finPaint((up * (p.y - baseY)) / spec.height, out));
     rig.add(geometry, spine);

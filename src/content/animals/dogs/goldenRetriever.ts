@@ -30,13 +30,13 @@ export const goldenRetriever: Breed = {
 
 export const goldenRetrieverLook: QuadrupedLook = {
   model: "quadruped",
-  body: { length: 0.6, width: 0.15, height: 0.17, elevation: 0.5, chest: 1.15 },
-  neck: { length: 0.2, lean: 0.6 },
-  head: { radius: 0.105, muzzle: 0.13, muzzleWidth: 0.55 },
-  ears: { shape: "drop", size: 0.12 },
+  body: { length: 0.64, width: 0.14, height: 0.165, elevation: 0.46, chest: 1.15 },
+  neck: { length: 0.13, lean: 0.8 },
+  head: { radius: 0.112, muzzle: 0.11, muzzleWidth: 0.7 },
+  ears: { shape: "drop", size: 0.13 },
   tail: { length: 0.46, radius: 0.032, curl: 0.3, plume: 0.05 },
-  legs: { radius: 0.04 },
-  fluff: 0.015,
+  legs: { radius: 0.046 },
+  fluff: 0.022,
   colors: {
     back: "goldenCoat",
     belly: "goldenLight",

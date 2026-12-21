@@ -96,9 +96,9 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
 
   // A ruff of long fur at the chest for long coats.
   if (look.fluff > 0.03) {
-    const ruff = ball(w * 0.85, detail);
-    ruff.scale(1.05, 0.95, 0.7);
-    ruff.translate(0, elev + 0.15 * h, zFront - 0.05 * len);
+    const ruff = ball(w * 0.7, detail);
+    ruff.scale(1, 0.95, 0.62);
+    ruff.translate(0, elev + 0.05 * h, zFront - 0.02 * len);
     paintSolid(ruff, palette[c.belly]);
     rig.add(ruff, chest);
   }
@@ -108,7 +108,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const neckFrom = neckStart.clone().addScaledVector(dir, -0.4 * h);
   const neckGeometry = tube(
     [neckFrom, neckStart, neckEnd],
-    [0.6 * w, 0.58 * w, 0.62 * r],
+    [0.74 * w, 0.66 * w, 0.72 * r],
     radial,
     new Vector3(0, 0, -1),
   );
@@ -129,10 +129,12 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     { x: 0, y: -0.05 * r, z: 0.42 * r, rx: 0.88 * r, ry: 0.8 * r },
   ];
   if (m > 0.01) {
+    // A deep, blunt muzzle (dogs and cats are not deer): wide to the end, closed by a short cap.
     skull.push(
-      { x: 0, y: -0.3 * r, z: 0.62 * r + 0.3 * m, rx: mw, ry: 0.55 * mw },
-      { x: 0, y: -0.36 * r, z: 0.62 * r + 0.85 * m, rx: 0.78 * mw, ry: 0.48 * mw },
-      { x: 0, y: -0.34 * r, z: 0.62 * r + m + 0.06 * r, rx: 0.2 * mw, ry: 0.2 * mw },
+      { x: 0, y: -0.26 * r, z: 0.6 * r + 0.3 * m, rx: mw, ry: 0.66 * mw },
+      { x: 0, y: -0.32 * r, z: 0.6 * r + 0.8 * m, rx: 0.88 * mw, ry: 0.6 * mw },
+      { x: 0, y: -0.32 * r, z: 0.6 * r + m + 0.04 * r, rx: 0.6 * mw, ry: 0.46 * mw },
+      { x: 0, y: -0.31 * r, z: 0.6 * r + m + 0.1 * r, rx: 0.16 * mw, ry: 0.14 * mw },
     );
   } else {
     skull.push(
@@ -155,9 +157,9 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   // Nose: glossy, at the tip of the muzzle.
   const noseSize = m > 0.01 ? 0.3 * mw : 0.12 * r;
   const nose = ball(noseSize, 0);
-  nose.scale(1.2, 0.8, 0.9);
-  const noseZ = m > 0.01 ? 0.62 * r + m + 0.04 * r : 0.82 * r;
-  const noseY = m > 0.01 ? -0.34 * r + 0.32 * mw : -0.08 * r;
+  nose.scale(1.25, 0.8, 0.9);
+  const noseZ = m > 0.01 ? 0.6 * r + m + 0.06 * r : 0.82 * r;
+  const noseY = m > 0.01 ? -0.32 * r + 0.36 * mw : -0.08 * r;
   nose.translate(head.x, head.y + noseY, head.z + noseZ);
   rig.add(paintSolid(nose, palette[c.nose]), headBone, true);
 
@@ -184,18 +186,18 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     if (look.ears.shape === "drop") {
       ear = flatPart(
         [
-          [0, 0],
-          [0.42 * s, -0.12 * s],
-          [0.46 * s, -0.62 * s],
-          [0.2 * s, -1 * s],
-          [-0.12 * s, -0.75 * s],
-          [-0.1 * s, -0.1 * s],
+          [-0.25 * s, 0],
+          [0.3 * s, -0.04 * s],
+          [0.42 * s, -0.55 * s],
+          [0.22 * s, -0.95 * s],
+          [-0.08 * s, -1 * s],
+          [-0.3 * s, -0.6 * s],
         ],
-        0.12 * s,
+        0.14 * s,
       );
       ear.rotateY(Math.PI / 2);
-      ear.rotateZ(side * 0.18);
-      base = new Vector3(side * 0.78 * r, 0.5 * r, -0.2 * r);
+      ear.rotateZ(side * 0.22);
+      base = new Vector3(side * 0.74 * r, 0.52 * r, -0.12 * r);
       paintVertices(ear, (_p, out) => out.copy(back).multiplyScalar(0.92));
     } else {
       // A pointed ear with some depth: a flattened four-sided pyramid, inner color in front.
@@ -224,7 +226,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     rig.add(ear, earBone);
   }
 
-  // Legs: tapered tubes, back legs with a hock; paws at the bottom.
+  // Legs: muscled at the top, tapered below; a knee (front wrist, back hock) bends in stride.
   const legR = look.legs.radius;
   const legColor = new Color(palette[c.legs]);
   for (const [name, side, front] of [
@@ -233,46 +235,59 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     ["legBL", -1, false],
     ["legBR", 1, false],
   ] as const) {
-    const x = side * 0.5 * w;
+    const x = side * 0.52 * w;
     const zf = front ? zFront - 0.14 * len : zBack + 0.14 * len;
     const top = elev - 0.1 * h;
+    const knee = front ? elev * 0.3 : elev * 0.36;
     const points = front
       ? [
-          { x, y: top + 0.35 * h, z: zf },
-          { x, y: elev * 0.5, z: zf + 0.01 },
-          { x, y: legR * 1.4, z: zf + 0.015 },
-          { x, y: legR * 0.75, z: zf + 0.035 },
+          { x, y: top + 0.4 * h, z: zf - 0.02 * elev },
+          { x, y: elev * 0.62, z: zf + 0.01 * elev },
+          { x, y: knee, z: zf + 0.02 * elev },
+          { x, y: legR * 1.4, z: zf + 0.03 * elev },
+          { x, y: legR * 0.75, z: zf + 0.06 * elev },
         ]
       : [
-          { x, y: top + 0.35 * h, z: zf },
-          { x, y: elev * 0.55, z: zf - 0.08 * elev },
-          { x, y: elev * 0.25, z: zf - 0.05 * elev },
-          { x, y: legR * 1.4, z: zf },
-          { x, y: legR * 0.75, z: zf + 0.03 },
+          { x, y: top + 0.4 * h, z: zf + 0.04 * elev },
+          { x, y: elev * 0.62, z: zf - 0.1 * elev },
+          { x, y: knee, z: zf - 0.1 * elev },
+          { x, y: legR * 1.4, z: zf - 0.02 * elev },
+          { x, y: legR * 0.75, z: zf + 0.02 * elev },
         ];
+    const feather = look.fluff * 0.6;
     const radii = front
-      ? [legR * 1.3 + look.fluff * 0.5, legR * 1.05, legR * 0.9, legR * 1.05]
-      : [legR * 1.6 + look.fluff * 0.5, legR * 1.4, legR * 0.95, legR * 0.9, legR * 1.05];
+      ? [legR * 1.7 + feather, legR * 1.3 + feather, legR * 1.0, legR * 0.95, legR * 1.05]
+      : [legR * 2.2 + feather, legR * 1.5 + feather, legR * 0.95, legR * 0.9, legR * 1.05];
     const leg = sweep(
       smoothSections(
-        points.map((p, i) => ({ ...p, rx: radii[i] ?? 0, ry: radii[i] ?? 0 })),
+        points.map((p, i) => ({ ...p, rx: radii[i] ?? 0, ry: (radii[i] ?? 0) * 1.08 })),
         steps,
       ),
       6 + detail * 2,
       new Vector3(0, 0, 1),
     );
-    const paw = ball(legR * 1.15, 0);
-    paw.scale(1, 0.7, 1.25);
-    paw.translate(x, legR * 0.7, zf + (front ? 0.04 : 0.035));
+    const footZ = (points[4]?.z ?? zf) + 0.02 * elev;
+    const paw = ball(legR * 1.2, 0);
+    paw.scale(1.05, 0.65, 1.3);
+    paw.translate(x, legR * 0.7, footZ);
     for (const part of [leg, paw]) {
       paintVertices(part, (p, out) => {
         coat(p, other, bodyBottom, bodyTop);
         out.lerpColors(legColor, other, smoothstep(elev * 0.45, elev * 0.95, p.y));
       });
     }
-    const legBone = rig.bone(name, front ? chest : hips, x, top, zf);
-    rig.add(leg, legBone);
-    rig.add(paw, legBone);
+    const upper = rig.bone(name, front ? chest : hips, x, top, zf);
+    const kneeZ = points[2]?.z ?? zf;
+    const lower = rig.bone(`${name}2`, upper, x, knee, kneeZ);
+    const blend = 0.06 * elev;
+    rig.add(
+      leg,
+      chain("y", [
+        { at: knee + blend, bone: upper },
+        { at: knee - blend, bone: lower },
+      ]),
+    );
+    rig.add(paw, lower);
   }
 
   // Tail: a curve from the rump, hanging down or curled over the back.
@@ -345,16 +360,41 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   return rig.build();
 }
 
-/** How each kind moves: dogs wag fast, cats sway slowly. */
-type Manner = { wag: number; wagSpeed: number };
+/**
+ * How each kind moves: dogs trot (diagonal legs together) and wag fast; cats
+ * walk (one foot after another, a four-beat gait), sway their tails slowly and
+ * now and then flick the tip.
+ */
+type Manner = {
+  wag: number;
+  wagSpeed: number;
+  /** Phase offsets of the legs in a stride (FL, FR, BL, BR), as fractions of a cycle. */
+  gait: readonly [number, number, number, number];
+  /** How often the pet lowers its head to sniff about while idle (0: never). */
+  sniff: number;
+};
+
+const DOG: Manner = { wag: 0.5, wagSpeed: 9, gait: [0, 0.5, 0.5, 0], sniff: 1 };
+const CAT: Manner = { wag: 0.25, wagSpeed: 1.6, gait: [0, 0.5, 0.75, 0.25], sniff: 0.4 };
+const LEGS = ["legFL", "legFR", "legBL", "legBR"] as const;
 
 class QuadrupedAnimator implements Animator {
-  #bone: (name: string) => Bone;
   #look: QuadrupedLook;
   #manner: Manner;
   #stride: number;
   #run: number;
-  #rest = new Map<Bone, number>();
+  #rootY: number;
+  #root: Bone;
+  #chest: Bone;
+  #hips: Bone;
+  #neck: Bone;
+  #head: Bone;
+  #eyes: Bone;
+  #earL: Bone;
+  #earR: Bone;
+  #tail: [Bone, Bone, Bone];
+  #upper: Bone[];
+  #lower: Bone[];
   #walk = 0;
   #sleep = 0;
   #eat = 0;
@@ -363,18 +403,29 @@ class QuadrupedAnimator implements Animator {
   #phase = 0;
 
   constructor(bones: readonly Bone[], look: QuadrupedLook, breed: Breed) {
-    this.#bone = boneMap(bones);
+    const bone = boneMap(bones);
     this.#look = look;
-    this.#manner = breed.kind === "dog" ? { wag: 0.5, wagSpeed: 9 } : { wag: 0.25, wagSpeed: 1.6 };
-    this.#stride = look.body.elevation * 1.6;
+    this.#manner = breed.kind === "dog" ? DOG : CAT;
+    this.#stride = look.body.elevation * 1.7;
     this.#run = breed.speed.run;
-    for (const bone of bones) this.#rest.set(bone, bone.position.y);
+    this.#root = bone("root");
+    this.#rootY = this.#root.position.y;
+    this.#chest = bone("chest");
+    this.#hips = bone("hips");
+    this.#neck = bone("neck");
+    this.#head = bone("head");
+    this.#eyes = bone("eyes");
+    this.#earL = bone("earL");
+    this.#earR = bone("earR");
+    this.#tail = [bone("tail0"), bone("tail1"), bone("tail2")];
+    this.#upper = LEGS.map((name) => bone(name));
+    this.#lower = LEGS.map((name) => bone(`${name}2`));
   }
 
   update(p: PoseInput): void {
     const { dt, time, seed } = p;
-    const bone = this.#bone;
     const elev = this.#look.body.elevation;
+    const manner = this.#manner;
     const moving = p.action === "move" ? Math.min(1, p.speed / Math.max(0.05, this.#run * 0.3)) : 0;
     const dead = p.state === "dead";
     this.#walk = approach(this.#walk, moving, 8, dt);
@@ -384,57 +435,91 @@ class QuadrupedAnimator implements Animator {
     this.#dead = approach(this.#dead, dead ? 1 : 0, 1, dt);
     const awake = 1 - this.#sleep;
     const alive = 1 - this.#dead;
+    const walk = this.#walk * awake;
 
-    // Gait: diagonal legs together (a trot), faster with speed.
-    this.#phase += (dt * p.speed * Math.PI * 2) / this.#stride;
-    const swing =
-      Math.sin(this.#phase) * (0.35 + 0.25 * Math.min(1, p.speed / this.#run)) * this.#walk * awake;
+    // Gait: each leg swings on its own timing; the knee lifts the foot as the leg swings forward.
+    const fast = Math.min(1, p.speed / this.#run);
+    this.#phase += (dt * p.speed * Math.PI * 2) / (this.#stride * (1 + 0.6 * fast));
+    const reach = 0.32 + 0.22 * fast;
     const fold = -1.35 * this.#sleep;
-    bone("legFL").rotation.x = swing + fold;
-    bone("legBR").rotation.x = swing + fold * 0.9;
-    bone("legFR").rotation.x = -swing + fold;
-    bone("legBL").rotation.x = -swing + fold * 0.9;
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2;
+      const a = this.#phase + (manner.gait[i] ?? 0) * Math.PI * 2;
+      const swing = Math.sin(a) * reach * walk;
+      // Moving forward while sin(a) falls: that's when the foot is in the air.
+      const lift = Math.max(0, -Math.cos(a)) * walk * (0.5 + 0.4 * fast);
+      const upper = this.#upper[i] as Bone;
+      const lower = this.#lower[i] as Bone;
+      upper.rotation.x = swing + (front ? fold : fold * 0.9) - (front ? 0 : lift * 0.35);
+      // Front wrists fold back; back hocks fold forward, then the foot follows.
+      lower.rotation.x = front ? lift * 1.1 : -lift * 0.2 + lift * 0.9;
+      if (this.#sleep > 0.01) lower.rotation.x += (front ? 0.2 : 0.9) * this.#sleep;
+    }
 
-    // Body: a little bob in stride, breathing, lowered to the ground lying down.
-    const root = bone("root");
-    const breathe = Math.sin(time * (2 + this.#sick) + seed) * 0.012 * alive;
+    // Body: bobs twice a stride and rolls a little with it; breathes; shifts its weight when idle.
+    const root = this.#root;
+    const breathe = Math.sin(time * (2 + this.#sick) + seed) * 0.014 * alive;
     const lying = (elev - (this.#look.body.height + this.#look.fluff) * 1.05) * this.#sleep;
+    const idle = awake * (1 - this.#walk) * alive;
     root.position.y =
-      (this.#rest.get(root) ?? elev) +
-      Math.abs(Math.sin(this.#phase)) * 0.025 * elev * this.#walk -
+      this.#rootY +
+      Math.abs(Math.cos(this.#phase)) * 0.03 * elev * walk -
+      0.012 * elev * walk -
       lying;
-    root.rotation.z = 1.25 * this.#dead;
-    bone("chest").scale.setScalar(1 + breathe);
+    root.rotation.z =
+      1.25 * this.#dead +
+      Math.sin(this.#phase) * 0.03 * walk +
+      Math.sin(time * 0.31 + seed) * 0.02 * idle;
+    this.#hips.rotation.y = Math.sin(this.#phase) * 0.06 * walk;
+    this.#chest.scale.setScalar(1 + breathe);
 
-    // Head: looks around when idle, down to eat, low when sick or asleep.
-    const look =
+    // Head: looks around when idle (and now and then sniffs the floor), down to eat,
+    // low when sick or asleep, nods a little in stride.
+    const sniffing =
+      manner.sniff *
+      smoothstep(0.86, 0.97, Math.sin(time * 0.21 + seed * 2.3)) *
+      idle *
+      (1 - this.#eat);
+    const glance =
       (Math.sin(time * 0.37 + seed * 3) + Math.sin(time * 0.23 + seed)) *
       0.3 *
       awake *
       (1 - this.#eat) *
+      (1 - sniffing) *
       alive;
-    bone("neck").rotation.x =
-      0.95 * this.#eat + 0.55 * this.#sleep + 0.4 * this.#sick * awake - 0.1 * this.#walk;
-    bone("head").rotation.y = look;
-    bone("head").rotation.x = Math.sin(time * 9) * 0.08 * this.#eat + 0.25 * this.#sleep;
+    this.#neck.rotation.x =
+      0.95 * this.#eat +
+      0.75 * sniffing +
+      0.55 * this.#sleep +
+      0.4 * this.#sick * awake -
+      0.1 * walk +
+      Math.cos(this.#phase * 2) * 0.04 * walk;
+    this.#head.rotation.y = glance;
+    this.#head.rotation.z = Math.sin(time * 0.5 + seed * 7) * 0.08 * idle * (1 - sniffing);
+    this.#head.rotation.x =
+      Math.sin(time * 9) * 0.08 * this.#eat +
+      Math.sin(time * 11) * 0.05 * sniffing +
+      0.25 * this.#sleep;
 
-    // Ears twitch now and then.
+    // Ears twitch now and then, and lie back a little when unwell.
     const twitch = Math.max(0, Math.sin(time * 0.9 + seed * 5) - 0.95) * 6;
-    bone("earL").rotation.z = -twitch * 0.2 * alive;
-    bone("earR").rotation.z = twitch * 0.15 * alive;
+    this.#earL.rotation.z = (-twitch * 0.2 - 0.25 * this.#sick) * alive;
+    this.#earR.rotation.z = (twitch * 0.15 + 0.25 * this.#sick) * alive;
 
-    // Tail: wags (a happy dog) or sways (a cat); hangs low when unwell.
+    // Tail: wags (a happy dog) or sways (a cat, with a flick of the tip); hangs low when unwell.
     const mood = (1 - this.#sick) * awake * alive;
-    const wag =
-      Math.sin(time * this.#manner.wagSpeed + seed) * this.#manner.wag * (0.3 + 0.7 * mood);
-    bone("tail0").rotation.y = wag * alive;
-    bone("tail1").rotation.y = wag * 0.6 * alive;
-    bone("tail0").rotation.x = 0.5 * this.#sick + 0.3 * this.#sleep;
-    bone("tail2").rotation.y = 0.6 * this.#sleep;
+    const wag = Math.sin(time * manner.wagSpeed + seed) * manner.wag * (0.3 + 0.7 * mood);
+    const [tail0, tail1, tail2] = this.#tail;
+    tail0.rotation.y = wag * alive;
+    tail1.rotation.y = Math.sin(time * manner.wagSpeed + seed - 0.8) * manner.wag * 0.7 * alive;
+    tail0.rotation.x = 0.5 * this.#sick + 0.3 * this.#sleep - 0.1 * walk;
+    tail2.rotation.y =
+      0.6 * this.#sleep +
+      Math.sin(time * manner.wagSpeed * 2.2 + seed) * 0.25 * mood * (manner === CAT ? 1 : 0);
 
     // Eyes: blink, half shut when sick, shut asleep.
     const open = Math.min(blink(time, seed), 1 - 0.45 * this.#sick) * (1 - 0.9 * this.#sleep);
-    bone("eyes").scale.y = Math.max(0.08, open);
+    this.#eyes.scale.y = Math.max(0.08, open);
   }
 }
 
