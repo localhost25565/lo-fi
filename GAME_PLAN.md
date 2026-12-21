@@ -9,8 +9,8 @@ pet's needs, behavior and problems work the way they do in real life. It is a ne
 earlier game: it may have some of the same kinds of features, but it is a fresh codebase with its own setup, and
 no code is copied from the earlier game.
 
-**Pets:** cats, dogs, birds and goats, and fish in tanks, with room to add more kinds later. Each kind lives in a
-home that suits it (a house, a cage or aviary, a yard or barn, a fish tank).
+**Pets:** cats, dogs, birds and goats, and fish in tanks, with room to add more kinds later (such as chickens and
+snakes) and plants. Each lives in a habitat that suits it (see Habitats and decorating).
 
 ### Pillars
 
@@ -59,6 +59,37 @@ A young kid or a teen (not decided). Their parents pay the allowance (see Money)
 Players earn an **allowance from their parents for taking good care of their pets**. Healthy, happy pets and clean
 homes earn more; neglect earns less. Money buys new pets, food, care items and things for the pets' homes in the
 shop.
+
+### Habitats and decorating
+
+Inspired by house-decorating games: every home can be customized, and pets use what the player places.
+
+| Habitat       | Surfaces                                        | Things to place                                                            |
+| ------------- | ----------------------------------------------- | -------------------------------------------------------------------------- |
+| House         | wallpaper, flooring                             | furniture, beds, cat trees, scratching posts, toys, litter box, food bowls |
+| Yard / coop   | grass, paths, fences                            | coop, dog house, nesting boxes, feeders                                    |
+| Cage / aviary | cage style, floor lining                        | perches, swings, ladders, chew toys, bowls                                 |
+| Tank          | background, substrate (sand, gravel), its shape | rocks, driftwood, caves, live plants, heater, filter, heat lamp            |
+
+**Tank** covers every glass enclosure. Its water level decides what it is: all water is an aquarium, part water
+and part land is a paludarium, no water is a terrarium (all are kinds of vivarium). The kind comes from how the
+player sets it up, never from a list, and the game can show the real name ("Tank (paludarium)") to teach it.
+
+**Items offer needs.** Each item lists what it's good for (a scratching post offers scratching to cats, a cave
+offers hiding to fish). A pet picks the item that best meets its most urgent need. A pet missing something it
+needs shows it, which teaches the player what to buy.
+
+**Placement** is set per item:
+
+- **Grid:** big or structural things (furniture, beds, cat trees, litter boxes, coops, wall items, tank gear);
+  snaps to cells, turns in 90° steps.
+- **Free:** natural or small things (rocks, driftwood, plants, moss, small toys, shaping the tank's sand and
+  land); any position and angle, with a little pull toward nearby surfaces so it's easy to set down on touch.
+- Both: items can't overlap, and only go where they suit (the right habitat, zone and surface).
+
+**Physics and interactions** for some items: a ball rolls and the dog chases it, a feather toy dangles for the
+cat, a swing rocks when the bird lands, a log floats, bubbles rise, plants sway in the current. Players can tap,
+flick, drag and push items. Most items stay still and cost nothing.
 
 ### Life and death
 
@@ -137,6 +168,7 @@ Each one adds its data to What the game sends to its server, and comes with repo
 | Formatting                   | **`bun fmt`**                         | Built into Bun. No Prettier.                                                                         |
 | Testing                      | **`bun test`**                        | Built into Bun. Deterministic tests of core logic only (see Testing).                                |
 | Online server                | **`Bun.serve`** with **WebSockets**   | Built into Bun. HTTP for requests, a WebSocket for live updates (see Online).                        |
+| Physics                      | **Our own code**                      | In `sim/physics/`; deterministic, simple shapes (see Physics).                                       |
 
 No extra tools for linting, formatting or testing: Bun covers all three. Settings live in `bunfig.toml`
 (`bun lint --init` and `bun fmt --init` add the sections).
@@ -193,6 +225,149 @@ Not allowed: `enum`, `namespace`, constructor parameter properties (`constructor
 
 `bunx tsc --noEmit` is the type check; it never produces output files.
 
+## Codebase
+
+A fresh codebase, written in an **object-oriented** style with plain JavaScript classes, built to grow: new
+animals, plants, items and habitats are mostly data.
+
+### Folder layout
+
+```
+lo-fi/
+├── GAME_PLAN.md
+├── package.json            scripts: dev, build, typecheck, lint, fmt, test, server
+├── bunfig.toml             bun lint / bun fmt settings
+├── tsconfig.json           types only (erasableSyntaxOnly)
+├── index.html              entry page (bun --hot ./index.html)
+├── scripts/
+│   └── build.ts            Bun.build + PWA manifest, icons, service worker
+│
+├── src/                    the game (runs in the browser)
+│   ├── main.ts             starts everything, runs the frame loop
+│   ├── sim/                GAME RULES: pure logic, no three.js, no DOM, no network
+│   │   ├── world.ts        the whole game: step(dt) updates everything
+│   │   ├── clock.ts        day/night, game time
+│   │   ├── random.ts       seeded random (never Math.random)
+│   │   ├── living/         LivingThing, Animal, Plant, Need
+│   │   ├── traits/         Trait and each trait (Exercise, Company, ColdBlooded…)
+│   │   ├── habitats/       Habitat, House, Yard, Cage, Tank
+│   │   ├── build/          Layout, Surface, Item, Decor, Interactable, placement rules
+│   │   ├── physics/        PhysicsWorld, Body (our own; see Physics)
+│   │   ├── care.ts         player actions: feed, clean, groom, play…
+│   │   └── economy.ts      allowance, wallet, shop
+│   ├── content/            DATA ONLY: no logic
+│   │   ├── animals/        dogs/, cats/, birds/, fish/ (one file per breed)
+│   │   ├── plants/
+│   │   ├── items/          decor, toys, gear
+│   │   └── surfaces/       wallpaper, flooring, substrates, backgrounds
+│   ├── save/               save format, version migrations, on-device storage
+│   ├── render/             THREE.JS ONLY: draws the sim's state, never changes it
+│   │   ├── scene.ts, camera.ts
+│   │   ├── quality.ts      graphics settings (low must hold 60 fps)
+│   │   └── views/          LivingThingView, AnimalView, PlantView, HabitatView, ItemView…
+│   ├── ui/                 mobile-first screens: HUD, shop, build mode, pet panel, first launch, settings
+│   ├── input/              touch first, plus mouse and keyboard → actions
+│   ├── audio/
+│   ├── net/                online client: http.ts, socket.ts (reconnects quietly)
+│   └── pwa/                service worker (offline play)
+│
+├── shared/                 used by both the game and the server
+│   ├── protocol.ts         message types for HTTP and WebSocket
+│   └── nameFilter.ts       runs on the device; the server runs it again
+│
+├── server/                 online server (Bun.serve)
+│   ├── index.ts            HTTP + WebSocket
+│   ├── players.ts          sign up, sign in (token), rename, find a player, delete account
+│   ├── friends.ts
+│   ├── trades.ts           the server decides every trade and sale
+│   ├── safety.ts           report and block
+│   └── db.ts
+│
+└── test/                   every test, mirroring the folders above
+    ├── sim/                living things, traits, care, economy, placement, physics
+    ├── save/               old saves still load
+    ├── shared/             name filter
+    └── server/             players, trades
+```
+
+### How data flows each frame
+
+```
+ touch / mouse / keys
+        │
+     input/  ── action (e.g. "feed betta") ──▶  sim/  world.step(dt)
+                                                  │
+                                    new state ────┼──────────────┐
+                                                  ▼              ▼
+                                            render/ (3D)     ui/ (screens)
+                                                  │
+                                    save/ ◀───────┘ (saved on the device)
+
+ net/  ◀── WebSocket / HTTP ──▶  server/   (online only; the game works without it)
+```
+
+### Rules
+
+- **`sim/` imports nothing** from `render/`, `ui/`, `net/` or the browser. Time and randomness are passed in.
+- **`render/` and `ui/` only read state.** Every change goes through an action into `sim/`.
+- **`content/` is data only.** Breeds, plants, items and surfaces are plain objects, not classes.
+- **Plain JavaScript classes:** `#private` fields (real JavaScript), not TypeScript's `private`; no constructor
+  parameter properties.
+- **Saving:** every `sim/` class has `toJSON()` and `fromJSON()`.
+
+### Main classes
+
+```
+LivingThing (base)        health, age, needs, alive → struggling → dead
+├── Animal                eats, behaves, trusts the player, built from traits
+└── Plant                 grows, needs light and water, wilts
+
+Need                      one need (hunger, cleanliness, exercise…): rises, falls, harms health when ignored
+
+Trait (base)              small classes an animal is built from
+├── Exercise, Grooming, Company, Shedding, LitterTrained
+├── Aquatic               depends on water quality
+├── ColdBlooded           needs a warm and a cool side (future: snakes)
+└── LaysEggs              (future: chickens)
+
+Habitat (base)            conditions (temperature, humidity, light, cleanliness), layout, living things
+├── House, Yard, Cage
+└── Tank                  water level (0% terrarium … 100% aquarium), zones (underwater, shore, land), gear
+
+Layout                    what's placed where in a habitat
+├── Surface               wallpaper, flooring, background, substrate
+└── Item (base)           anything placed: footprint, price, look, grid or free placement
+    ├── Decor             looks only
+    └── Interactable      offers needs to pets; may have a physics Body
+
+PhysicsWorld              fixed time step, gravity, collisions, water (buoyancy, drag, current)
+└── Body                  static, dynamic (falls, rolls), hinged (swings), floating
+```
+
+Animals and items say what they need, not which habitat: a betta needs deep warm water, a frog needs shallow
+water, land and high humidity. An animal can live in any habitat that meets its needs.
+
+### How it grows
+
+| Adding                                      | What you write                     |
+| ------------------------------------------- | ---------------------------------- |
+| A new breed (a Beagle)                      | 1 data file + its model            |
+| A new animal using existing traits (a goat) | 1 data file + its model            |
+| An animal with something new (a snake)      | the new trait class + data + model |
+| A new plant                                 | 1 data file + its model            |
+| A new item or surface                       | 1 data file + its model            |
+| A new kind of habitat                       | a `Habitat` subclass + its view    |
+
+### Physics
+
+**Our own code**, not a library: small, fully deterministic, and enough for rolling, bouncing, swinging,
+floating, bubbles and currents.
+
+- A fixed time step, so the same inputs always give the same result (and tests stay deterministic).
+- Only some items have a body; bodies that stop moving go to sleep and cost nothing.
+- Simple collision shapes only (spheres, boxes, capsules), whatever the model looks like.
+- If many objects ever need to stack and tumble, Rapier's deterministic build is the library to reach for.
+
 ## Testing
 
 ### Every test is deterministic
@@ -217,7 +392,8 @@ Test the logic that would break the game, or a player's progress, if it were wro
 - The core simulation and game rules (the game loop's state updates).
 - The economy: prices, rewards, balances.
 - Saving and loading, including migrating saves from older versions.
-- Any pure math the game relies on (collision, movement, procedural generation from a seed).
+- Any pure math the game relies on (physics, placement, procedural generation from a seed).
+- The online server's rules: accounts, trades and sales, the name filter.
 
 Don't test:
 
@@ -231,7 +407,8 @@ If a test wouldn't catch a bug a player could notice, it isn't worth keeping.
 
 ### Layout
 
-Tests sit next to the code they test, named `*.test.ts` (for example `src/game/economy.test.ts`).
+All tests live in the `test/` folder, mirroring the source folders and named `*.test.ts` (for example
+`test/sim/economy.test.ts`). No test files sit next to the code.
 
 ## Privacy and store release
 
@@ -264,7 +441,8 @@ appear in the privacy policy and in both stores' data forms.
 
 ### Player safety
 
-- **Name filter:** names are checked against a word filter when chosen or changed. The name screen says
+- **Name filter:** names are checked on the device against a word filter when chosen or changed, so it works
+  offline. The server runs the same filter (`shared/nameFilter.ts`) once more before a name goes online. The name screen says
   "Don't use your real name."
 - **Report:** any player can report another player's name, or anything else other players can see. Reports go to an
   admin page.
