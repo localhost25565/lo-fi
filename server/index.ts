@@ -37,7 +37,8 @@ const server = Bun.serve<SocketData>({
 console.log(`lo-fi server listening on ${server.url}`);
 
 async function stop(): Promise<void> {
-  await server.stop();
+  // Closes open connections too: games reconnect quietly when the server is back.
+  await server.stop(true);
   await sql.close();
   process.exit(0);
 }

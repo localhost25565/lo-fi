@@ -27,6 +27,8 @@ export type SaveV2 = { v: 2 } & Omit<WorldJSON, "habitats"> & {
  * in it (toys and decor, tank gear included, a ball's motion while it rolls)
  * and surfaces other than the defaults; tanks save their water chemistry.
  * A tank's `heater` and `filter` flags became placed items.
+ * Since the online phase it may also hold `received`, the trades already
+ * received (optional, so older version 3 saves load as they are).
  */
 export type SaveV3 = { v: 3 } & WorldJSON;
 

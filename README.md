@@ -13,6 +13,7 @@ bun run dev          # dev server with hot reload (bun --hot ./index.html)
 bun run gallery      # dev-only model gallery: every animal and its animations
 bun run build        # production build into dist/ (add --dev to keep the dev overlay)
 bun run preview      # serve dist/ locally (PORT, default 4173)
+bun run server       # the online server (needs Postgres; see "Online" below)
 
 bun run typecheck    # bunx tsc --noEmit
 bun lint             # find problems (bun lint --fix to fix them)
@@ -21,7 +22,7 @@ bun test             # run the tests (bun test --randomize to shuffle their orde
 ```
 
 CI (`.github/workflows/ci.yml`) runs the type check, lint, format check, tests and build on every
-push and pull request.
+push and pull request, with a Postgres service for the server tests.
 
 ## Playing
 
@@ -95,6 +96,96 @@ tricks, and no pet can leave its home or walk through furniture.
   sound, reduce motion and the joystick side are saved apart, per device. Nothing happens
   while the game is closed.
 
+## Online
+
+Online features are extras: the whole game plays with no connection, and the online parts
+(the **Friends** button on the home map, the online account in Settings) appear only once the
+game reaches its server. If the server goes away, the game carries on and quietly looks again.
+
+- **Going online** is the player's choice (Friends, then **Go online**). It makes an account with
+  nothing but the in-game name: no email, no real name, no password. A random login token is
+  kept on the device (localStorage, never in the save); the server stores only its hash.
+- **Friends:** each player has a friend code (`K7M2-QX9P`). Add a friend by code; they accept or
+  decline. Friends see each other online, and can **visit** each other's homes, read only: the
+  habitats and pets from the friend's cloud save, names checked again, nothing else (no coins,
+  supplies or levels). Remove a friend any time.
+- **Trading and selling,** only between friends and only through the server, with no chat: an
+  offer gives pets, supplies (food, medicine, toys and decor not placed) and coins, and may ask
+  for the friend's pets and coins (a sale asks for coins; a gift asks for nothing). Rules in
+  `src/sim/trade.ts`, used by both the game and the server:
+  - **The server decides.** What's offered leaves the game at once and the server holds it; the
+    save without it is written in the same database transaction. Accepting gives exactly what
+    was asked (checked), and each pet changes owner by changing its one row. Declining or taking
+    an offer back returns it. Each side is received once, together with the save that has it in
+    it. So nothing is copied or lost, even across two devices or when an answer is lost.
+  - **Care can't be bought or dumped:** sick, dying or dead pets can't be traded, nor one out on
+    a walk; a pet arrives exactly as it left (hungry or full, with its health, age and needs).
+    Levels and XP never trade; surfaces are owned for good.
+  - **Names:** pet names go through the name filter again on the server.
+  - A pet arrives in a home with room for it; until there is one, it waits (Friends says so).
+  - Limits per side: 3 pets, 8 kinds of item (up to 99 each), 100,000 coins; 10 open offers.
+- **Cloud saves:** the save on the device stays the source of truth offline; when online, the
+  game sends it up and takes newer ones down (on start, every minute and after trades). Every
+  cloud save has a version, and a write must name the version it builds on. **The rule for
+  conflicts** (both this device and the cloud changed): a trade always wins (if the cloud save
+  holds a trade this device hasn't seen, the cloud's game is kept, so nothing is doubled), else
+  the game played longer (more game time) wins, the cloud on a tie (`shared/sync.ts`). Taking the
+  cloud's game restarts the game with it, and says so.
+- **Another device:** Settings, Online account, **Play on another device** shows a code that
+  works once for 10 minutes; type it under Friends on the other device. That device's game is
+  replaced by the online one (after asking).
+- **Player safety:** block (ends the friendship, drops requests, calls off pending trades and
+  stops anything they could send; a blocked player's view of your code is "not found"), and
+  report a player's name, a pet's name, their home, a trade or something else (a reason, no
+  free text). Reports go to the admin page.
+- **Delete online account** (Settings, Online account, or the account button under Friends)
+  deletes everything the server holds for the player: account, tokens, cloud save, friends,
+  requests, blocks, reports by or about them and their side of trades. Offers made to them go
+  back to whoever made them. The game on the device stays.
+
+What the game sends to its server, once the player goes online: the in-game name, the login
+token, pet names, and the saved game (for cloud saves and for friends' visits), plus friend
+requests, trades and reports as the player makes them.
+
+### Running the server locally
+
+The server is a plain Bun program (`server/index.ts`): `Bun.serve` for HTTP and the WebSocket
+(`/live`), standard Postgres through Bun's built-in SQL client, settings from environment
+variables only, logs to standard output. It applies its migrations (`server/migrations/`) on
+start.
+
+```bash
+# Postgres (any recent version), for example on Debian or Ubuntu:
+sudo apt-get install -y postgresql && sudo service postgresql start
+sudo -u postgres psql -c "CREATE USER lofi WITH PASSWORD 'lofi' CREATEDB;"
+sudo -u postgres createdb -O lofi lofi        # for the server
+sudo -u postgres createdb -O lofi lofi_test   # for the server tests
+
+DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi bun run server
+```
+
+| Variable       | Meaning                                                                | Default |
+| -------------- | ---------------------------------------------------------------------- | ------- |
+| `DATABASE_URL` | Postgres connection URL (required)                                     |         |
+| `PORT`         | Port to listen on                                                      | `8787`  |
+| `CORS_ORIGIN`  | Web origin allowed to call the server (tokens, never cookies)          | `*`     |
+| `ADMIN_TOKEN`  | Password for the reports page at `/admin` (basic auth); unset: no page |         |
+
+`GET /health` answers for any host's health checks. The messages between game and server are
+in `shared/protocol.ts`.
+
+**Pointing the game at a server:** a dev build (`bun run dev`) uses `http://localhost:8787`, or
+`?server=<url>` (remembered on the device). A production build takes `LOFI_SERVER` at build
+time: `LOFI_SERVER=https://example.org bun run build`. Without it, the build has no online
+features at all.
+
+**Server tests** (`test/server/`) run against Postgres when `DATABASE_URL` is set and are skipped
+otherwise:
+
+```bash
+DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi_test bun test
+```
+
 ## Dev tools
 
 - **Graphics setting:** `?quality=low`, `?quality=medium` or `?quality=high` in the URL. Without it,
@@ -116,3 +207,6 @@ tricks, and no pet can leave its home or walk through furniture.
 
 `dist/` is plain static files: any static host can serve it. It is an installable web app with a
 service worker that precaches every file, so the game works offline after the first visit.
+
+The online server runs anywhere Bun runs, with any Postgres: set the environment variables above
+and run `bun server/index.ts`. It needs a host that keeps it running (WebSockets are long-lived).

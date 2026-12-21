@@ -12,6 +12,8 @@ export interface Panel {
   click(target: HTMLElement): boolean;
   /** A form inside the panel was submitted. */
   submit?(form: HTMLFormElement): void;
+  /** The sheet was just opened (to start from its first view). */
+  opened?(): void;
 }
 
 export function escape(text: string): string {

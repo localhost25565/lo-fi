@@ -1952,3 +1952,190 @@ body.controlling .build-tray {
     display: none;
   }
 }
+
+/* ---------- Online: friends, trades, visiting ---------- */
+
+/* Offers and friend requests waiting: a count on Friends (a number, not color alone). */
+.friends-button[data-badge]:not([data-badge=""])::after {
+  content: attr(data-badge);
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.friend-code {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+}
+
+.friend-code span,
+.friend-code small {
+  color: var(--label-2);
+  font-size: 13px;
+}
+
+.friend-code strong {
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+/* Online or not: a filled or hollow dot and a word. */
+.presence {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--label-2);
+  vertical-align: middle;
+}
+
+.presence[data-online="true"] {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.trade-card {
+  flex-wrap: wrap;
+}
+
+.trade-card .card-text {
+  flex-basis: 60%;
+}
+
+.trade-card .card-actions {
+  flex-basis: 100%;
+}
+
+.secondary.small {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.card.pick {
+  cursor: pointer;
+}
+
+.card.pick.off {
+  opacity: 0.5;
+}
+
+.card.pick input[type="checkbox"] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.sheet input.count {
+  flex: none;
+  width: 88px;
+  text-align: right;
+}
+
+.sub-head {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.offer .primary {
+  margin-top: 16px;
+}
+
+/* Visiting a friend's home: only the visit bar; none of the player's own controls. */
+.visiting .hud,
+.visiting .signs {
+  display: none;
+}
+
+.visit-bar {
+  box-sizing: border-box;
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: 50%;
+  z-index: 5;
+  width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--material);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.12);
+  color: var(--label);
+}
+
+.visit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.visit-head strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 17px;
+}
+
+.visit-head strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visit-bar .chips {
+  margin-top: 8px;
+}
+
+.visit-bar .choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Friends lives on the home map: inside a habitat the bar keeps its tools. */
+.hud[data-mode="habitat"] .friends-button {
+  display: none;
+}
+
+/* Cards that aren't buttons (offers, picks) size like the buttons do. */
+li.card,
+label.card {
+  box-sizing: border-box;
+}

@@ -3,7 +3,7 @@ import type { QualityLevel } from "../render/quality.ts";
 import type { Settings } from "../save/settings.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
-import { LAUNCH_TEXT, NAME_TEXT, TEXT } from "./text.ts";
+import { LAUNCH_TEXT, NAME_TEXT, ONLINE_TEXT, TEXT } from "./text.ts";
 
 export type SettingsContext = {
   settings(): Settings;
@@ -18,6 +18,10 @@ export type SettingsContext = {
   editCharacter(): void;
   /** Starts the tour again. */
   replayTour(): void;
+  /** Whether the game's server can be reached (the online account shows only then). */
+  onlineAvailable(): boolean;
+  /** Opens the online account (link a device, blocked players, delete account). */
+  onlineAccount(): void;
 };
 
 function segmented<T extends string>(
@@ -43,7 +47,7 @@ export class SettingsPanel implements Panel {
   }
 
   signature(): string {
-    return `${JSON.stringify(this.#ctx.settings())}:${this.#ctx.playerName()}:${this.#nameError}`;
+    return `${JSON.stringify(this.#ctx.settings())}:${this.#ctx.playerName()}:${this.#nameError}:${this.#ctx.onlineAvailable()}`;
   }
 
   render(): string {
@@ -66,6 +70,13 @@ export class SettingsPanel implements Panel {
       <button type="button" class="card" data-action="replay-tour">
         <span class="card-icon">${icon("rotateCcw")}</span>
         <span class="card-text"><strong>${LAUNCH_TEXT.replayTour}</strong></span>${icon("chevronRight")}</button>
+      ${
+        this.#ctx.onlineAvailable()
+          ? `<button type="button" class="card" data-action="online-account">
+        <span class="card-icon">${icon("users")}</span>
+        <span class="card-text"><strong>${ONLINE_TEXT.account}</strong></span>${icon("chevronRight")}</button>`
+          : ""
+      }
       <h3>${TEXT.graphics}</h3>
       ${segmented("set-graphics", s.graphics ?? "auto", [
         ["auto", TEXT.auto],
@@ -119,6 +130,9 @@ export class SettingsPanel implements Panel {
         return true;
       case "replay-tour":
         this.#ctx.replayTour();
+        return true;
+      case "online-account":
+        this.#ctx.onlineAccount();
         return true;
       case "start-over":
         if (confirm(TEXT.startOverConfirm)) this.#ctx.startOver();

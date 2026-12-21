@@ -14,7 +14,7 @@ export type TourSignal =
   | "controlled"
   | "released"
   | `tool:${TourTool}`
-  | `sheet:${"pets" | "pet" | "shop" | "settings" | "add" | "none"}`;
+  | `sheet:${"pets" | "pet" | "shop" | "settings" | "friends" | "add" | "none"}`;
 
 export type TourHost = {
   player: Player;

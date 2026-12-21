@@ -22,11 +22,16 @@ import type { ControlOverlay } from "./ui/control.ts";
 import type { FirstLaunch, LaunchHost } from "./ui/firstLaunch.ts";
 import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
+import type { PlayerRef } from "../shared/protocol.ts";
+import { hasDeviceAccount } from "./net/device.ts";
+import type { Online, OnlineEvent } from "./net/online.ts";
+import type { FriendsPanel } from "./ui/friendsPanel.ts";
+import type { VisitBar } from "./ui/visit.ts";
 import { Hud, type Sheet, type Tool } from "./ui/hud.ts";
 import { MapLabels } from "./ui/mapLabels.ts";
 import type { Panel } from "./ui/panel.ts";
 import { SignLayer } from "./ui/signs.ts";
-import { FAIL_TEXT, TEXT } from "./ui/text.ts";
+import { FAIL_TEXT, ONLINE_TEXT, TEXT } from "./ui/text.ts";
 
 const DEV = process.env.NODE_ENV !== "production";
 /** Real seconds between automatic saves while playing (it also saves on hide, close and purchases). */
@@ -35,10 +40,31 @@ const AUTOSAVE_SECONDS = 20;
 const FLY_MS = 380;
 /** How many free cells the map offers when a new habitat is ready. */
 const ADD_SPOTS = 3;
+/** How often to look for the game's server again while it can't be reached (ms). */
+const PROBE_MS = 60_000;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 if (!canvas) throw new Error("index.html needs a <canvas id=game>");
 const params = new URLSearchParams(location.search);
+
+/**
+ * The online server's address. Production builds take it from LOFI_SERVER at
+ * build time (none: no online features). Dev builds use `?server=<url>`
+ * (remembered), else a local server on port 8787.
+ */
+function serverUrl(): string {
+  if (process.env.NODE_ENV !== "production") {
+    try {
+      const given = params.get("server");
+      if (given !== null) localStorage.setItem("lo-fi:server", given);
+      return localStorage.getItem("lo-fi:server") ?? "http://localhost:8787";
+    } catch {
+      return "http://localhost:8787";
+    }
+  }
+  return process.env.LOFI_SERVER ?? "";
+}
+const SERVER = serverUrl();
 
 // Settings: this device's own, kept apart from the save.
 let settings: Settings = loadSettings();
@@ -211,6 +237,22 @@ let saving: Promise<unknown> = Promise.resolve();
 let lastSave = 0;
 let startingOver = false;
 
+/**
+ * Replaces this device's game with another save (the cloud's) and restarts.
+ * Nothing saves over it on the way out.
+ */
+async function replaceSave(bytes: Uint8Array, reason: "newer" | "linked"): Promise<void> {
+  startingOver = true;
+  await saving;
+  await writeSave(bytes);
+  try {
+    sessionStorage.setItem("lo-fi:notice", reason);
+  } catch {
+    // No message after the restart, that's all.
+  }
+  location.reload();
+}
+
 /** Saves the game (one save at a time, in order). */
 function save(): Promise<unknown> {
   if (startingOver) return saving;
@@ -272,9 +314,16 @@ const panels = {
           playerName: () => world.player.name,
           rename(name) {
             const check = world.player.setName(name);
-            if (check.ok) void save();
+            if (check.ok) {
+              void save();
+              void online?.rename(check.name).then((result) => {
+                if (!result.ok && result.reason === "name") hud.toast(ONLINE_TEXT.cantReach);
+              });
+            }
             return check;
           },
+          onlineAvailable: () => onlineAvailable,
+          onlineAccount: () => void openOnlineAccount(),
           editCharacter: () => void editCharacter(),
           replayTour: () => {
             world.player.replayTour();
@@ -284,12 +333,25 @@ const panels = {
           },
         }),
     ),
+  friends: () =>
+    Promise.all([loadOnline(), import("./ui/friendsPanel.ts")]).then(
+      ([client, { FriendsPanel }]) => {
+        friendsPanel = new FriendsPanel({
+          online: client,
+          world,
+          toast: (message) => hud.toast(message),
+          visit: (player, save) => void startVisit(player, save),
+          changed: () => changed(view?.habitat.id),
+        });
+        return friendsPanel;
+      },
+    ),
 } satisfies Record<string, () => Promise<Panel>>;
 
 const hud = new Hud(document.body, world, {
   selectTool,
   openHabitat: (id) => void openHabitat(id),
-  goHome: showMap,
+  goHome: () => (visit ? leaveVisit() : showMap()),
   addHabitat,
   changed,
   loadPanel: (kind) => panels[kind](),
@@ -352,7 +414,7 @@ function showMap(): void {
  * (with its animals' model code, on demand) and is framed. Pinch out to go back.
  */
 async function openHabitat(id: string, rebuild = false): Promise<void> {
-  const habitat = world.habitat(id);
+  const habitat = (visit?.world ?? world).habitat(id);
   if (!habitat || opening || (!rebuild && view?.habitat === habitat)) return;
   opening = true;
   document.body.classList.add("loading");
@@ -368,7 +430,7 @@ async function openHabitat(id: string, rebuild = false): Promise<void> {
     view = next;
     mode = "habitat";
     labels.visible = false;
-    gestures.tool = currentTool ? tools[currentTool] : lookTool;
+    gestures.tool = visit ? viewTool : currentTool ? tools[currentTool] : lookTool;
     scene.show(next);
     if (!rebuild) {
       const { target, distance, minDistance, maxDistance } = next.framing;
@@ -382,11 +444,11 @@ async function openHabitat(id: string, rebuild = false): Promise<void> {
         0.42,
       );
     }
-    camera.onZoomOut = showMap;
+    camera.onZoomOut = visit ? leaveVisit : showMap;
     scene.setDaylight(world.daylight);
     renderer.compile(scene.scene, camera.camera);
     renderer.shadowsChanged();
-    hud.setHabitat(habitat);
+    if (!visit) hud.setHabitat(habitat);
   } finally {
     opening = false;
     document.body.classList.remove("loading");
@@ -429,6 +491,14 @@ const mapTool: PointerTool = {
     if (target?.type === "habitat") void openHabitat(target.id);
     else if (target?.type === "add") hud.openAdd(target.cell);
   },
+  dragStart: () => false,
+  drag() {},
+  dragEnd() {},
+};
+
+/** Visiting a friend: look only (drag to turn, pinch to zoom); taps do nothing. */
+const viewTool: PointerTool = {
+  tap() {},
   dragStart: () => false,
   drag() {},
   dragEnd() {},
@@ -711,7 +781,13 @@ document.addEventListener("visibilitychange", () => {
     void save();
   } else {
     timer.resume();
+    online?.wake();
+    if (!onlineAvailable) void probeServer();
   }
+});
+window.addEventListener("online", () => {
+  online?.wake();
+  if (!onlineAvailable) void probeServer();
 });
 window.addEventListener("pagehide", () => {
   timer.pause();
@@ -742,12 +818,21 @@ if (process.env.NODE_ENV !== "production") {
     devState,
     camera,
     view: () => view,
+    online: () => online,
   };
 }
 
-const step = (dt: number): void => world.step(dt);
+const step = (dt: number): void => {
+  world.step(dt);
+  // A friend's home keeps living while visited (a copy: nothing is saved or sent).
+  if (visit) {
+    visit.world.step(dt);
+    visit.world.events.length = 0;
+  }
+};
 let lastMapSync = 0;
 let lastBuildSync = 0;
+let lastBadge = 0;
 
 function frame(now: number): void {
   const elapsed = timer.tick(now);
@@ -780,6 +865,10 @@ function frame(now: number): void {
   renderer.render(scene.scene, camera.camera);
   signs.update(mode === "habitat" ? view : null, camera.camera, width, height);
   hud.update(now);
+  if (online && now - lastBadge > 500) {
+    lastBadge = now;
+    hud.setBadge(onlineBadge(online));
+  }
   tour?.update(now);
   if (!timer.paused && now - lastSave > AUTOSAVE_SECONDS * 1000) void save();
 
@@ -835,6 +924,113 @@ async function editCharacter(): Promise<void> {
   showMap();
 }
 
+// ---------- Online (only when the game's server can be reached) ----------
+
+let online: Online | null = null;
+let onlineAvailable = false;
+let friendsPanel: FriendsPanel | null = null;
+let probeTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The online client's code, loaded the first time it's needed. */
+async function loadOnline(): Promise<Online> {
+  if (online) return online;
+  const { Online } = await import("./net/online.ts");
+  online ??= new Online(SERVER, { world, save, replace: replaceSave, notify: onlineEvent });
+  return online;
+}
+
+/** Looks for the server; online parts appear only when it answers. Quiet when it doesn't. */
+async function probeServer(): Promise<void> {
+  if (!SERVER || onlineAvailable) return;
+  if (probeTimer) clearTimeout(probeTimer);
+  const ok = await fetch(`${SERVER.replace(/\/+$/, "")}/health`, {
+    signal: AbortSignal.timeout(4000),
+  }).then(
+    (response) => response.ok,
+    () => false,
+  );
+  if (!ok) {
+    probeTimer = setTimeout(() => void probeServer(), PROBE_MS);
+    return;
+  }
+  onlineAvailable = true;
+  hud.setOnline(true);
+  if (hasDeviceAccount()) void loadOnline().then((client) => client.start());
+}
+
+/** Offers and friend requests waiting for the player. */
+function onlineBadge(client: Online): number {
+  const me = client.account?.id;
+  let count = client.friends.requests.filter((r) => r.direction === "in").length;
+  for (const trade of client.trades) if (trade.status === "pending" && trade.to?.id === me) count++;
+  return count;
+}
+
+function onlineEvent(event: OnlineEvent): void {
+  void import("./ui/friendsPanel.ts").then(({ goodsText }) => {
+    if (event.type === "received") {
+      const what = goodsText(event.delivery.goods);
+      hud.toast(
+        event.delivery.reason === "trade" ? ONLINE_TEXT.received(what) : ONLINE_TEXT.returned(what),
+      );
+      changed(view?.habitat.id);
+    } else if (event.type === "waiting") {
+      for (const pet of event.delivery.goods.pets) hud.toast(ONLINE_TEXT.waitingHome(pet.name));
+    } else if (event.type === "offer") {
+      hud.toast(ONLINE_TEXT.offerArrived(event.from));
+    } else if (event.type === "request") {
+      hud.toast(ONLINE_TEXT.requestArrived(event.from));
+    }
+  });
+}
+
+/** From Settings: the online account (link a device, blocked players, delete). */
+async function openOnlineAccount(): Promise<void> {
+  hud.closeSheet();
+  await hud.openFriends();
+  friendsPanel?.show("account");
+}
+
+// ---------- Visiting a friend's home (read only) ----------
+
+let visit: { world: World; player: PlayerRef; bar: VisitBar } | null = null;
+
+async function startVisit(player: PlayerRef, data: unknown): Promise<void> {
+  let guest: World;
+  try {
+    guest = fromSave(data);
+  } catch (error) {
+    console.error("Could not open a friend's home.", error);
+    hud.toast(FAIL_TEXT.unknown);
+    return;
+  }
+  const first = guest.habitats[0];
+  if (!first || launch) return;
+  hud.closeSheet();
+  releaseControl();
+  selectTool(null);
+  const { VisitBar } = await import("./ui/visit.ts");
+  visit?.bar.dispose();
+  visit = {
+    world: guest,
+    player,
+    bar: new VisitBar(document.body, guest, player.name, {
+      open: (id) => void openHabitat(id),
+      leave: leaveVisit,
+    }),
+  };
+  document.body.classList.add("visiting");
+  await openHabitat(first.id);
+}
+
+function leaveVisit(): void {
+  if (!visit) return;
+  visit.bar.dispose();
+  visit = null;
+  document.body.classList.remove("visiting");
+  showMap();
+}
+
 const startHabitat = DEV ? world.habitats[Number(params.get("habitat") ?? -1)] : undefined;
 lastSave = performance.now();
 // A new game is saved at once, so a reload never asks again.
@@ -843,3 +1039,14 @@ if (startHabitat) await openHabitat(startHabitat.id);
 else if (world.player.tourStep !== null) await startTour();
 else showMap();
 requestAnimationFrame(frame);
+
+// A message carried over a restart (the game was replaced by the cloud's).
+try {
+  const notice = sessionStorage.getItem("lo-fi:notice");
+  sessionStorage.removeItem("lo-fi:notice");
+  if (notice === "newer") hud.toast(ONLINE_TEXT.newerGame);
+  else if (notice === "linked") hud.toast(ONLINE_TEXT.linked);
+} catch {
+  // Nothing to show.
+}
+void probeServer();

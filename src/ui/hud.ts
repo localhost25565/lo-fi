@@ -20,6 +20,7 @@ import {
   NAME_TEXT,
   NEED_ICON,
   NEED_NAME,
+  ONLINE_TEXT,
   STATE_NAME,
   TEXT,
   TIP_TEXT,
@@ -45,7 +46,7 @@ export type HudActions = {
   /** The game changed through the HUD (a purchase, a name): save, and redraw a habitat if given. */
   changed(habitatId?: string): void;
   /** Loads a panel's code on demand (the shop, settings). */
-  loadPanel(kind: "shop" | "settings"): Promise<Panel>;
+  loadPanel(kind: PanelKind): Promise<Panel>;
   /** A sheet opened or closed ("none"), for the tour. */
   opened(kind: Sheet["kind"] | "none"): void;
   /** Whether one-time tips may show now (not during the tour). */
@@ -54,11 +55,19 @@ export type HudActions = {
   control(petId: string): void;
 };
 
+/** Sheets whose content lives in its own chunk, loaded when first opened. */
+export type PanelKind = "shop" | "settings" | "friends";
+
+function isPanel(sheet: Sheet): sheet is Extract<Sheet, { kind: PanelKind }> {
+  return sheet.kind === "shop" || sheet.kind === "settings" || sheet.kind === "friends";
+}
+
 export type Sheet =
   | { kind: "pets" }
   | { kind: "pet"; id: string; renaming?: boolean; error?: string }
   | { kind: "shop" }
   | { kind: "settings" }
+  | { kind: "friends" }
   | { kind: "add"; cell: Cell };
 
 /** How often open sheets and the clock refresh, in milliseconds. */
@@ -92,7 +101,7 @@ export class Hud {
   #tool: Tool | null = null;
   #sheet: Sheet | null = null;
   #sheetKey = "";
-  #panels = new Map<"shop" | "settings", Panel>();
+  #panels = new Map<PanelKind, Panel>();
   #lastRefresh = -Infinity;
   #wasSick = new Set<string>();
   #controlling = false;
@@ -112,6 +121,7 @@ export class Hud {
     hint: HTMLElement;
     settings: HTMLElement;
     tip: HTMLElement;
+    friends: HTMLElement;
   };
 
   constructor(parent: HTMLElement, world: World, actions: HudActions) {
@@ -151,6 +161,7 @@ export class Hud {
         <span class="divider in-habitat" aria-hidden="true"></span>
         <button type="button" class="in-habitat" data-action="pets">${icon("pawPrint")}<span>${TEXT.pets}</span></button>
         <button type="button" data-action="shop">${icon("shoppingBag")}<span>${TEXT.shop}</span></button>
+        <button type="button" data-action="friends" class="friends-button" hidden>${icon("users")}<span>${ONLINE_TEXT.friends}</span></button>
         <button type="button" data-action="home" class="home-button">${icon("house")}<span>${TEXT.home}</span></button>
       </nav>`;
     parent.append(root);
@@ -175,6 +186,7 @@ export class Hud {
       hint: find(".hint"),
       settings: find(".settings-button"),
       tip: find(".tip-card"),
+      friends: find(".friends-button"),
     };
     root.addEventListener("click", (event) => this.#click(event));
     root.addEventListener("submit", (event) => this.#submit(event));
@@ -421,8 +433,8 @@ export class Hud {
     if (!target) return;
     const action = target.dataset.action;
     const sheet = this.#sheet;
-    // Panels in their own chunks (shop, settings) handle their own buttons first.
-    if (sheet && (sheet.kind === "shop" || sheet.kind === "settings")) {
+    // Panels in their own chunks (shop, settings, friends) handle their own buttons first.
+    if (sheet && isPanel(sheet)) {
       const panel = this.#panels.get(sheet.kind);
       if (panel?.click(target)) {
         this.#refresh(true);
@@ -442,6 +454,9 @@ export class Hud {
     } else if (action === "settings") {
       if (this.#sheet?.kind === "settings") this.#closeSheet();
       else void this.#openPanel("settings");
+    } else if (action === "friends") {
+      if (this.#sheet?.kind === "friends") this.#closeSheet();
+      else void this.#openPanel("friends");
     } else if (action === "home") {
       this.#closeSheet();
       this.#actions.goHome();
@@ -493,7 +508,7 @@ export class Hud {
     event.preventDefault();
     const form = event.target as HTMLFormElement;
     const sheet = this.#sheet;
-    if (sheet && (sheet.kind === "shop" || sheet.kind === "settings")) {
+    if (sheet && isPanel(sheet)) {
       this.#panels.get(sheet.kind)?.submit?.(form);
       this.#refresh(true);
       return;
@@ -537,8 +552,26 @@ export class Hud {
     }
   }
 
-  async #openPanel(kind: "shop" | "settings"): Promise<void> {
+  /** Online features can be reached (the Friends button shows) or not. */
+  setOnline(available: boolean): void {
+    this.#el.friends.hidden = !available;
+    if (!available && this.#sheet?.kind === "friends") this.#closeSheet();
+  }
+
+  /** How many things wait for the player online (offers, friend requests), on the Friends button. */
+  setBadge(count: number): void {
+    const value = count > 0 ? String(count) : "";
+    if (this.#el.friends.dataset.badge !== value) this.#el.friends.dataset.badge = value;
+  }
+
+  /** Opens the friends sheet (its panel decides which view). */
+  async openFriends(): Promise<void> {
+    await this.#openPanel("friends");
+  }
+
+  async #openPanel(kind: PanelKind): Promise<void> {
     if (!this.#panels.has(kind)) this.#panels.set(kind, await this.#actions.loadPanel(kind));
+    this.#panels.get(kind)?.opened?.();
     this.#openSheet({ kind });
   }
 
@@ -556,11 +589,12 @@ export class Hud {
       pet: TEXT.pets,
       shop: TEXT.shop,
       settings: TEXT.settings,
+      friends: ONLINE_TEXT.friends,
       add: TEXT.addHabitat,
     };
     this.#el.sheet.setAttribute("aria-label", labels[sheet.kind]);
     for (const button of this.#el.root.querySelectorAll<HTMLElement>(
-      "[data-action=shop],[data-action=pets]",
+      "[data-action=shop],[data-action=pets],[data-action=friends]",
     )) {
       button.setAttribute("aria-expanded", String(button.dataset.action === sheet.kind));
     }
@@ -588,7 +622,7 @@ export class Hud {
 
   /** Changes when a sheet's structure needs redrawing (values update in place). */
   #sheetSignature(sheet: Sheet): string {
-    if (sheet.kind === "shop" || sheet.kind === "settings") {
+    if (isPanel(sheet)) {
       return this.#panels.get(sheet.kind)?.signature() ?? "";
     }
     if (sheet.kind === "add") return `add:${sheet.cell.q},${sheet.cell.r}`;
@@ -604,7 +638,7 @@ export class Hud {
 
   #renderSheet(sheet: Sheet): string {
     const close = `<button type="button" class="icon-button" data-action="close" aria-label="${TEXT.close}">${icon("x")}</button>`;
-    if (sheet.kind === "shop" || sheet.kind === "settings") {
+    if (isPanel(sheet)) {
       return this.#panels.get(sheet.kind)?.render() ?? close;
     }
     if (sheet.kind === "add") {

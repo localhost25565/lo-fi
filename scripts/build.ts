@@ -70,7 +70,11 @@ async function buildGame(): Promise<void> {
       chunk: "[name]-[hash].[ext]",
       asset: "[name]-[hash].[ext]",
     },
-    define: { "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production") },
+    define: {
+      "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
+      // The online server's address (none: the game has no online features).
+      "process.env.LOFI_SERVER": JSON.stringify(process.env.LOFI_SERVER ?? ""),
+    },
   });
   if (!result.success) {
     for (const log of result.logs) console.error(log);
