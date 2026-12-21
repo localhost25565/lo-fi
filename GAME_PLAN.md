@@ -6,7 +6,8 @@ A living plan for the game. Update it as decisions are made.
 
 A chill, educational pet care game for all ages. Players learn how to look after real animals by doing it: every
 pet's needs, behavior and problems work the way they do in real life. It is a new project, not a rewrite of an
-earlier game (it may have some of the same kinds of features).
+earlier game: it may have some of the same kinds of features, but it is a fresh codebase with its own setup, and
+no code is copied from the earlier game.
 
 **Pets:** cats, dogs, birds and goats, and fish in tanks, with room to add more kinds later. Each kind lives in a
 home that suits it (a house, a cage or aviary, a yard or barn, a fish tank).
@@ -103,6 +104,27 @@ like every other fact.
 | Cat  | British Shorthair   | Easygoing; dense coat needs weekly brushing; prone to weight gain, so portions matter (ties into overfeeding).                                                              |
 
 The prototype has **all eight**, each kept simple at first (see Roadmap).
+
+## Controls and platforms
+
+- **Mobile first:** the UI is designed for phones first (touch, one hand where possible, big tap targets,
+  portrait and landscape), then scaled up for tablets and desktop.
+- **Touch first:** every action works with touch. Desktop adds **mouse and keyboard** (shortcuts are extras, never
+  required).
+- **Offline first:** the whole single-player game works with no connection. Online features are extras that appear
+  when the server can be reached.
+- **Installable web app (PWA):** a web app manifest and a service worker let players install it to their home screen
+  and play offline.
+
+### Online features
+
+Only for playing with others; never needed for the single-player game:
+
+- **Friends.**
+- **Trading and selling** pets and items between players.
+- **Competitions** (maybe). They must reward good care, never anything that harms a pet.
+
+Each one adds its data to What the game sends to its server, and comes with report and block.
 
 ## Tech stack
 
@@ -278,8 +300,8 @@ itself: the game may never be released to the stores.
 5. **Deeper animals:** build on what's missing: more of each animal's real-life needs and behavior (grooming,
    walks, out-of-cage time, water quality and so on), richer homes, then new animals such as goats. Each fact is
    checked before it ships.
-6. **Online (optional):** friends and other online features, with report, block and delete account built at the same
-   time.
+6. **Online:** friends, trading and selling, maybe competitions (see Online features), with report, block and delete
+   account built at the same time.
 7. **Business and polish:** see Business and polish.
 8. **Release (optional):** maybe never. If it happens: installable web app first, then app stores (see Privacy and
    store release).
@@ -323,7 +345,7 @@ All not decided yet.
 - First launch: what picking favorite pets does; character customization or not.
 - With no vets, how does a sick pet get better? Leaning toward medicine or care items bought in the shop; not decided.
 - Allowance: how often parents come by, and how care turns into the amount they pay.
-- Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
+- Online features: decided friends, trading and selling; competitions maybe. What do competitions look like?
 - Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
 - Saves: local only, or cloud saves too?
