@@ -4,7 +4,12 @@ A living plan for the game. Update it as decisions are made.
 
 ## Concept
 
-_To be decided._ Pitch, core loop, player goal and target audience go here.
+A new pet care game for all ages. It is a new project, not a rewrite of an earlier game.
+
+**Pets:** cats, dogs, birds and goats, with room to add more kinds later.
+
+Still to decide: the core loop (what the player does minute to minute), the player's goal, and where the game
+takes place.
 
 ## Tech stack
 
@@ -113,58 +118,52 @@ made for everyone, so children will play too. Google's Families policy and US CO
 - **No personal information:** no real names, emails, phone numbers or contacts.
 - **No device fingerprinting.** Telling phone from desktop is only for a responsive layout: it happens on the device
   (CSS media queries, screen size) and is never sent anywhere.
-- **No chat or free-text messages** between players. Gifts and trades carry no notes. This keeps player names from
-  becoming a way to contact a child.
+- **No chat or free-text messages** between players. This keeps player names from becoming a way to contact a child.
 
-### What the game does send to its server
+### What the game sends to its server
 
-| Data                                         | Why                                | Store form category         |
-| -------------------------------------------- | ---------------------------------- | --------------------------- |
-| In-game name (IGN)                           | Friends find each other by name    | User ID                     |
-| Login token                                  | Signs the player in                | User ID                     |
-| Game saves, tank snapshots                   | Cloud save, friends visiting tanks | App activity / user content |
-| Friends list, gifts and trades               | Multiplayer                        | App activity                |
-| Random sync ID (only with cloud save)        | Tells a player's saves apart       | Device or other IDs         |
-| Frame picture (only if the player shares it) | Shown in the tank's frame          | Photos                      |
+Only for online features, and only what they need. Known so far:
 
-Every item here must appear in the privacy policy and in both stores' data forms. Anything added later, such as
-crash reporting, gets added here first.
+| Data               | Why                        | Store form category |
+| ------------------ | -------------------------- | ------------------- |
+| In-game name (IGN) | How players see each other | User ID             |
+| Login token        | Signs the player in        | User ID             |
+
+Each online feature adds its rows here before it's built (for example game data for cloud saves). Every row must
+appear in the privacy policy and in both stores' data forms.
 
 ### Player safety
 
 - **Name filter:** names are checked against a word filter when chosen or changed. The name screen says
   "Don't use your real name."
-- **Report:** any player can report another player's name or frame picture. Reports go to an admin page.
-- **Block:** blocking a player hides their name, tanks and picture and stops their gifts and trade offers.
+- **Report:** any player can report another player's name, or anything else other players can see. Reports go to an
+  admin page.
+- **Block:** blocking a player hides everything of theirs and stops anything they could send.
 - **Contact:** a support email or page, listed in the game and on the store pages.
 
-### Frame picture (undecided)
+### Player pictures (undecided)
 
-The idea being considered: players choose who sees their picture.
+If the game lets players add their own picture, they choose who sees it:
 
-| Setting               | Uploaded | Notes                                                                    |
-| --------------------- | -------- | ------------------------------------------------------------------------ |
-| **Only me** (default) | No       | Stays on the device. Not collected, nothing to moderate.                 |
-| **Friends**           | Yes      | Only players they added can see it.                                      |
-| **Everyone**          | Yes      | Anyone who can see their tank. Most exposure: needs report to work well. |
-
-If it's kept:
+| Setting               | Uploaded | Notes                                                    |
+| --------------------- | -------- | -------------------------------------------------------- |
+| **Only me** (default) | No       | Stays on the device. Not collected, nothing to moderate. |
+| **Friends**           | Yes      | Only players they added can see it.                      |
+| **Everyone**          | Yes      | Most exposure: report must work well.                    |
 
 - **Only me** is the default, and the only choice for players under 13 (a photo of a child is personal information
   under COPPA). A neutral age question ("What year were you born?") at first launch decides this.
-- Anyone who isn't allowed to see a picture sees a default picture made by the game.
+- People not allowed to see a picture see a default one made by the game.
 - Switching back to **Only me** deletes the copy on the server.
 - Every shared picture can be reported, and an admin can remove it.
-
-The other options are keeping it device-only for everyone, or removing it.
 
 ### Required before submitting to the stores
 
 - [ ] Privacy policy page (public URL), matching the table above.
 - [ ] Google Play: Data safety form, target audience (all ages) and content rating questionnaire.
 - [ ] Apple: App Privacy form and age rating questionnaire.
-- [ ] Delete account in the game (deletes the IGN, saves, friends, offers and pictures on the server), plus a web
-      page for deletion requests (Google requires one).
+- [ ] Delete account in the game (deletes everything the server holds for the player), plus a web page for deletion
+      requests (Google requires one).
 - [ ] Name filter, report and block working.
 - [ ] Support contact published.
 
@@ -174,13 +173,14 @@ This is a plan, not legal advice: check Google's and Apple's current policy page
 
 1. **Setup:** Bun project, three.js scene rendering, tsconfig above; type check, lint, format check and tests in CI.
 2. **Prototype:** core loop playable on desktop and phone.
-3. **Content:** _to be decided._
+3. **Content:** cats, dogs, birds and goats, each with its own look, behavior and needs.
 4. **Polish:** sound, UI, performance on low-end phones.
-5. **Release:** installable web app first, then app stores (see below).
+5. **Release:** installable web app first, then app stores (see Privacy and store release).
 
 ## Open questions
 
-- What is the game? (Audience decided: all ages, see Privacy and store release.)
-- Frame picture: keep with a visibility setting, keep device-only, or remove?
+- Core loop and goal: what does the player do, and why do they come back?
+- Online features: friends, visiting, gifts, cloud saves? (Each adds rows to the data table.)
+- Player pictures: include them, with the visibility setting?
 - App stores: wrap the web build for Google Play and the App Store, or stay web only?
 - Saves: local only, or cloud saves too?
