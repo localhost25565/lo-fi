@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { App } from "../../server/app.ts";
+import type { Sql } from "../../server/db.ts";
+import type { Socket } from "../../server/live.ts";
 import { LINK_CODE_SECONDS } from "../../server/players.ts";
 import { call, clock, describeDb, friends, game, signUp, useApp } from "./helpers.ts";
 
@@ -78,4 +81,24 @@ describeDb("accounts", () => {
     expect(health.status).toBe(200);
     expect(health.body.ok).toBe(true);
   });
+});
+
+test("a live connection must sign in first: pings can't keep an anonymous one open", async () => {
+  const app = new App({ sql: {} as Sql });
+  const closed: number[] = [];
+  const sent: string[] = [];
+  const socket = {
+    data: { playerId: null as string | null },
+    send: (text: string) => sent.push(text),
+    close: (code: number) => closed.push(code),
+  } as unknown as Socket;
+  await app.message(socket, JSON.stringify({ type: "ping" }));
+  expect(sent).toEqual([]);
+  expect(closed).toEqual([1008]);
+
+  const signedIn = { ...socket, data: { playerId: "someone" } } as unknown as Socket;
+  closed.length = 0;
+  await app.message(signedIn, JSON.stringify({ type: "ping" }));
+  expect(sent).toEqual([JSON.stringify({ type: "pong" })]);
+  expect(closed).toEqual([]);
 });

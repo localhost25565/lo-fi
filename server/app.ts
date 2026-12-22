@@ -316,6 +316,11 @@ export class App {
       socket.close(1003, "not JSON");
       return;
     }
+    if (!socket.data.playerId && message.type !== "hello") {
+      // Only signed-in connections stay open: pings would keep an anonymous one alive for good.
+      socket.close(1008, "hello first");
+      return;
+    }
     if (message.type === "ping") {
       socket.send(JSON.stringify({ type: "pong" }));
       return;
