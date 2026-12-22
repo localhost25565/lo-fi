@@ -18,6 +18,7 @@ import type {
 } from "../../shared/protocol.ts";
 import { decideSync } from "../../shared/sync.ts";
 import { decode, encode, fromSave, toSave } from "../save/codec.ts";
+import type { SaveFile } from "../save/format.ts";
 import type { TradeGoods, TradePick } from "../sim/trade.ts";
 import type { FailReason, World } from "../sim/world.ts";
 import { type DeviceAccount, loadDevice, saveDevice } from "./device.ts";
@@ -456,6 +457,19 @@ export class Online {
    * Takes what's given out of the game and sends it with the save that no
    * longer has it, in one request. If the trade doesn't happen, it all comes back.
    */
+  /**
+   * While a trade request is on its way, the game as it was before the goods
+   * left. The game saves this on the device instead of the live game, so closing
+   * the tab mid-trade can't lose what was given: if the trade did happen, the
+   * cloud save holds it and the sync rule takes the cloud's game.
+   */
+  #held: SaveFile | null = null;
+
+  /** The save to keep on the device while a trade is on its way (null: the live game). */
+  get heldSave(): SaveFile | null {
+    return this.#held;
+  }
+
   async #escrow(
     pick: TradePick,
     send: (goods: TradeGoods, save: { base: number; data: string }) => Promise<TradeResponse>,
@@ -470,20 +484,27 @@ export class Online {
     }
     const can = world.canGive(pick);
     if (!can.ok) return can;
+    const before = toSave(world);
     const given = world.give(pick);
     if (!given.ok) return given;
+    this.#held = before;
     const time = world.time;
     try {
       const data = toBase64(await encode(toSave(world)));
       const reply = await send(given.value, { base: device.base, data });
-      this.#matched(reply.meta.version, time);
+      // Saved on the device before the new cloud version is noted: if the tab
+      // closes in between, the device still builds on the old version and the
+      // sync rule takes the cloud's game (with the trade), never a stale copy.
+      this.#held = null;
       await this.#host.save();
+      this.#matched(reply.meta.version, time);
       await this.loadTrades().catch(() => undefined);
       return { ok: true, value: reply.trade };
     } catch (error) {
       // The trade didn't happen (or the answer was lost): everything comes back,
       // and the sync rule makes sure nothing is doubled if it did happen.
       world.takeBack(given.value);
+      this.#held = null;
       await this.#host.save();
       await this.#sync().catch(() => undefined);
       return failure(error);

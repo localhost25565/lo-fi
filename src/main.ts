@@ -309,6 +309,8 @@ async function firstLaunch(old: World | null): Promise<World> {
   });
 }
 
+/** The online client, once loaded (declared early: saving reads it mid-trade). */
+let online: Online | null = null;
 const loaded = await loadWorld();
 const isNewGame = !loaded || !loaded.player.name;
 const world = isNewGame ? await firstLaunch(loaded) : loaded;
@@ -338,7 +340,8 @@ async function replaceSave(bytes: Uint8Array, reason: "newer" | "linked"): Promi
 function save(): Promise<unknown> {
   if (startingOver) return saving;
   lastSave = performance.now();
-  const snapshot = toSave(world);
+  // Mid-trade, the game as it was before the goods left (see Online.heldSave).
+  const snapshot = online?.heldSave ?? toSave(world);
   if (DEV) devState.lastSaved = JSON.stringify(snapshot);
   saving = saving
     .then(() => encode(snapshot))
@@ -1143,7 +1146,6 @@ async function editCharacter(): Promise<void> {
 
 // ---------- Online (only when the game's server can be reached) ----------
 
-let online: Online | null = null;
 let onlineAvailable = false;
 let friendsPanel: FriendsPanel | null = null;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
