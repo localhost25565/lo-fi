@@ -1,11 +1,11 @@
 /**
- * Graphics settings. Low must hold 60 fps on the oldest supported phones
- * (iPhone 11, Pixel 4); medium and high trade speed for looks.
+ * Graphics settings: two levels, plus Auto (no saved level: the device check
+ * picks). Low is what phones get; high trades speed for looks on fast devices.
  */
-export type QualityLevel = "low" | "medium" | "high";
+export type QualityLevel = "low" | "high";
 
 export type QualitySettings = {
-  /** Highest device pixel ratio used: 1 on low, up to 2 on high. */
+  /** Highest device pixel ratio used: 1.5 on low, 2 on high. */
   maxPixelRatio: number;
   antialias: boolean;
   /** Size of the one shadow map, in pixels. */
@@ -14,22 +14,14 @@ export type QualitySettings = {
   shadowRadius: number;
   /** Post-processing passes. Never on low. None exist yet. */
   postProcessing: boolean;
-  /** Facet detail for the modeling kit: 0 is the fewest facets. */
+  /** Facet detail for the modeling kit: 0 is the fewest facets (no level uses it now). */
   detail: 0 | 1 | 2;
 };
 
-export const QUALITY_LEVELS: readonly QualityLevel[] = ["low", "medium", "high"];
+export const QUALITY_LEVELS: readonly QualityLevel[] = ["low", "high"];
 
 export const QUALITY: Readonly<Record<QualityLevel, QualitySettings>> = {
   low: {
-    maxPixelRatio: 1,
-    antialias: false,
-    shadowMapSize: 512,
-    shadowRadius: 1,
-    postProcessing: false,
-    detail: 0,
-  },
-  medium: {
     maxPixelRatio: 1.5,
     antialias: true,
     shadowMapSize: 1024,
@@ -54,28 +46,36 @@ export function isQualityLevel(value: unknown): value is QualityLevel {
 /**
  * The level the device check suggests, from how long the check's fixed work
  * took (milliseconds; see render/benchmark.ts). Phones and tablets (a coarse
- * pointer) need a faster result for each step and go no higher than medium:
- * their screens have more pixels per CPU, and they run warm and on battery.
+ * pointer) stay on low: their screens have more pixels per CPU, and they run
+ * warm and on battery.
  */
 export function levelForSpeed(ms: number, coarsePointer: boolean): QualityLevel {
-  if (coarsePointer) return ms <= 7 ? "medium" : "low";
-  return ms <= 7 ? "high" : ms <= 14 ? "medium" : "low";
+  if (coarsePointer) return "low";
+  return ms <= 7 ? "high" : "low";
 }
 
 /** One step down from a level (low stays low). */
-export function stepDown(level: QualityLevel): QualityLevel {
-  return level === "high" ? "medium" : "low";
+export function stepDown(_level: QualityLevel): QualityLevel {
+  return "low";
 }
 
 /**
- * The starting level. A `?quality=low|medium|high` URL parameter wins (for
+ * A stored level, from before there were two: "medium" had low's settings
+ * now, so it becomes low. Anything else not a level is null.
+ */
+export function storedLevel(value: unknown): QualityLevel | null {
+  if (value === "medium") return "low";
+  return isQualityLevel(value) ? value : null;
+}
+
+/**
+ * The starting level. A `?quality=low|high` URL parameter wins (for
  * testing), then the player's own setting, then what the device check found
- * (`measured`); with none of those, touch-first devices start on low and
- * everything else on medium.
+ * (`measured`); with none of those, low.
  */
 export function pickQuality(
   search: string,
-  coarsePointer: boolean,
+  _coarsePointer: boolean,
   saved: QualityLevel | null = null,
   measured: QualityLevel | null = null,
 ): QualityLevel {
@@ -83,5 +83,5 @@ export function pickQuality(
   if (isQualityLevel(asked)) return asked;
   if (saved) return saved;
   if (measured) return measured;
-  return coarsePointer ? "low" : "medium";
+  return "low";
 }

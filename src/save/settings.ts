@@ -1,4 +1,4 @@
-import { type QualityLevel, isQualityLevel } from "../render/quality.ts";
+import { type QualityLevel, storedLevel } from "../render/quality.ts";
 
 /** Text size on top of the browser's own: the game's text is in rem, so both add up. */
 export type TextSize = "default" | "large" | "larger";
@@ -48,7 +48,7 @@ export function parseSettings(text: string | null): Settings {
   try {
     const data = JSON.parse(text) as Record<string, unknown>;
     if (data.v !== VERSION) return settings;
-    if (isQualityLevel(data.graphics)) settings.graphics = data.graphics;
+    settings.graphics = storedLevel(data.graphics);
     // Before separate volumes, sound was on or off: off keeps both silent.
     if (data.sound === false) settings.music = settings.effects = 0;
     settings.music = volume(data.music) ?? settings.music;

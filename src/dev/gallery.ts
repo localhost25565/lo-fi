@@ -1,7 +1,7 @@
 /**
  * Dev-only model gallery (`bun run gallery`): every animal side by side,
  * turning slowly, cycling through idle, move, eat, sleep and sick, at the
- * graphics setting in the URL (?quality=low|medium|high). Never in the
+ * graphics setting in the URL (?quality=low|high). Never in the
  * production build. `?breed=husky` shows one breed close up; `?action=sleep`
  * and `?state=sick` hold one pose. `?item=catTree` shows one item instead
  * (several: `?item=catTree,sofa`). `?mood=-1` shows an unhappy pet, `?mood=1` a happy one.

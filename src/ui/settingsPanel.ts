@@ -92,7 +92,6 @@ export class SettingsPanel implements Panel {
       ${segmented("set-graphics", s.graphics ?? "auto", [
         ["auto", TEXT.auto],
         ["low", TEXT.low],
-        ["medium", TEXT.medium],
         ["high", TEXT.high],
       ] as const)}
       <h3>${TEXT.sound}</h3>

@@ -10,7 +10,8 @@ import { type QualityLevel, isQualityLevel, levelForSpeed } from "./quality.ts";
  */
 
 const KEY = "lo-fi:device";
-const VERSION = 1;
+/** Bumped when the levels changed (three became two), so every device checks again. */
+const VERSION = 2;
 /** Bones posed in the check: a few habitats' worth of pets. */
 const BONES = 30_000;
 const ROUNDS = 3;

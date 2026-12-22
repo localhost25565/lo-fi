@@ -188,6 +188,12 @@ describe("settings", () => {
     ).toEqual(DEFAULT_SETTINGS);
   });
 
+  test("graphics saved as Medium, from before there were two levels, becomes Low", () => {
+    expect(parseSettings('{"v":1,"graphics":"medium"}').graphics).toBe("low");
+    expect(parseSettings('{"v":1,"graphics":"low"}').graphics).toBe("low");
+    expect(parseSettings('{"v":1,"graphics":"high"}').graphics).toBe("high");
+  });
+
   test("sound switched off before separate volumes stays off", () => {
     const settings = parseSettings('{"v":1,"sound":false}');
     expect(settings.music).toBe(0);

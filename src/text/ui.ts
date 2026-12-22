@@ -131,7 +131,6 @@ export const TEXT = {
   graphics: "Graphics",
   auto: "Auto",
   low: "Low",
-  medium: "Medium",
   high: "High",
   sound: "Sound",
   music: "Music",
