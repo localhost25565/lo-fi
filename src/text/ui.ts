@@ -231,7 +231,6 @@ export const LAUNCH_TEXT = {
     bird: "Birds",
     fish: "Fish",
   } satisfies Record<Kind, string>,
-  or: (breeds: readonly string[]) => breeds.join(" or "),
   customizeTitle: "Make your character",
   customizeNote: "Drag to turn. You can change this any time in Settings.",
   looks: "Starting looks",

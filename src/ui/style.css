@@ -1331,12 +1331,6 @@ body.launching .tour {
   font-size: 1.0625rem;
 }
 
-.kind-card small {
-  font-size: 0.8125rem;
-  line-height: 1.3;
-  color: var(--label-2);
-}
-
 .kind-icon {
   display: grid;
   place-items: center;

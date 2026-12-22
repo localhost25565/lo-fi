@@ -1,7 +1,6 @@
 import { NAME_MAX, checkName } from "../../shared/nameFilter.ts";
-import { BREEDS } from "../content/animals/index.ts";
 import { LOOK_PRESETS, LOOK_SLOTS } from "../content/character.ts";
-import { STARTERS, STARTER_KINDS } from "../content/starters.ts";
+import { STARTER_KINDS } from "../content/starters.ts";
 import { palette, type PaletteColor } from "../render/palette.ts";
 import type { QualitySettings } from "../render/quality.ts";
 import { CharacterStage } from "../render/views/characterStage.ts";
@@ -180,10 +179,9 @@ export class FirstLaunch {
 
   #kindScreen(): string {
     const cards = STARTER_KINDS.map((kind) => {
-      const breeds = STARTERS[kind].map((s) => BREEDS[s.breed]?.name ?? s.breed);
       return `<li><button type="button" class="kind-card" data-action="kind" data-kind="${kind}" aria-pressed="${this.#kind === kind}">
         <span class="kind-icon">${icon(KIND_ICON[kind])}</span>
-        <strong>${T.kinds[kind]}</strong><small>${escape(T.or(breeds))}</small>
+        <strong>${T.kinds[kind]}</strong>
         <span class="kind-check">${icon("check")}</span></button></li>`;
     }).join("");
     return `<h1 id="launch-title">${T.kindTitle}</h1>
