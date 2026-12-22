@@ -45,6 +45,8 @@ body.launching .debug-toggle, body.launching .debug { display: none; }
   overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 14px; border-radius: 22px;
   color: var(--label); font-size: 0.875rem; }
 .debug[hidden] { display: none; }
+@media (max-width: 759px), (max-height: 520px) {
+  body.sheet-open .debug-toggle, body.sheet-open .debug { display: none; } }
 .debug h3 { margin: 12px 0 6px; font-size: 0.75rem; text-transform: uppercase;
   letter-spacing: 0.04em; color: var(--label-2); }
 .debug .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }

@@ -1,3 +1,5 @@
+import { dragToClose } from "./dragClose.ts";
+import { isCompact } from "./touch.ts";
 import { checkName } from "../../shared/nameFilter.ts";
 import { cue } from "../audio/cue.ts";
 import { FOODS } from "../content/shop/catalog.ts";
@@ -102,6 +104,10 @@ export class Hud {
   #tool: Tool | null = null;
   #sheet: Sheet | null = null;
   #sheetKey = "";
+  /** The open sheet has a step in the browser's history, so the phone's Back closes it. */
+  #inHistory = false;
+  /** The next step back is our own (the sheet was closed another way). */
+  #ownBack = false;
   #panels = new Map<PanelKind, Panel>();
   /** What had focus before a sheet opened (focus goes back there when it closes). */
   #opener: HTMLElement | null = null;
@@ -118,6 +124,8 @@ export class Hud {
     clock: HTMLElement;
     bar: HTMLElement;
     home: HTMLElement;
+    top: HTMLElement;
+    scrim: HTMLElement;
     sheet: HTMLElement;
     sheetBody: HTMLElement;
     toasts: HTMLElement;
@@ -146,6 +154,7 @@ export class Hud {
       <button type="button" class="icon-button floating settings-button" data-action="settings" aria-label="${TEXT.settings}">${icon("settings")}</button>
       <div class="hint" hidden></div>
       <div class="tip-card" role="status" hidden></div>
+      <div class="scrim" data-action="close" hidden></div>
       <section class="sheet" hidden aria-modal="false" role="dialog" tabindex="-1">
         <div class="sheet-body"></div>
       </section>
@@ -183,6 +192,8 @@ export class Hud {
       clock: find(".clock"),
       bar: find(".bottom-bar"),
       home: find(".home-button"),
+      top: find(".top-bar"),
+      scrim: find(".scrim"),
       sheet: find(".sheet"),
       sheetBody: find(".sheet-body"),
       toasts: find(".toasts"),
@@ -196,6 +207,16 @@ export class Hud {
     root.addEventListener("input", (event) => this.#input(event, false));
     root.addEventListener("change", (event) => this.#input(event, true));
     window.addEventListener("keydown", (event) => this.#key(event));
+    window.addEventListener("popstate", () => {
+      if (this.#ownBack) this.#ownBack = false;
+      else if (this.#sheet) this.#closeSheet(true);
+    });
+    dragToClose(
+      this.#el.sheet,
+      ".sheet-head",
+      () => isCompact() && this.#sheet !== null && !isPanel(this.#sheet),
+      () => this.#closeSheet(),
+    );
     this.setHabitat(null);
   }
 
@@ -617,7 +638,18 @@ export class Hud {
   #openSheet(sheet: Sheet): void {
     this.#sheet = sheet;
     this.#el.sheet.hidden = false;
+    this.#el.scrim.hidden = false;
     this.#el.sheet.dataset.kind = sheet.kind;
+    const compact = isCompact();
+    const page = isPanel(sheet);
+    this.#el.sheet.dataset.page = String(page);
+    this.#el.sheet.setAttribute("aria-modal", String(compact));
+    document.body.classList.add("sheet-open");
+    document.body.classList.toggle("page-open", page);
+    if (compact && !this.#inHistory) {
+      history.pushState({ sheet: true }, "");
+      this.#inHistory = true;
+    }
     const labels: Record<Sheet["kind"], string> = {
       pets: TEXT.pets,
       pet: TEXT.pets,
@@ -638,6 +670,9 @@ export class Hud {
     const active = document.activeElement;
     if (active instanceof HTMLElement && !this.#el.sheet.contains(active)) this.#opener = active;
     this.#el.sheet.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    // On phones the sheet covers these: nothing under it takes focus.
+    this.#el.top.inert = compact;
+    this.#el.bar.inert = compact;
     this.#actions.opened(sheet.kind);
   }
 
@@ -646,11 +681,22 @@ export class Hud {
     this.#closeSheet();
   }
 
-  #closeSheet(): void {
+  #closeSheet(byBack = false): void {
     const was = this.#sheet;
     this.#sheet = null;
     this.#sheetKey = "";
     this.#el.sheet.hidden = true;
+    this.#el.scrim.hidden = true;
+    this.#el.top.inert = false;
+    this.#el.bar.inert = false;
+    document.body.classList.remove("sheet-open", "page-open");
+    if (this.#inHistory) {
+      this.#inHistory = false;
+      if (!byBack) {
+        this.#ownBack = true;
+        history.back();
+      }
+    }
     for (const button of this.#el.root.querySelectorAll<HTMLElement>("[aria-expanded]")) {
       button.setAttribute("aria-expanded", "false");
     }

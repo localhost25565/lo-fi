@@ -1,3 +1,4 @@
+import { dragToClose } from "./dragClose.ts";
 import { ITEMS, itemsFor } from "../content/items/index.ts";
 import { surfacesFor } from "../content/surfaces/index.ts";
 import type { PointerTool } from "../input/cameraGestures.ts";
@@ -10,6 +11,9 @@ import { type World, itemKey } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
 import { FAIL_TEXT, TEXT, USE_TEXT } from "../text/ui.ts";
+
+/** Upright phones: the tray docks to the bottom edge (style.css uses the same test). */
+const isUpright = () => matchMedia("(max-width: 759px)").matches;
 
 export type BuildHost = {
   world: World;
@@ -56,6 +60,7 @@ export class BuildMode {
     this.#tray.setAttribute("aria-label", TEXT.build);
     this.#tray.hidden = true;
     parent.append(this.#tray);
+    dragToClose(this.#tray, ".build-head", isUpright, () => this.#host.close());
     this.#tray.addEventListener("click", (event) => this.#click(event));
     window.addEventListener("keydown", (event) => this.#keydown(event));
     this.tool = {

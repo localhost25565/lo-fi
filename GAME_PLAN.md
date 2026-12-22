@@ -409,6 +409,9 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
     rules stay the same and testable. Leaving (tapping the pet again, or `Esc`) hands the pet back to its own behavior.
   - **How it starts:** with no tool selected, one tap on a pet takes control (for now). Pet info opens from the
     bottom bar (see below).
+- **Panels on phones:** never floating cards. Short ones (pets, a pet, adding a habitat, questions, Build) are sheets on
+  the bottom edge, pulled down to close; Shop, Settings and Friends are whole pages. The phone's Back closes either.
+  Wide screens keep a side panel.
 - **Bottom bar:** the main controls sit in a bar at the bottom of the screen, in easy reach of a thumb, styled per
   Apple's guidelines. Contents (not final):
   - **Tools:** Feed, Clean, Move (build mode). Selecting a tool changes what a tap or drag does (tap to drop food,

@@ -1,4 +1,4 @@
-import { isTouch } from "./touch.ts";
+import { isCompact, isTouch } from "./touch.ts";
 import { TOUR_STEPS, type TourStep } from "../sim/onboarding.ts";
 import type { Player } from "../sim/player.ts";
 import { escape } from "./panel.ts";
@@ -185,6 +185,9 @@ export class Tour {
     const target = this.#target ? document.querySelector<HTMLElement>(this.#target) : null;
     const rect = target && target.offsetParent !== null ? target.getBoundingClientRect() : null;
     const bubble = this.#bubble.style;
+    // On phones a sheet or page covers the game: the tour waits, unless it points inside it.
+    const sheet = document.querySelector(".sheet:not([hidden])");
+    this.#root.hidden = isCompact() && sheet !== null && !sheet.contains(target);
     if (!rect) {
       // Nothing to point at (a step on the 3D view): the bubble waits at the top, no dimming.
       this.#spot.hidden = true;
