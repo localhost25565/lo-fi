@@ -14,7 +14,6 @@ import { materials } from "../materials.ts";
 import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
-import { room } from "./houseView.ts";
 
 const UP = new Vector3(0, 1, 0);
 
@@ -30,7 +29,7 @@ function bar(from: Vector3, to: Vector3, radius: number, color: number): BufferG
   return paintSolid(geometry, color);
 }
 
-/** An aviary: a tray, wire bars on three sides (open at the front), perches, in a room. */
+/** An aviary: a tray, wire bars on three sides (open at the front) and perches, floating in the sky. */
 export class CageView extends HabitatView {
   constructor(habitat: Habitat, quality: QualitySettings) {
     super(habitat, quality, 7.5);
@@ -38,10 +37,10 @@ export class CageView extends HabitatView {
 
   get framing(): Framing {
     return {
-      target: new Vector3(0, 3.4, 0.8),
-      distance: 9.5,
+      target: new Vector3(0, this.habitat.spec.height * this.scale * 0.41, 0),
+      distance: this.habitat.spec.height * this.scale * 2,
       minDistance: 5,
-      maxDistance: 22,
+      maxDistance: 30,
       shadowExtent: 7,
     };
   }
@@ -50,13 +49,12 @@ export class CageView extends HabitatView {
     return true;
   }
 
+  override get floating(): boolean {
+    return true;
+  }
+
   protected buildScenery(detail: Detail, _random: Random): void {
     const { width, depth, height } = this.habitat.spec;
-    this.addMerged(room(width * 2.6, depth * 2.6, height * 1.6, detail), materials.smooth, {
-      cast: false,
-      receive: true,
-    });
-
     const hwTray = width / 2 + 0.0225;
     const hdTray = depth / 2 + 0.0225;
     const rimTop = new Color(palette.mint).lerp(new Color(palette.cream), 0.35).getHex();

@@ -142,6 +142,11 @@ export abstract class HabitatView {
   /** True for habitats inside the house (lamps on at night). */
   abstract get indoor(): boolean;
 
+  /** True for a cage or tank: no room around it, so the camera shows all of it, from the front. */
+  get floating(): boolean {
+    return false;
+  }
+
   /** Builds the scenery (room, walls, ground) with the habitat's surfaces. Called again when they change. */
   protected abstract buildScenery(detail: Detail, random: Random): void;
 
@@ -412,6 +417,11 @@ export abstract class HabitatView {
    * phone (the player can pinch out to see the rest).
    */
   get frameWidth(): number {
+    if (this.floating) {
+      // Seen from an angle, its depth shows too, and the near corner looks bigger.
+      const { width, depth } = this.habitat.spec;
+      return (width + depth * 0.4) * this.scale * 1.2;
+    }
     return Math.min(this.displayWidth, 12);
   }
 

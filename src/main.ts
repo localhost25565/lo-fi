@@ -42,6 +42,8 @@ const DEV = process.env.NODE_ENV !== "production";
 const AUTOSAVE_SECONDS = 20;
 /** How long the camera flies toward a cell before the habitat opens (ms). */
 const FLY_MS = 380;
+/** The angle a floating habitat (cage, tank) opens from: the front, a little to the side (radians). */
+const FRONT_YAW = 0.35;
 /** How many free cells the map offers when a new habitat is ready. */
 const ADD_SPOTS = 3;
 /** How often to look for the game's server again while it can't be reached (ms). */
@@ -519,14 +521,16 @@ async function openHabitat(id: string, rebuild = false): Promise<void> {
     scene.show(next);
     if (!rebuild) {
       const { target, distance, minDistance, maxDistance } = next.framing;
+      if (next.floating) camera.setYaw(FRONT_YAW, true);
       camera.frame(
-        focusOnPets(next, target),
+        next.floating ? target : focusOnPets(next, target),
         distance,
         minDistance,
         maxDistance,
         true,
         next.frameWidth,
         0.42,
+        !next.floating,
       );
     }
     camera.onZoomOut = visit ? leaveVisit : showMap;
@@ -936,7 +940,16 @@ function releaseControl(): void {
   document.body.classList.remove("controlling");
   if (view && mode === "habitat") {
     const { target, distance, minDistance, maxDistance } = view.framing;
-    camera.frame(target, distance, minDistance, maxDistance, false, view.frameWidth, 0.42);
+    camera.frame(
+      target,
+      distance,
+      minDistance,
+      maxDistance,
+      false,
+      view.frameWidth,
+      0.42,
+      !view.floating,
+    );
     // Following the pet swung the camera round, maybe behind a wall: turn back.
     camera.setYaw(yawBeforeControl);
     camera.onZoomOut = showMap;

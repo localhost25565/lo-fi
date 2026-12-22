@@ -20,13 +20,12 @@ import { materials } from "../materials.ts";
 import { palette, surfaceColors } from "../palette.ts";
 import type { QualitySettings } from "../quality.ts";
 import { type Framing, HabitatView } from "./habitatView.ts";
-import { room } from "./houseView.ts";
 
 const clear = new Color(palette.water);
 const foul = new Color(palette.waterFoul);
 
 /**
- * A glass tank or round bowl on a stand in a room: gravel, plants, gear, and
+ * A glass tank or round bowl floating in the sky: gravel, plants, gear, and
  * water that turns cloudy and green as it gets dirty.
  */
 export class TankView extends HabitatView {
@@ -59,13 +58,23 @@ export class TankView extends HabitatView {
       target: new Vector3(0, height * 0.5, 0),
       distance: height * 1.9 + 1.6,
       minDistance: 3,
-      maxDistance: 22,
+      maxDistance: 30,
       shadowExtent: 7,
     };
   }
 
   get indoor(): boolean {
     return true;
+  }
+
+  override get floating(): boolean {
+    return true;
+  }
+
+  override get frameWidth(): number {
+    // A round bowl is as wide from every side.
+    if (this.tank.tankSize.shape === "bowl") return this.displayWidth * 1.2;
+    return super.frameWidth;
   }
 
   protected override get underwater(): boolean {
@@ -85,22 +94,6 @@ export class TankView extends HabitatView {
     const bowl = this.tank.tankSize.shape === "bowl";
     const floorY = this.tank.floorY;
     const waterTop = this.tank.waterTop;
-
-    // A stand under it, in a room.
-    const stand = roundedBox(width * 1.25, 0.6 * height, depth * 1.35, 0.03 * height, detail, {
-      bottom: palette.floorWoodDeep,
-      top: palette.floorWood,
-    }).translate(0, -0.6 * height, 0);
-    this.addMerged(
-      [
-        ...room(width * 3.2, depth * 4.2, height * 4, detail).map((g) =>
-          g.translate(0, -0.6 * height, 0),
-        ),
-        stand,
-      ],
-      materials.smooth,
-      { cast: false, receive: true },
-    );
 
     // Gravel, faceted, filling the bottom.
     const sides = 10 + detail * 4;
