@@ -197,15 +197,17 @@ export class Tour {
     this.#spot.style.transform = `translate(${rect.left - pad}px, ${rect.top - pad}px)`;
     this.#spot.style.width = `${rect.width + pad * 2}px`;
     this.#spot.style.height = `${rect.height + pad * 2}px`;
-    // Above the target, unless it sits inside an open sheet (then at the top, clear of it).
+    // Next to the target, unless it sits inside an open sheet (then at the top, clear of it).
     const inSheet = target?.closest(".sheet") !== null;
     if (inSheet) {
       bubble.top = "calc(var(--safe-top) + 66px)";
       bubble.bottom = "auto";
       bubble.left = "50%";
     } else {
-      bubble.top = "auto";
-      bubble.bottom = `${innerHeight - rect.top + 14}px`;
+      // Above the target; below it when the target is near the top (Leave, playing as a pet).
+      const nearTop = rect.top + rect.height / 2 < innerHeight / 2;
+      bubble.top = nearTop ? `${rect.bottom + 14}px` : "auto";
+      bubble.bottom = nearTop ? "auto" : `${innerHeight - rect.top + 14}px`;
       const half = Math.min(innerWidth - 24, 400) / 2;
       const center = Math.min(
         innerWidth - half - 12,

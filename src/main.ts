@@ -106,7 +106,8 @@ function startAudio(): void {
     audio = new GameAudio(ctx);
     setAudio(audio);
     audio.setVolumes(settings.music, settings.effects);
-    audio.setDaylight(world.daylight);
+    // Sound can start on the first-launch screens, before the world exists:
+    // the game loop tells it the time of day (see lastAudioSync).
   });
 }
 
@@ -885,6 +886,8 @@ window.addEventListener("keydown", (event) => {
 
 let control: ControlOverlay | null = null;
 const follow = new Vector3();
+/** Where the camera looked from before the player took a pet: it turns back on leaving. */
+let yawBeforeControl = 0;
 
 /** The player takes control of a pet in the habitat on screen. */
 async function takeControl(id: string): Promise<void> {
@@ -909,6 +912,7 @@ async function takeControl(id: string): Promise<void> {
     });
   }
   if (world.controlled !== animal) return;
+  yawBeforeControl = camera.yaw;
   control.show(animal, settings.stick);
   petCue(animal.breed.kind);
   hud.setControlling(true);
@@ -927,6 +931,8 @@ function releaseControl(): void {
   if (view && mode === "habitat") {
     const { target, distance, minDistance, maxDistance } = view.framing;
     camera.frame(target, distance, minDistance, maxDistance, false, view.displayWidth, 0.42);
+    // Following the pet swung the camera round, maybe behind a wall: turn back.
+    camera.setYaw(yawBeforeControl);
     camera.onZoomOut = showMap;
   }
   void save();
@@ -1016,6 +1022,7 @@ const step = (dt: number): void => {
   }
 };
 let lastMapSync = 0;
+let lastAudioSync = -Infinity;
 let lastBuildSync = 0;
 let lastBadge = 0;
 
@@ -1036,6 +1043,10 @@ function frame(now: number): void {
     hud.readEvents(world.events);
   }
   if (mode !== "character") scene.setDaylight(world.daylight);
+  if (audio && now - lastAudioSync > 1000) {
+    lastAudioSync = now;
+    audio.setDaylight(world.daylight);
+  }
   const width = canvas?.clientWidth ?? 0;
   const height = canvas?.clientHeight ?? 0;
   if (mode === "character") {
@@ -1049,7 +1060,6 @@ function frame(now: number): void {
     }
   } else {
     if (now - lastMapSync > 500) {
-      audio?.setDaylight(world.daylight);
       lastMapSync = now;
       syncMap();
     }
