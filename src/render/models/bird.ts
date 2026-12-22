@@ -316,7 +316,8 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
         blend: 0.006,
       },
     );
-    const geometry = wing.mesh(cell * 0.8, 0.3);
+    // A finer grid on the wings, so the barring reads as fine scallops.
+    const geometry = wing.mesh(cell * (bars ? 0.5 : 0.8), 0.3);
     paintSculpt(geometry, wing, 1, 0.05 * r, 0.3 * r, (p, _w, out) => {
       const along = p.clone().sub(shoulder).dot(tipDirection) / wl;
       if (bars) {

@@ -55,6 +55,8 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
   const legR = 0.9 * look.legs.radius;
   const cat = look.ears.shape === "cat";
   const fluff = look.fluff;
+  /** A long-coated dog: fur clumps on the chest, legs, thighs and tail. */
+  const feathered = !cat && fluff > 0.02 && look.tail.curl < 0.5;
   const scale = L / 0.64;
   const c = look.colors;
 
@@ -414,6 +416,18 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
         region: LEG,
         blend: 0.035,
       });
+      if (feathered) {
+        // Feathering down the back of the front leg.
+        sculpt.cone(
+          v(elbow.x, elbow.y - 0.1 * H, elbow.z - 0.5 * legR),
+          1.2 * legR,
+          v(elbow.x, elbow.y - 0.8 * H, elbow.z - 2.6 * legR),
+          0.45 * legR,
+          0.65,
+          v(1, 0, 0),
+          { bone: upper, region: LEG, blend: 0.01 },
+        );
+      }
       // Point of the elbow, behind.
       sculpt.ellipsoid(
         v(elbow.x, elbow.y + 0.2 * legR, elbow.z - 0.55 * legR),
@@ -465,6 +479,18 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
         region: LEG,
         blend: 0.015,
       });
+      if (feathered) {
+        // Britches: fur hanging from the back of the thigh.
+        sculpt.cone(
+          v(x * 0.95, E - 0.35 * H, z - 0.1 * L),
+          0.36 * W,
+          v(x * 0.95, E - 1.2 * H, z - 0.2 * L),
+          0.1 * W,
+          0.65,
+          v(1, 0, 0),
+          { bone: upper, region: BODY, blend: 0.012 },
+        );
+      }
       // Point of the hock, behind.
       sculpt.ellipsoid(
         v(hock.x, hock.y + 0.25 * legR, hock.z - 0.45 * legR),
@@ -524,6 +550,44 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
         blend: i === 0 ? 0.03 : 0.01,
       },
     );
+  }
+
+  // Fur clumps on long coats: a full chest, and soft pointed tufts that hang
+  // from the back of the front legs, the thighs and under the tail, and stand out
+  // from a long-haired cat's cheeks. Each is a flattened cone, blended in a
+  // little so it reads as a clump of fur, not a separate part.
+  if (feathered) {
+    // A soft, full bib of fur on the chest.
+    sculpt.ellipsoid(v(0, E - 0.35 * H, zF - 0.04 * L), v(0.5 * W, 0.55 * H, 0.1 * L), {
+      bone: chestBone,
+      region: CHEST,
+      blend: 0.03,
+    });
+    if (curl < 0.5 && plume > 0.03) {
+      for (const t of [0.25, 0.5, 0.75, 1.0]) {
+        const k = Math.min(2, Math.floor(t * 3));
+        const base = (tailPath[k] as Vector3).clone().lerp(tailPath[k + 1] as Vector3, t * 3 - k);
+        const tip = base.clone().add(v(0, -2.2 * plume, -1.0 * plume));
+        sculpt.cone(base, 0.8 * plume, tip, 0.08 * plume, 0.6, v(1, 0, 0), {
+          bone: tailBones[k] as number,
+          region: TAIL,
+          blend: 0.008,
+        });
+      }
+    }
+  }
+  if (cat && fluff > 0.03) {
+    for (const side of [-1, 1]) {
+      sculpt.cone(
+        v(side * 0.7 * R, head.y - 0.35 * R, head.z + 0.05 * R),
+        0.3 * R,
+        v(side * 1.2 * R, head.y - 0.62 * R, head.z - 0.1 * R),
+        0.04 * R,
+        0.5,
+        v(0, 0, 1),
+        { bone: headBone, region: HEAD, blend: 0.01 },
+      );
+    }
   }
 
   // Mesh the blended surface.

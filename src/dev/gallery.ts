@@ -3,19 +3,24 @@
  * turning slowly, cycling through idle, move, eat, sleep and sick, at the
  * graphics setting in the URL (?quality=low|medium|high). Never in the
  * production build. `?breed=husky` shows one breed close up; `?action=sleep`
- * and `?state=sick` hold one pose.
+ * and `?state=sick` hold one pose. `?item=catTree` shows one item instead
+ * (several: `?item=catTree,sofa`).
  */
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three";
 import { BREEDS, LOOKS } from "../content/animals/index.ts";
 import { OrbitCamera } from "../render/camera.ts";
 import { CameraGestures } from "../input/cameraGestures.ts";
 import { Lighting } from "../render/lighting.ts";
+import { itemData } from "../content/items/index.ts";
+import { materials } from "../render/materials.ts";
 import { palette } from "../render/palette.ts";
 import { QUALITY, pickQuality } from "../render/quality.ts";
 import { GameRenderer } from "../render/renderer.ts";
 import { AnimalView } from "../render/views/animalView.ts";
+import { buildItem } from "../render/views/decor.ts";
 import type { Action } from "../sim/entities/animal.ts";
 import { Animal } from "../sim/entities/animal.ts";
+import { Random } from "../sim/random.ts";
 import type { LifeState } from "../sim/entities/entity.ts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
@@ -36,7 +41,30 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 const only = params.get("breed");
-const ids = Object.keys(BREEDS).filter((id) => !only || id === only);
+const itemIds = (params.get("item") ?? "").split(",").filter(Boolean);
+const ids = itemIds.length > 0 ? [] : Object.keys(BREEDS).filter((id) => !only || id === only);
+for (const [i, id] of itemIds.entries()) {
+  const parts = buildItem(itemData(id), {
+    detail: quality.detail,
+    random: new Random(7),
+    water: false,
+    headroom: 3,
+  });
+  const turntable = new Group();
+  turntable.position.x = (i - (itemIds.length - 1) / 2) * 1.6;
+  for (const [list, material] of [
+    [[...parts.smooth, ...parts.moving.smooth], materials.smooth],
+    [[...parts.faceted, ...parts.moving.faceted], materials.faceted],
+  ] as const) {
+    for (const geometry of list) {
+      const mesh = new Mesh(geometry, material);
+      mesh.castShadow = true;
+      turntable.add(mesh);
+    }
+  }
+  turntable.rotation.y = Number(params.get("angle") ?? 0);
+  scene.add(turntable);
+}
 // Show every animal at a similar size: each is scaled to about 1 unit long.
 const views: { view: AnimalView; turntable: Group }[] = [];
 const camera = new OrbitCamera();

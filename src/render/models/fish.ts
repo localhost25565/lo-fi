@@ -33,16 +33,27 @@ function asFish(look: Look): FishLook {
 /**
  * A fin: a thin membrane spread from `base` out to an outline in (z, y),
  * in rings, so its color can change from the body out to the edge. Both
- * faces and the rim are closed; `paint(t, out)` colors it by `t` (0 at the
- * base, 1 at the edge).
+ * faces and the rim are closed; `paint(t, ray, out)` colors it by `t` (0 at
+ * the base, 1 at the edge) and `ray` (1 along the fin's rays, 0 between).
+ * The outline is resampled finer so the rays read as soft lines.
  */
 function fin(
   outline: [number, number][],
   base: [number, number],
   thickness: number,
   rings: number,
-  paint: (t: number, out: Color) => void,
+  paint: (t: number, ray: number, out: Color) => void,
 ): BufferGeometry {
+  const steps = 2 + rings;
+  const fine: [number, number][] = [];
+  for (let i = 0; i < outline.length - 1; i++) {
+    const [z0, y0] = outline[i] as [number, number];
+    const [z1, y1] = outline[i + 1] as [number, number];
+    for (let k = 0; k < steps; k++)
+      fine.push([z0 + ((z1 - z0) * k) / steps, y0 + ((y1 - y0) * k) / steps]);
+  }
+  fine.push(outline[outline.length - 1] as [number, number]);
+  outline = fine;
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
@@ -60,10 +71,11 @@ function fin(
     ny: number,
     nz: number,
     t: number,
+    ray: number,
   ) => {
     positions.push(x, y, z);
     normals.push(nx, ny, nz);
-    paint(t, color);
+    paint(t, ray, color);
     colors.push(color.r, color.g, color.b);
   };
   for (const side of [-1, 1]) {
@@ -76,8 +88,11 @@ function fin(
         const d = point(i, k + 1);
         const quad = side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c];
         const ts = side > 0 ? [k, k, k + 1, k, k + 1, k + 1] : [k, k + 1, k, k, k + 1, k + 1];
-        for (let j = 0; j < 6; j++)
-          push(x, quad[j] as [number, number], side, 0, 0, (ts[j] as number) / rings);
+        const is = side > 0 ? [i, i + 1, i + 1, i, i + 1, i] : [i, i + 1, i + 1, i, i, i + 1];
+        for (let j = 0; j < 6; j++) {
+          const ray = (is[j] as number) % 2 === 0 ? 1 : 0;
+          push(x, quad[j] as [number, number], side, 0, 0, (ts[j] as number) / rings, ray);
+        }
       }
     }
   }
@@ -97,7 +112,7 @@ function fin(
       [h, b],
       [-h, b],
     ] as const) {
-      push(x, p, 0, ny / len, nz / len, 1);
+      push(x, p, 0, ny / len, nz / len, 1, 0);
     }
   }
   const geometry = new BufferGeometry();
@@ -198,8 +213,10 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   // Fins are a little see-through above the low setting (one more draw call per fish).
   const sheer = detail > 0 ? "sheer" : false;
   /** Fin color, paler or deeper toward the edge (`t` 0 at the body, 1 at the edge). */
-  const finPaint = (t: number, out: Color) => {
+  const finPaint = (t: number, ray: number, out: Color) => {
     out.lerpColors(finColor, finEdge, smoothstep(0.4, 1, t));
+    // Soft rays, a little deeper, fading out toward the pale edge.
+    out.multiplyScalar(1 - 0.13 * ray * (1 - smoothstep(0.5, 1, t)));
   };
 
   // Tail fin: forked (goldfish) or a soft, drooping veil (betta), with a scalloped edge.
@@ -270,7 +287,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       thickness * 0.8,
     );
     paintVertices(geometry, (p, out) => {
-      finPaint(-p.x / (1.2 * pec), tint);
+      finPaint(-p.x / (1.2 * pec), 0, tint);
       out.copy(tint);
     });
     geometry.rotateY(-Math.PI / 2 + side * 0.6);

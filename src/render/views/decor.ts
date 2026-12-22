@@ -1,4 +1,5 @@
 import {
+  BufferAttribute,
   type BufferGeometry,
   Color,
   ConeGeometry,
@@ -48,6 +49,35 @@ function cylinder(
 
 function solid(color: number): { bottom: number; top: number } {
   return { bottom: color, top: color };
+}
+
+/** A post wrapped in sisal rope: fine light and dark stripes, darker at the foot. Sits on y = 0. */
+function sisal(radius: number, height: number, detail: Detail): BufferGeometry {
+  // One row of vertices per turn of rope, colored light and dark in turn (non-indexed, so rows don't blend).
+  const turns = Math.max(4, Math.round(height / (detail > 0 ? 0.035 : 0.06)));
+  const post = new CylinderGeometry(
+    radius,
+    radius,
+    height,
+    10 + detail * 4,
+    turns,
+    true,
+  ).toNonIndexed();
+  post.translate(0, height / 2, 0);
+  const step = height / turns;
+  const position = post.getAttribute("position");
+  const colors = new Float32Array(position.count * 3);
+  const light = new Color(palette.butter);
+  const dark = new Color(palette.sand);
+  const out = new Color();
+  for (let i = 0; i < position.count; i += 3) {
+    const y = (position.getY(i) + position.getY(i + 1) + position.getY(i + 2)) / 3;
+    out.copy(Math.floor(y / step) % 2 === 0 ? light : dark);
+    out.multiplyScalar(1 - 0.2 * Math.max(0, 1 - y / 0.15));
+    for (let k = i; k < i + 3; k++) out.toArray(colors, k * 3);
+  }
+  post.setAttribute("color", new BufferAttribute(colors, 3));
+  return post;
 }
 
 /** A puffy rounded bolster running round the edge of a bed, `width` by `depth`. */
@@ -168,15 +198,20 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
   switch (data.model ?? data.id) {
     case "dogHouse": {
       smooth(
-        roundedBox(1.2, 0.8, 1.1, 0.07, detail, { bottom: palette.butter, top: palette.cream }),
+        // A chunky plinth, then the walls.
+        roundedBox(1.3, 0.1, 1.2, 0.045, detail, solid(palette.peach)),
+        roundedBox(1.2, 0.72, 1.1, 0.08, detail, {
+          bottom: palette.butter,
+          top: palette.cream,
+        }).translate(0, 0.08, 0),
       );
       // Two roof halves sloping down from one ridge: each half's inner top edge sits on the ridge.
       const length = 0.82;
-      const thickness = 0.08;
+      const thickness = 0.12;
       const pitch = 0.62;
       const ridge = 1.32;
       for (const side of [-1, 1]) {
-        const roof = roundedBox(length, thickness, 1.25, 0.03, detail, solid(palette.coral));
+        const roof = roundedBox(length, thickness, 1.32, 0.05, detail, solid(palette.coral));
         const angle = -side * pitch;
         roof.rotateZ(angle);
         // Where the inner top edge (x = -side × length / 2, y = thickness) ends up after turning.
@@ -195,9 +230,60 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
       gable.scale(1, rise / (1.5 * radius), 1);
       gable.translate(0, 0.8 + (radius / 2) * (rise / (1.5 * radius)), 0);
       smooth(paintGradient(gable, { bottom: palette.cream, top: palette.cream }));
-      smooth(
-        roundedBox(0.44, 0.52, 0.04, 0.04, detail, solid(palette.ink)).translate(0, 0.04, 0.54),
+      // A rounded ridge cap along the top of the roof.
+      const cap = new CylinderGeometry(0.065, 0.065, 1.28, 8 + detail * 4, 1);
+      cap.rotateX(Math.PI / 2);
+      cap.translate(0, ridge + 0.03, 0);
+      smooth(paintSolid(cap, palette.coral));
+      // An arched doorway with a soft cream frame.
+      const doorWidth = 0.42;
+      const doorHeight = 0.36;
+      const arch = new CylinderGeometry(
+        doorWidth / 2,
+        doorWidth / 2,
+        0.04,
+        12 + detail * 6,
+        1,
+        false,
+        0,
+        Math.PI,
       );
+      arch.rotateX(Math.PI / 2);
+      arch.rotateZ(Math.PI / 2);
+      arch.translate(0, 0.1 + doorHeight, 0.56);
+      smooth(
+        roundedBox(
+          doorWidth + 0.1,
+          doorHeight + 0.05,
+          0.05,
+          0.025,
+          detail,
+          solid(palette.cream),
+        ).translate(0, 0.08, 0.545),
+        roundedBox(doorWidth, doorHeight, 0.05, 0.01, detail, solid(palette.ink)).translate(
+          0,
+          0.1,
+          0.56,
+        ),
+        paintSolid(arch, palette.ink),
+      );
+      // A paw print above the door.
+      const pad = new CylinderGeometry(0.045, 0.045, 0.02, 10 + detail * 4);
+      pad.rotateX(Math.PI / 2);
+      pad.scale(1.15, 0.9, 1);
+      pad.translate(0, 0.78, 0.56);
+      smooth(paintSolid(pad, palette.coral));
+      for (const [x, y] of [
+        [-0.06, 0.85],
+        [-0.022, 0.875],
+        [0.022, 0.875],
+        [0.06, 0.85],
+      ] as const) {
+        const toe = new CylinderGeometry(0.018, 0.018, 0.02, 8 + detail * 2);
+        toe.rotateX(Math.PI / 2);
+        toe.translate(x, y, 0.56);
+        smooth(paintSolid(toe, palette.coral));
+      }
       break;
     }
     case "waterBowl":
@@ -239,16 +325,12 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
     }
     case "scratchingPost":
       smooth(
-        roundedBox(size.w, 0.06, size.d, 0.02, detail, solid(palette.cream)),
-        cylinder(0.07, 0.07, size.h - 0.1, 8 + detail * 2, {
-          bottom: palette.kraftDeep,
-          top: palette.kraft,
-        }),
-        roundedBox(size.w * 0.8, 0.05, size.d * 0.8, 0.02, detail, solid(palette.lilac)).translate(
-          0,
-          size.h - 0.05,
-          0,
-        ),
+        roundedBox(size.w, 0.07, size.d, 0.03, detail, solid(palette.cream)),
+        sisal(0.075, size.h - 0.1, detail),
+        roundedBox(size.w * 0.85, 0.09, size.d * 0.85, 0.04, detail, {
+          bottom: palette.cream,
+          top: palette.lilac,
+        }).translate(0, size.h - 0.08, 0),
       );
       break;
     case "featherToy": {
@@ -383,21 +465,25 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
       smooth(
         roundedBox(0.6, 0.1, 0.46, 0.05, detail, { bottom: palette.fabric, top: palette.sky }),
         bolster(0.75, 0.6, 0.09, detail, palette.sky),
-        roundedBox(0.52, 0.09, 0.38, 0.045, detail, solid(palette.cream)).translate(0, 0.06, 0),
-      );
-      break;
-    case "catTree":
-      smooth(
-        roundedBox(0.75, 0.08, 0.75, 0.03, detail, solid(palette.cream)),
-        cylinder(0.08, 0.08, 1.25, 8 + detail * 2, { bottom: palette.sand, top: palette.butter }),
-        cylinder(0.07, 0.07, 0.7, 8 + detail * 2, solid(palette.sand)).translate(0.22, 0, 0.2),
-        roundedBox(0.6, 0.08, 0.5, 0.03, detail, solid(palette.cream)).translate(0.12, 0.7, 0.1),
-        roundedBox(0.6, 0.14, 0.55, 0.06, detail, {
+        roundedBox(0.52, 0.09, 0.38, 0.045, detail, {
           bottom: palette.cream,
-          top: palette.lilac,
-        }).translate(0, 1.25, 0),
+          top: palette.rose,
+        }).translate(0, 0.06, 0),
       );
       break;
+    case "catTree": {
+      // Posts wrapped in sisal rope (fine stripes), with puffy cushioned platforms.
+      const cushion = (w: number, d: number, top: number) =>
+        roundedBox(w, 0.13, d, 0.06, detail, { bottom: palette.cream, top });
+      smooth(
+        roundedBox(0.8, 0.1, 0.8, 0.045, detail, solid(palette.cream)),
+        sisal(0.085, 1.25, detail),
+        sisal(0.07, 0.7, detail).translate(0.22, 0, 0.2),
+        cushion(0.6, 0.5, palette.mint).translate(0.12, 0.66, 0.1),
+        cushion(0.62, 0.56, palette.lilac).translate(0, 1.22, 0),
+      );
+      break;
+    }
     case "litterBox":
       smooth(
         roundedBox(0.62, 0.18, 0.46, 0.05, detail, { bottom: palette.mint, top: palette.mint }),
