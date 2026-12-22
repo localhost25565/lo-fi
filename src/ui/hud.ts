@@ -395,7 +395,6 @@ export class Hud {
     if (this.#el.coins.textContent !== coins) this.#el.coins.textContent = coins;
     const toNext = Math.ceil(xpForLevel(progress.level + 1) - progress.xp);
     this.#el.stats.setAttribute("aria-label", TEXT.statsLabel(level, toNext, coins));
-    this.#el.stats.dataset.ready = String(progress.habitatsReady > 0);
 
     // Home shows when another habitat needs attention (an icon and a thicker ring, not only color).
     let elsewhere = 0;

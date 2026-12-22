@@ -759,31 +759,6 @@ body.loading #game {
   transition: width 0.4s ease-out;
 }
 
-/* A new habitat is ready to add: a "+" badge on the stats pill's corner (a mark, not only
-   color). It sits over the corner, so it never takes room from the coins or the time. */
-.stats {
-  position: relative;
-}
-
-.stats[data-ready="true"]::after {
-  content: "+";
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px #fff;
-  color: #fff;
-  font-size: 0.9375rem;
-  line-height: 1;
-}
-
-/* The place gives way first: its name shortens (then only its icon shows) so level, coins
-   and the time always fit, even with a 4- or 5-digit coin count. */
 /* A round button with the icon of the habitat on screen. */
 .top-bar .place {
   justify-content: center;
