@@ -254,5 +254,9 @@ DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi_test bun test
 `dist/` is plain static files: any static host can serve it. It is an installable web app with a
 service worker that precaches every file, so the game works offline after the first visit.
 
+Every push to `main` that passes CI is published to GitHub Pages (the `deploy` job in
+`.github/workflows/ci.yml`), without online features. It needs **Settings → Pages → Source:
+GitHub Actions** once.
+
 The online server runs anywhere Bun runs, with any Postgres: set the environment variables above
 and run `bun server/index.ts`. It needs a host that keeps it running (WebSockets are long-lived).
