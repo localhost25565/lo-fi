@@ -60,7 +60,7 @@ export const PRIVACY_TEXT = {
   keep: "Until you delete your account. Reports are kept until they are handled, then removed with the account they're about.",
   deleteTitle: "Deleting your account",
   delete:
-    "In the game: Settings → Online → Delete account. This deletes everything the server holds for you, straight away. Without the game, ask on the account deletion page (linked below when the game has online play).",
+    "In the game: Settings → Online account → Delete online account. This deletes everything the server holds for you, straight away. Without the game, ask on the account deletion page (linked below when the game has online play).",
   deleteLink: "Ask for your account to be deleted",
   childrenTitle: "Children",
   children:
@@ -72,7 +72,7 @@ export const PRIVACY_TEXT = {
 export const DELETION_TEXT = {
   title: "Delete your account",
   intro:
-    "The quickest way is in the game: Settings → Online → Delete account. It deletes everything straight away.",
+    "The quickest way is in the game: Settings → Online account → Delete online account. It deletes everything straight away.",
   withoutGame:
     "No longer have the game? Ask here. We never had your email, so we can't write back: instead, your account is deleted 30 days after you ask, unless someone signs in to it before then (that cancels the request, so nobody can delete an account that's still played).",
   whatGoes:
