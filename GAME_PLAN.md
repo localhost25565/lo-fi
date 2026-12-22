@@ -268,8 +268,9 @@ All three share the same palette, matte finish and lighting, which is what makes
   they're crisp (a tuxedo cat's white chest and socks).
 - **Thin parts** (ears, fins, wings, tails) are thin shapes with a little thickness; fins are paler toward the edge
   and slightly see-through on higher settings.
-- **Faces:** eyes are only black: glossy black beads with a small highlight (the only shiny part), no colored
-  iris and no white around them, for every animal and breed. Shaped noses, simple mouths, a pink tongue when
+- **Faces:** eyes are only black: glossy black beads (the only shiny part), no colored iris and no white around
+  them, for every animal and breed. No highlight is painted or modeled on: the shine comes from the light
+  reflecting off the glossy surface. Shaped noses, simple mouths, a pink tongue when
   panting.
 - **Real coat colors:** colors follow real breeds and varieties (no pink or blue dogs).
 - **Babies:** rounder bodies, bigger heads and shorter legs than adults, growing into adult proportions.
