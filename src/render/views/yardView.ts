@@ -1,4 +1,4 @@
-import { type BufferGeometry, CircleGeometry, Vector3 } from "three";
+import { type BufferGeometry, RingGeometry, Vector3 } from "three";
 import type { Habitat } from "../../sim/habitats/habitat.ts";
 import type { Random } from "../../sim/random.ts";
 import { type Detail, paintGradient, varyFaces } from "../kit/paint.ts";
@@ -30,8 +30,19 @@ export class YardView extends HabitatView {
 
   protected buildScenery(detail: Detail, random: Random): void {
     const { width, depth } = this.habitat.spec;
-    const ground = new CircleGeometry(Math.max(width, depth) * 1.1, 12 + detail * 6).toNonIndexed();
+    // The lawn: rings of soft patches rather than one fan of long slivers,
+    // with a gentle roll so it isn't perfectly flat outside the fence.
+    const radius = Math.max(width, depth) * 1.1;
+    const ground = new RingGeometry(0.001, radius, 14 + detail * 6, 4 + detail * 2).toNonIndexed();
     ground.rotateX(-Math.PI / 2);
+    const lawn = ground.getAttribute("position");
+    for (let i = 0; i < lawn.count; i++) {
+      const x = lawn.getX(i);
+      const z = lawn.getZ(i);
+      const out = Math.max(0, Math.hypot(x, z) - Math.max(width, depth) * 0.6);
+      lawn.setY(i, out * 0.04 * (1 + Math.sin(x * 0.7) * Math.cos(z * 0.6)));
+    }
+    ground.computeVertexNormals();
     const grass = surfaceColors(this.habitat.surface("ground").colors);
     paintGradient(ground, { bottom: grass.top, top: grass.top });
     varyFaces(ground, 0.035, () => random.next());

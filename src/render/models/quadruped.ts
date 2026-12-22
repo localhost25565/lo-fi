@@ -521,8 +521,11 @@ class QuadrupedAnimator implements Animator {
       0.6 * this.#sleep +
       Math.sin(time * manner.wagSpeed * 2.2 + seed) * 0.25 * mood * (manner === CAT ? 1 : 0);
 
-    // Eyes: blink, half shut when sick, shut asleep.
-    const open = Math.min(blink(time, seed), 1 - 0.45 * this.#sick) * (1 - 0.9 * this.#sleep);
+    // Eyes: blink, half shut when sick or contentedly eating, shut asleep.
+    // Eating, they half shut their eyes in contentment.
+    const open =
+      Math.min(blink(time, seed), 1 - 0.45 * this.#sick, 1 - 0.45 * this.#eat) *
+      (1 - 0.9 * this.#sleep);
     this.#eyes.scale.y = Math.max(0.08, open);
   }
 }

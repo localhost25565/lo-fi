@@ -31,7 +31,8 @@ const PAW = 6;
 const TAIL = 7;
 const INNER_EAR = 8;
 const FACE = 9;
-const REGIONS = 10;
+const BLUSH = 10;
+const REGIONS = 11;
 
 /** Grid cell size per detail level for a dog the Golden's size; smaller cells, more triangles. */
 const CELL = [0.031, 0.025, 0.02] as const;
@@ -323,6 +324,19 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
       flat,
       facing,
       { bone: earBone, region: INNER_EAR, paint: true },
+    );
+  }
+
+  // A soft blush on each cheek, below and behind the eyes.
+  for (const side of [-1, 1]) {
+    sculpt.ellipsoid(
+      v(
+        side * (cat ? 0.55 : 0.5) * R,
+        head.y - (cat ? 0.22 : 0.18) * R,
+        head.z + (cat ? 0.45 : 0.4) * R,
+      ),
+      v(0.24 * R, 0.17 * R, 0.24 * R),
+      { bone: headBone, region: BLUSH, paint: true },
     );
   }
 
@@ -658,6 +672,7 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
   const legColor = new Color(palette[c.legs]);
   const tailTip = new Color(palette[c.tailTip ?? c.back]);
   const innerEar = new Color(palette[c.innerEar]);
+  const blush = new Color(palette.blush);
   const regionColors = Array.from({ length: REGIONS }, () => new Color());
   const weights = new Float64Array(REGIONS);
   const mixed = new Color();
@@ -691,6 +706,10 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
     (regionColors[HEAD] as Color).lerpColors(back, faceColor, c.crisp > 0.5 ? 0 : 0.45);
     (regionColors[INNER_EAR] as Color).copy(innerEar);
     (regionColors[FACE] as Color).copy(faceColor);
+    // Blush: the cheek's own color warmed toward pink, kept soft.
+    (regionColors[BLUSH] as Color)
+      .copy(c.crisp > 0.5 ? faceColor : (regionColors[HEAD] as Color))
+      .lerp(blush, 0.32);
     (regionColors[MUZZLE] as Color).lerpColors(back, c.face === c.back ? light : faceColor, 0.6);
     (regionColors[EAR] as Color).copy(back).multiplyScalar(0.86);
     (regionColors[LEG] as Color).lerpColors(legColor, coat, smoothstep(0.45 * E, 0.95 * E, y));
@@ -757,7 +776,7 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
   });
 
   // Eyes: plain glossy black beads set into the face under the brows, a little to the sides.
-  const eyeRadius = (cat ? 0.16 : 0.145) * R;
+  const eyeRadius = (cat ? 0.16 : 0.158) * R;
   const eyeY = head.y + (cat ? 0.08 : 0.13) * R;
   const eyes = rig.bone("eyes", headBone, 0, eyeY, head.z + 0.5 * R);
   const segments = 8 + detail * 4;

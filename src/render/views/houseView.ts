@@ -29,18 +29,45 @@ export function room(
   surfaces: RoomSurfaces = DEFAULT_ROOM,
 ): BufferGeometry[] {
   const boards = surfaces.floor;
-  const floor = roundedBox(width, 0.1, depth, 0.03, detail, boards);
-  floor.translate(0, -0.1, 0);
-  // Planks (or tiles, in squares) in two tones.
-  const plank = 0.3;
   const tiles = surfaces.tiles === true;
   const light = new Color(boards.top);
-  paintVertices(floor, (p, out) => {
-    const a = Math.floor((p.x + width) / plank);
-    const b = tiles ? Math.floor((p.z + depth) / plank) : 0;
-    out.setHex((a + b) % 2 === 0 ? boards.top : boards.bottom);
-    out.lerp(light, 0.6);
-  });
+  const floor: BufferGeometry[] = [];
+  if (tiles) {
+    // Tiles: one slab, painted in squares of two tones.
+    const plank = 0.3;
+    const slab = roundedBox(width, 0.1, depth, 0.03, detail, boards);
+    slab.translate(0, -0.1, 0);
+    paintVertices(slab, (p, out) => {
+      const a = Math.floor((p.x + width) / plank);
+      const b = Math.floor((p.z + depth) / plank);
+      out.setHex((a + b) % 2 === 0 ? boards.top : boards.bottom);
+      out.lerp(light, 0.6);
+    });
+    floor.push(slab);
+  } else {
+    // Planks: separate soft-edged boards, so the grooves between them show,
+    // each in two lengths with the joins staggered from board to board.
+    const count = Math.max(1, Math.round(width / 0.32));
+    const plank = width / count;
+    const deep = new Color(boards.bottom).lerp(light, 0.45);
+    const shallow = new Color(boards.top);
+    for (let i = 0; i < count; i++) {
+      const join = depth * (0.3 + 0.4 * ((i * 0.618) % 1));
+      for (const [from, to] of [
+        [0, join],
+        [join, depth],
+      ] as const) {
+        const length = to - from;
+        const tone = (i + (from > 0 ? 1 : 0)) % 2 === 0 ? shallow : deep;
+        const board = roundedBox(plank - 0.012, 0.1, length - 0.012, 0.014, 0, {
+          bottom: tone.getHex(),
+          top: tone.getHex(),
+        });
+        board.translate(-width / 2 + plank * (i + 0.5), -0.1, -depth / 2 + from + length / 2);
+        floor.push(board);
+      }
+    }
+  }
   const wall = surfaces.wall;
   const back = roundedBox(width + 0.12, height, 0.12, 0.03, detail, wall).translate(
     0,
@@ -53,17 +80,41 @@ export function room(
     0,
   );
   const trim = { bottom: palette.cream, top: palette.cream };
-  const baseBack = roundedBox(width, 0.12, 0.04, 0.01, detail, trim).translate(
+  const baseBack = roundedBox(width, 0.12, 0.07, 0.02, detail, trim).translate(
     0,
     0,
     -depth / 2 + 0.01,
   );
-  const baseLeft = roundedBox(0.04, 0.12, depth, 0.01, detail, trim).translate(
+  const baseLeft = roundedBox(0.07, 0.12, depth, 0.02, detail, trim).translate(
     -width / 2 + 0.01,
     0,
     0,
   );
-  return [floor, back, left, baseBack, baseLeft];
+  // Wainscoting: a deeper lower panel on each wall, topped with a soft cream rail.
+  const panelHeight = Math.min(0.9, height * 0.35);
+  const panelTone = new Color(wall.bottom).multiplyScalar(0.92).getHex();
+  const panel = { bottom: panelTone, top: panelTone };
+  const panelBack = roundedBox(width, panelHeight, 0.04, 0.015, detail, panel).translate(
+    0,
+    0,
+    -depth / 2 + 0.01,
+  );
+  const panelLeft = roundedBox(0.04, panelHeight, depth, 0.015, detail, panel).translate(
+    -width / 2 + 0.01,
+    0,
+    0,
+  );
+  const railBack = roundedBox(width, 0.06, 0.07, 0.025, detail, trim).translate(
+    0,
+    panelHeight - 0.02,
+    -depth / 2 + 0.025,
+  );
+  const railLeft = roundedBox(0.07, 0.06, depth, 0.025, detail, trim).translate(
+    -width / 2 + 0.025,
+    panelHeight - 0.02,
+    0,
+  );
+  return [...floor, back, left, panelBack, panelLeft, railBack, railLeft, baseBack, baseLeft];
 }
 
 /** A room in the house for cats. */
