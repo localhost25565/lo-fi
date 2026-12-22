@@ -190,6 +190,13 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       },
     );
     out.lerp(lips, (weights[LIPS] ?? 0) / ((weights[0] ?? 0) + (weights[1] ?? 0) || 1));
+    // Gill cover: a soft curved line behind the head, on the sides.
+    const gill = 0.2 * L + 0.1 * L * ((p.y + 0.05 * H) / H) ** 2;
+    const side = Math.min(1, Math.abs(p.x) / (0.3 * W));
+    out.multiplyScalar(1 - 0.14 * side * (1 - smoothstep(0, 0.035 * L, Math.abs(p.z - gill))));
+    // A deeper line along the top of the back, and a soft pale sheen low on the flank.
+    out.multiplyScalar(1 - 0.12 * smoothstep(0.3, 0.5, p.y / H));
+    out.lerp(belly, 0.25 * side * (1 - smoothstep(0, 0.25, Math.abs(p.y / H + 0.12))));
   });
   rig.add(body, spine);
 

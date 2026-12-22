@@ -292,21 +292,37 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       shoulder.y,
       shoulder.z,
     );
-    const tipDirection = axis
-      .clone()
-      .negate()
-      .add(v(0, -0.15, 0))
-      .normalize();
+    // Folded wings sweep back along the body toward the tail, ending above the perch.
+    const tipDirection = v(0, -0.62, -0.78).normalize();
     const tip = shoulder
       .clone()
       .addScaledVector(tipDirection, wl)
       .add(v(-side * 0.25 * r, 0, 0));
     const wing = new Sculpt(scale);
-    wing.cone(shoulder, 0.5 * r, tip, 0.06 * r, 0.3, v(side, 0, 0), {
+    // Coverts: the rounded front of the folded wing.
+    const covert = shoulder.clone().lerp(tip, 0.62);
+    wing.cone(shoulder, 0.5 * r, covert, 0.22 * r, 0.3, v(side, 0, 0), {
       bone: wingBone,
       region: 0,
       blend: 0.004,
     });
+    // Flight feathers: long, slim and layered, each a little lower and
+    // shorter, fanned back toward the tail past the coverts.
+    for (let i = 0; i < 4; i++) {
+      const base = shoulder
+        .clone()
+        .addScaledVector(tipDirection, (0.36 + 0.05 * i) * wl)
+        .add(v(-side * 0.03 * r * i, -0.1 * r * i, 0));
+      const end = shoulder
+        .clone()
+        .addScaledVector(tipDirection, (1.02 - 0.07 * i) * wl)
+        .add(v(-side * (0.2 + 0.05 * i) * r, -0.16 * r * i, 0));
+      wing.cone(base, 0.26 * r, end, 0.09 * r, 0.4, v(side, 0, 0), {
+        bone: wingBone,
+        region: 0,
+        blend: 0.0012,
+      });
+    }
     wing.ellipsoid(
       shoulder.clone().addScaledVector(tipDirection, 0.2 * wl),
       v(0.22 * r, 0.55 * r, 0.6 * r),
@@ -348,19 +364,26 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     .add(v(0, -0.25, 0))
     .normalize();
   const tailSculpt = new Sculpt(scale);
-  tailSculpt.cone(
-    tailRoot,
-    0.5 * tw,
-    tailRoot.clone().addScaledVector(tailDirection, tl),
-    0.18 * tw,
-    0.3,
-    v(0, 1, 0),
-    {
-      bone: tailBone,
-      region: 0,
-      blend: 0.004,
-    },
-  );
+  // Three feathers fanned a little: the middle one longest.
+  for (const spread of [-1, 0, 1]) {
+    const end = tailRoot
+      .clone()
+      .addScaledVector(tailDirection, tl * (1 - 0.14 * Math.abs(spread)))
+      .add(v(spread * 0.45 * tw, 0, 0));
+    tailSculpt.cone(
+      tailRoot.clone().add(v(spread * 0.15 * tw, 0, 0)),
+      0.36 * tw,
+      end,
+      0.16 * tw,
+      0.4,
+      v(0, 1, 0),
+      {
+        bone: tailBone,
+        region: 0,
+        blend: 0.0015,
+      },
+    );
+  }
   const tail = tailSculpt.mesh(cell * 0.8, 0.3);
   const tailColor = color(c.tail);
   paintSculpt(tail, tailSculpt, 1, 0.05 * r, 0.3 * r, (p, _w, out) => {

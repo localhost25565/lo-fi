@@ -595,6 +595,47 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
   const cellScale = (scale + (W + H) / 0.305) / 2;
   const geometry = sculpt.mesh((CELL[detail] ?? CELL[1]) * cellScale, FACETS);
 
+  // A shaggy coat: on long-haired breeds, the body, chest, neck and tail are
+  // pushed out in overlapping rows of clumps that hang downward (each row
+  // thickest at its lower edge, like shingles), offset from row to row.
+  if (fluff > 0.015) {
+    const shag = new Float64Array(REGIONS);
+    const row = 0.045 * scale;
+    const amount = 0.6 * Math.min(fluff, 0.022);
+    const pos = geometry.getAttribute("position");
+    const nor = geometry.getAttribute("normal");
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      shag.fill(0);
+      sculpt.influences(
+        x,
+        y,
+        z,
+        0.008 * scale,
+        () => {},
+        (region, w) => {
+          shag[region] = (shag[region] as number) + w;
+        },
+      );
+      let total = 0;
+      for (const w of shag) total += w;
+      const furry =
+        ((shag[BODY] as number) + (shag[CHEST] as number) + (shag[TAIL] as number)) / (total || 1);
+      if (furry < 0.05) continue;
+      // Rows run round the body; neighbouring columns are offset by half a row.
+      const column = Math.floor((z + 0.5 * Math.abs(x)) / (1.3 * row));
+      const phase = (-y / row + 0.5 * (column & 1) + 0.15 * Math.sin(z * 90)) % 1;
+      const clump = (phase + 1) % 1;
+      // Not underneath the belly, so the dog still stands clean.
+      const facing = Math.max(0, 0.4 + nor.getY(i));
+      const push = amount * furry * Math.min(1, facing) * clump ** 1.5;
+      pos.setXYZ(i, x + nor.getX(i) * push, y + nor.getY(i) * push, z + nor.getZ(i) * push);
+    }
+    geometry.computeVertexNormals();
+  }
+
   // Paint: each region's color, blended where regions meet, with soft occlusion in the creases.
   const back = new Color(palette[c.back]);
   const light = new Color(palette[c.belly]);
