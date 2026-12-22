@@ -688,16 +688,17 @@ body.loading #game {
   }
 }
 
+/* The system's reduce motion, until the game's script has read the player's own setting. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion]) *,
+  :root:not([data-motion]) *::before,
+  :root:not([data-motion]) *::after {
     animation: none !important;
     transition: none !important;
   }
 }
 
-/* The player's own Reduce motion setting, whatever the system says. */
+/* Reduce motion: the player's setting, or the system's when set to System. */
 .reduce-motion *,
 .reduce-motion *::before,
 .reduce-motion *::after {

@@ -34,7 +34,7 @@ import { Hud, type Sheet, type Tool } from "./ui/hud.ts";
 import { MapLabels } from "./ui/mapLabels.ts";
 import type { Panel } from "./ui/panel.ts";
 import { SignLayer } from "./ui/signs.ts";
-import { FAIL_TEXT, ONLINE_TEXT, TEXT } from "./ui/text.ts";
+import { FAIL_TEXT, ONLINE_TEXT, TEXT } from "./text/ui.ts";
 
 const DEV = process.env.NODE_ENV !== "production";
 /** Real seconds between automatic saves while playing (it also saves on hide, close and purchases). */
@@ -48,6 +48,7 @@ const PROBE_MS = 60_000;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 if (!canvas) throw new Error("index.html needs a <canvas id=game>");
+canvas.setAttribute("aria-label", TEXT.gameView);
 const params = new URLSearchParams(location.search);
 
 /**
@@ -76,6 +77,7 @@ const reduceMotion = (): boolean => settings.reduceMotion ?? systemReduceMotion.
 function applySettings(): void {
   const root = document.documentElement;
   root.classList.toggle("reduce-motion", reduceMotion());
+  root.dataset.motion = reduceMotion() ? "reduce" : "full";
   root.dataset.text = settings.text;
   camera.instant = reduceMotion();
   audio?.setVolumes(settings.music, settings.effects);
@@ -796,6 +798,88 @@ function selectTool(tool: Tool | null): void {
   hud.setTool(tool);
   tourSignal(`tool:${tool ?? "none"}`);
 }
+
+// ---------- Keyboard: every tool and the camera work without a pointer ----------
+
+/** A tool used from the keyboard (E): feeds, scrubs or brushes a little each press (hold to keep going). */
+function useToolByKey(tool: Tool): void {
+  if (!view) return;
+  const habitat = view.habitat;
+  if (tool === "feed") {
+    // Near the pets (or the middle), a little to one side each time so portions don't stack.
+    const pets = habitat.animals.filter((a) => a.alive && !a.away);
+    let x = 0;
+    let z = 0;
+    for (const pet of pets) {
+      x += pet.position.x / pets.length;
+      z += pet.position.z / pets.length;
+    }
+    const spread = Math.min(habitat.spec.width, habitat.spec.depth) * 0.15;
+    const angle = habitat.food.filter((f) => f.active).length * 2.4;
+    const result = world.feed(
+      habitat.id,
+      x + Math.cos(angle) * spread,
+      z + Math.sin(angle) * spread,
+    );
+    if (result === "fed") {
+      cue("feed");
+      tourSignal("fed");
+    } else if (result === "full") hud.toast(TEXT.plentyOfFood);
+    else if (result === "no-pets") hud.toast(TEXT.noPetsToFeed);
+    else if (result === "no-food") {
+      const kind = world.foodKind(habitat);
+      if (kind) hud.toast(TEXT.outOfFood(FOODS[kind].name));
+    }
+  } else if (tool === "clean") {
+    const before = habitat.dirt;
+    world.clean(habitat.id, 0.6);
+    cue("scrub", 0.14);
+    tourSignal("scrubbed");
+    if (before > 0 && habitat.dirt === 0) hud.toast(TEXT.cleanDone);
+  } else if (tool === "brush") {
+    const pet = habitat.animals.find((a) => a.alive && (a.need("grooming")?.value ?? 1) < 0.999);
+    if (!pet) {
+      hud.toast(TEXT.noBrushing);
+      return;
+    }
+    world.brush(pet.id, 0.5);
+    cue("brush", 0.16);
+    if ((pet.need("grooming")?.value ?? 0) >= 1) {
+      hud.toast(TEXT.brushed(pet.name));
+      void save();
+    }
+  }
+}
+
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.closest("input, textarea, select")) return;
+  if (world.controlled || launch || event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key;
+  if (
+    (key === "e" || key === "E") &&
+    mode === "habitat" &&
+    currentTool &&
+    currentTool !== "build"
+  ) {
+    event.preventDefault();
+    useToolByKey(currentTool);
+    return;
+  }
+  // The camera: arrows turn it (unless a control has focus), + and - zoom.
+  const onPage = !(target instanceof HTMLElement) || target === document.body || target === canvas;
+  if (mode === "character" || (build?.selected && mode === "habitat")) return;
+  const step = 0.06;
+  if (onPage && key === "ArrowLeft") camera.orbit(-step, 0);
+  else if (onPage && key === "ArrowRight") camera.orbit(step, 0);
+  else if (onPage && key === "ArrowUp") camera.orbit(0, step);
+  else if (onPage && key === "ArrowDown") camera.orbit(0, -step);
+  else if (key === "+" || key === "=") camera.zoom(1 / 1.15);
+  else if (key === "-" || key === "_") camera.zoom(1.15);
+  else return;
+  event.preventDefault();
+  tourSignal("look");
+});
 
 // ---------- Playing as a pet ----------
 

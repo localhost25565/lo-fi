@@ -33,7 +33,7 @@ import {
   signMessage,
   signWord,
   stateMessage,
-} from "./text.ts";
+} from "../text/ui.ts";
 
 export type Tool = "feed" | "clean" | "build" | "brush";
 
@@ -103,6 +103,8 @@ export class Hud {
   #sheet: Sheet | null = null;
   #sheetKey = "";
   #panels = new Map<PanelKind, Panel>();
+  /** What had focus before a sheet opened (focus goes back there when it closes). */
+  #opener: HTMLElement | null = null;
   #lastRefresh = -Infinity;
   #wasSick = new Set<string>();
   #controlling = false;
@@ -144,11 +146,11 @@ export class Hud {
       <button type="button" class="icon-button floating settings-button" data-action="settings" aria-label="${TEXT.settings}">${icon("settings")}</button>
       <div class="hint" hidden></div>
       <div class="tip-card" role="status" hidden></div>
-      <section class="sheet" hidden aria-modal="false" role="dialog">
+      <section class="sheet" hidden aria-modal="false" role="dialog" tabindex="-1">
         <div class="sheet-body"></div>
       </section>
       <div class="toasts" role="status" aria-live="polite"></div>
-      <nav class="bottom-bar" aria-label="Main controls">
+      <nav class="bottom-bar" aria-label="${TEXT.mainControls}">
         <button type="button" class="tool in-habitat" data-action="tool" data-tool="feed" aria-pressed="false" aria-keyshortcuts="1">
           ${icon("utensils")}<span>${TEXT.feed}</span></button>
         <button type="button" class="tool in-habitat" data-action="tool" data-tool="clean" aria-pressed="false" aria-keyshortcuts="2">
@@ -208,7 +210,7 @@ export class Hud {
     this.#el.place.innerHTML = `${icon(iconName)}<span>${escape(name)}</span>`;
     this.#el.place.setAttribute(
       "aria-label",
-      habitat ? `${habitat.name}. Back to your home` : TEXT.yourHome,
+      habitat ? TEXT.backHome(habitat.name) : TEXT.yourHome,
     );
     this.#el.home.setAttribute("aria-current", String(!habitat));
     if (
@@ -251,7 +253,10 @@ export class Hud {
       build: "",
       brush: TEXT.brushHint,
     };
-    this.#el.hint.textContent = tool ? hints[tool] : "";
+    // With a keyboard (a fine pointer), the hint also says the key that uses the tool.
+    const key =
+      tool && hints[tool] && matchMedia("(pointer: fine)").matches ? ` ${TEXT.useKey}` : "";
+    this.#el.hint.textContent = tool ? hints[tool] + key : "";
     this.#el.hint.hidden = !tool || !hints[tool];
   }
 
@@ -380,7 +385,7 @@ export class Hud {
     const time = clockText(world.dayNight.hour(world.time));
     const clock = `${icon(night ? "moon" : "sun")}<span>${time}</span>`;
     if (this.#el.clock.innerHTML !== clock) this.#el.clock.innerHTML = clock;
-    this.#el.clock.setAttribute("aria-label", `${night ? "Night" : "Day"}, ${time}`);
+    this.#el.clock.setAttribute("aria-label", TEXT.clockLabel(night, time));
 
     const progress = world.progress;
     const level = String(progress.level);
@@ -389,10 +394,7 @@ export class Hud {
     const coins = String(world.wallet.coins);
     if (this.#el.coins.textContent !== coins) this.#el.coins.textContent = coins;
     const toNext = Math.ceil(xpForLevel(progress.level + 1) - progress.xp);
-    this.#el.stats.setAttribute(
-      "aria-label",
-      `${TEXT.level} ${level}, ${toNext} XP to the next. ${coins} ${TEXT.coins}.`,
-    );
+    this.#el.stats.setAttribute("aria-label", TEXT.statsLabel(level, toNext, coins));
     this.#el.stats.dataset.ready = String(progress.habitatsReady > 0);
 
     // Home shows when another habitat needs attention (an icon and a thicker ring, not only color).
@@ -418,8 +420,18 @@ export class Hud {
       )) {
         kept.set(input.dataset.keep ?? "", input.value);
       }
-      const focused = (document.activeElement as HTMLElement | null)?.dataset?.keep;
+      const active = document.activeElement as HTMLElement | null;
+      const focused = active?.dataset?.keep;
+      // A button with focus keeps it across the redraw (keyboard players don't lose their place).
+      const inside = active && this.#el.sheetBody.contains(active) ? active : null;
+      const focusKey = inside && !focused ? focusKeyOf(inside) : null;
       this.#el.sheetBody.innerHTML = this.#renderSheet(sheet);
+      if (focusKey) {
+        const again = [...this.#el.sheetBody.querySelectorAll<HTMLElement>("button, input")].find(
+          (element) => focusKeyOf(element) === focusKey,
+        );
+        (again ?? this.#el.sheet).focus({ preventScroll: true });
+      }
       for (const input of this.#el.sheetBody.querySelectorAll<HTMLInputElement>(
         "input[data-keep]",
       )) {
@@ -612,6 +624,9 @@ export class Hud {
     }
     this.#refresh(true);
     this.#el.sheet.scrollTop = 0;
+    // Focus moves into the sheet, and back to what opened it when it closes.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !this.#el.sheet.contains(active)) this.#opener = active;
     this.#el.sheet.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     this.#actions.opened(sheet.kind);
   }
@@ -630,6 +645,11 @@ export class Hud {
       button.setAttribute("aria-expanded", "false");
     }
     if (was) this.#actions.opened("none");
+    const opener = this.#opener;
+    this.#opener = null;
+    if (was && opener?.isConnected && this.#el.sheet.contains(document.activeElement)) {
+      opener.focus({ preventScroll: true });
+    }
   }
 
   /** Changes when a sheet's structure needs redrawing (values update in place). */
@@ -693,7 +713,7 @@ export class Hud {
       .join("");
     const memorial =
       animal.state === "dead"
-        ? `<p class="memorial">${escape(animal.name)} passed away${animal.cause ? `, from ${causeText(animal)}` : ""}. Every pet depends on the right food in the right amount, a clean home and the right conditions.</p>`
+        ? `<p class="memorial">${escape(TEXT.memorial(animal.name, animal.cause ? causeText(animal) : ""))}</p>`
         : "";
     const care = animal.breed.care.map((line) => `<li>${escape(line)}</li>`).join("");
     const rename = sheet.renaming
@@ -808,4 +828,19 @@ export class Hud {
         fill.style.width = `${Math.min(100, (need.value / Math.max(1, need.high)) * 100).toFixed(1)}%`;
     }
   }
+}
+
+/** Names a control by what it does, so the same one can be found again after a redraw. */
+function focusKeyOf(element: HTMLElement): string {
+  const d = element.dataset;
+  return [
+    element.tagName,
+    d.action ?? "",
+    d.value ?? "",
+    d.id ?? "",
+    d.item ?? "",
+    d.kind ?? "",
+    d.breed ?? "",
+    element.getAttribute("name") ?? "",
+  ].join("|");
 }

@@ -6,11 +6,31 @@ import type { Need, NeedId } from "../sim/entities/need.ts";
 import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
 import { Tank } from "../sim/habitats/tank.ts";
 import type { FailReason } from "../sim/world.ts";
-import type { IconName } from "./icons.ts";
+import type { IconName } from "../ui/icons.ts";
 
 /** Every piece of player-facing text lives here, so it can be translated later. */
 
 export const TEXT = {
+  gameView:
+    "Game view: drag to turn, pinch or scroll to zoom. Arrow keys turn, plus and minus zoom.",
+  mainControls: "Main controls",
+  joystick: "Joystick",
+  needsCare: "Needs care",
+  medicineNote: "Helps a sick pet get better while you fix the cause",
+  backHome: (habitat: string) => `${habitat}. Back to your home`,
+  clockLabel: (night: boolean, time: string) => `${night ? "Night" : "Day"}, ${time}`,
+  statsLabel: (level: string, toNext: number, coins: string) =>
+    `Level ${level}, ${toNext} XP to the next. ${coins} coins.`,
+  memorial: (name: string, cause: string) =>
+    `${name} passed away${cause ? `, from ${cause}` : ""}. Every pet depends on the right food in the right amount, a clean home and the right conditions.`,
+  surfaceSlot: {
+    wall: "Wallpaper",
+    floor: "Floor",
+    ground: "Ground",
+    lining: "Cage lining",
+    substrate: "Substrate",
+    background: "Background",
+  },
   feed: "Feed",
   clean: "Clean",
   pets: "Pets",
@@ -32,7 +52,10 @@ export const TEXT = {
   brush: "Brush",
   water: "Water",
   buildHint: "Drag things to move them. Tap one to turn or store it.",
+  buildKeys: "Keyboard: arrows move it, R turns it, Delete puts it away.",
+  placedHere: "Placed here",
   brushHint: "Stroke a pet to brush its coat.",
+  useKey: "Or press E.",
   noBrushing: "No pet here needs brushing.",
   brushed: (name: string) => `${name} is brushed and comfy.`,
   waterChanged: "Changed a quarter of the water for fresh, conditioned water.",
@@ -229,6 +252,7 @@ export const LAUNCH_TEXT = {
 
 /** The product tour: one short sentence a step (two parts for steps that pick a tool first). */
 export const TOUR_TEXT = {
+  label: "Tour",
   playTap: (pet: string) => `Tap ${pet} to play as it. Pets know what they like: try it out.`,
   playMove: "Move with the stick or WASD, try the special move, then tap Leave.",
   look: (pet: string, breed: string) =>

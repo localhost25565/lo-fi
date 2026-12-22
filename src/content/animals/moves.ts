@@ -1,4 +1,5 @@
 import type { Kind } from "../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../text/content.ts";
 
 /**
  * Playing as a pet: each kind's one special move, as data. A hungry, tired or
@@ -19,8 +20,8 @@ export type SpecialMove = {
 };
 
 export const SPECIAL_MOVES: Readonly<Record<Kind, SpecialMove>> = {
-  dog: { name: "Sprint", seconds: 2, rest: 2.5, speed: 1 },
-  cat: { name: "Pounce", seconds: 0.5, rest: 1.2, speed: 1.1, hop: 0.6 },
-  bird: { name: "Fly up", seconds: 0.5, rest: 0.1, speed: 0.6, lift: 4 },
-  fish: { name: "Dart", seconds: 0.5, rest: 1.5, speed: 1 },
+  dog: { name: CONTENT_TEXT.moves.dog.name, seconds: 2, rest: 2.5, speed: 1 },
+  cat: { name: CONTENT_TEXT.moves.cat.name, seconds: 0.5, rest: 1.2, speed: 1.1, hop: 0.6 },
+  bird: { name: CONTENT_TEXT.moves.bird.name, seconds: 0.5, rest: 0.1, speed: 0.6, lift: 4 },
+  fish: { name: CONTENT_TEXT.moves.fish.name, seconds: 0.5, rest: 1.5, speed: 1 },
 };

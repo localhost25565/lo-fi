@@ -3,13 +3,13 @@ import { surfacesFor } from "../content/surfaces/index.ts";
 import type { PointerTool } from "../input/cameraGestures.ts";
 import type { HabitatView } from "../render/views/habitatView.ts";
 import type { Item } from "../sim/build/item.ts";
-import { findSpot } from "../sim/build/placement.ts";
+import { GRID_CELL, findSpot } from "../sim/build/placement.ts";
 import { SURFACE_SLOTS } from "../sim/build/surface.ts";
 import type { Habitat } from "../sim/habitats/habitat.ts";
 import { type World, itemKey } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
-import { FAIL_TEXT, TEXT, USE_TEXT } from "./text.ts";
+import { FAIL_TEXT, TEXT, USE_TEXT } from "../text/ui.ts";
 
 export type BuildHost = {
   world: World;
@@ -26,14 +26,7 @@ export type BuildHost = {
 };
 
 /** Labels for surface slots. */
-const SLOT_NAME = {
-  wall: "Wallpaper",
-  floor: "Floor",
-  ground: "Ground",
-  lining: "Cage lining",
-  substrate: "Substrate",
-  background: "Background",
-} as const;
+const SLOT_NAME = TEXT.surfaceSlot;
 
 /** Snapped angle steps when turning: grid items a quarter turn, free items an eighth. */
 const QUARTER = Math.PI / 2;
@@ -64,6 +57,7 @@ export class BuildMode {
     this.#tray.hidden = true;
     parent.append(this.#tray);
     this.#tray.addEventListener("click", (event) => this.#click(event));
+    window.addEventListener("keydown", (event) => this.#keydown(event));
     this.tool = {
       tap: (x, y) => this.#tap(x, y),
       dragStart: (x, y) => this.#dragStart(x, y),
@@ -175,6 +169,47 @@ export class BuildMode {
     this.#render(false);
   }
 
+  /**
+   * The keyboard: arrows move the selected item a grid cell (a small step for
+   * free items), R turns it, Delete puts it away.
+   */
+  #keydown(event: KeyboardEvent): void {
+    const item = this.#selected;
+    const habitat = this.habitat;
+    if (!this.isOpen || !item || !habitat) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("input, textarea, select")) return;
+    const step =
+      item.data.placement === "grid" ? GRID_CELL[habitat.kind] : GRID_CELL[habitat.kind] / 2;
+    let dx = 0;
+    let dz = 0;
+    if (event.key === "ArrowLeft") dx = -step;
+    else if (event.key === "ArrowRight") dx = step;
+    else if (event.key === "ArrowUp") dz = -step;
+    else if (event.key === "ArrowDown") dz = step;
+    else if (event.key === "r" || event.key === "R") {
+      this.#tray.querySelector<HTMLElement>("[data-build=turn]")?.click();
+      event.preventDefault();
+      return;
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      this.#tray.querySelector<HTMLElement>("[data-build=store]")?.click();
+      event.preventDefault();
+      return;
+    } else return;
+    event.preventDefault();
+    const result = this.#host.world.moveItem(
+      habitat.id,
+      item.id,
+      item.x + dx,
+      item.z + dz,
+      item.turn,
+    );
+    this.#problem = result.ok ? "" : FAIL_TEXT[result.reason];
+    this.#host.view()?.showSelection(item, true);
+    if (result.ok) this.#host.changed();
+    this.#render(false);
+  }
+
   /** Items are dragged at the height they sit (perches and hanging toys up in the cage). */
   #height(item: Item): number {
     return this.habitat?.itemY(item) ?? 0;
@@ -190,6 +225,14 @@ export class BuildMode {
       case "place":
         this.place(target.dataset.item ?? "");
         break;
+      case "select": {
+        const placed = habitat.layout.items.find((i) => i.id === target.dataset.id);
+        if (placed) this.#select(placed);
+        // Keep the keyboard in the tray, on the selected item's actions.
+        this.#render(true);
+        this.#tray.querySelector<HTMLElement>("[data-build=turn]")?.focus();
+        return;
+      }
       case "turn": {
         if (!item) break;
         const step = item.data.placement === "grid" ? QUARTER : QUARTER / 2;
@@ -243,7 +286,7 @@ export class BuildMode {
     const item = this.#selected;
     const owned = itemsFor(habitat.kind).filter((d) => world.inventory.count(itemKey(d.id)) > 0);
     const surfaceKey = SURFACE_SLOTS[habitat.kind].map((slot) => habitat.surface(slot).id);
-    const key = `${item?.id}:${item?.turn}:${this.#problem}:${world.wallet.coins}:${owned.map((d) => `${d.id}${world.inventory.count(itemKey(d.id))}`).join()}:${surfaceKey.join()}`;
+    const key = `${item?.id}:${item?.turn}:${this.#problem}:${world.wallet.coins}:${owned.map((d) => `${d.id}${world.inventory.count(itemKey(d.id))}`).join()}:${surfaceKey.join()}:${habitat.layout.items.length}`;
     if (!force && key === this.#key) return;
     this.#key = key;
     const done = `<button type="button" class="primary small" data-build="done">${TEXT.done}</button>`;
@@ -254,7 +297,8 @@ export class BuildMode {
           <button type="button" data-build="turn">${icon("rotateCw")}<span>${TEXT.rotate}</span></button>
           <button type="button" data-build="store">${icon("archive")}<span>${TEXT.store}</span></button>
           <button type="button" data-build="deselect">${icon("check")}<span>${TEXT.done}</span></button>
-        </div>`;
+        </div>
+        <p class="field-note build-keys">${TEXT.buildKeys}</p>`;
       return;
     }
     const things = owned
@@ -278,8 +322,16 @@ export class BuildMode {
         return `<div class="build-row"><span class="build-label">${SLOT_NAME[slot]}</span><div class="surface-chips">${chips}</div></div>`;
       })
       .join("");
+    // Everything placed here, as buttons: selecting works without a pointer too.
+    const placed = habitat.layout.items
+      .map(
+        (placedItem) =>
+          `<li><button type="button" class="thing" data-build="select" data-id="${escape(placedItem.id)}"><strong>${escape(placedItem.data.name)}</strong></button></li>`,
+      )
+      .join("");
     this.#tray.innerHTML = `<div class="build-head"><h2>${TEXT.yourThings}<small>${TEXT.buildHint}</small></h2>${done}</div>
       ${things ? `<ul class="things">${things}</ul>` : `<p class="field-note">${TEXT.noThings}</p>`}
+      ${placed ? `<div class="build-row"><span class="build-label">${TEXT.placedHere}</span><ul class="things">${placed}</ul></div>` : ""}
       ${surfaces}`;
   }
 }

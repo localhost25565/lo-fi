@@ -1,5 +1,6 @@
 import type { SurfaceData, SurfaceSlot } from "../../sim/build/surface.ts";
 import type { HabitatKind } from "../../sim/habitats/habitat.ts";
+import { CONTENT_TEXT } from "../../text/content.ts";
 
 /**
  * Surfaces, by slot: the first of each slot is the free default. Colors name
@@ -8,7 +9,7 @@ import type { HabitatKind } from "../../sim/habitats/habitat.ts";
 const LIST: readonly SurfaceData[] = [
   {
     id: "creamWallpaper",
-    name: "Cream",
+    name: CONTENT_TEXT.surfaces.creamWallpaper.name,
     slot: "wall",
     habitats: ["house"],
     price: 0,
@@ -16,7 +17,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "sageWallpaper",
-    name: "Sage",
+    name: CONTENT_TEXT.surfaces.sageWallpaper.name,
     slot: "wall",
     habitats: ["house"],
     price: 20,
@@ -24,7 +25,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "skyWallpaper",
-    name: "Sky",
+    name: CONTENT_TEXT.surfaces.skyWallpaper.name,
     slot: "wall",
     habitats: ["house"],
     price: 20,
@@ -32,7 +33,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "roseWallpaper",
-    name: "Rose",
+    name: CONTENT_TEXT.surfaces.roseWallpaper.name,
     slot: "wall",
     habitats: ["house"],
     price: 20,
@@ -40,7 +41,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "oakFloor",
-    name: "Oak",
+    name: CONTENT_TEXT.surfaces.oakFloor.name,
     slot: "floor",
     habitats: ["house"],
     price: 0,
@@ -48,7 +49,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "pineFloor",
-    name: "Pine",
+    name: CONTENT_TEXT.surfaces.pineFloor.name,
     slot: "floor",
     habitats: ["house"],
     price: 25,
@@ -56,16 +57,16 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "tileFloor",
-    name: "Tiles",
+    name: CONTENT_TEXT.surfaces.tileFloor.name,
     slot: "floor",
     habitats: ["house"],
     price: 30,
     colors: { deep: "tileDeep", light: "tile" },
-    about: "Easy to clean.",
+    about: CONTENT_TEXT.surfaces.tileFloor.about,
   },
   {
     id: "lawn",
-    name: "Lawn",
+    name: CONTENT_TEXT.surfaces.lawn.name,
     slot: "ground",
     habitats: ["yard"],
     price: 0,
@@ -73,7 +74,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "meadow",
-    name: "Clover meadow",
+    name: CONTENT_TEXT.surfaces.meadow.name,
     slot: "ground",
     habitats: ["yard"],
     price: 30,
@@ -81,25 +82,25 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "whitePaper",
-    name: "White paper",
+    name: CONTENT_TEXT.surfaces.whitePaper.name,
     slot: "lining",
     habitats: ["cage"],
     price: 0,
     colors: { deep: "sand", light: "paper" },
-    about: "Plain paper is a safe lining that's easy to change.",
+    about: CONTENT_TEXT.surfaces.whitePaper.about,
   },
   {
     id: "kraftPaper",
-    name: "Brown paper",
+    name: CONTENT_TEXT.surfaces.kraftPaper.name,
     slot: "lining",
     habitats: ["cage"],
     price: 5,
     colors: { deep: "kraftDeep", light: "kraft" },
-    about: "Plain paper is a safe lining that's easy to change.",
+    about: CONTENT_TEXT.surfaces.kraftPaper.about,
   },
   {
     id: "sand",
-    name: "Sand",
+    name: CONTENT_TEXT.surfaces.sand.name,
     slot: "substrate",
     habitats: ["tank"],
     price: 0,
@@ -107,16 +108,16 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "gravel",
-    name: "Gravel",
+    name: CONTENT_TEXT.surfaces.gravel.name,
     slot: "substrate",
     habitats: ["tank"],
     price: 6,
     colors: { deep: "rockDeep", light: "rock" },
-    about: "Smooth gravel: big enough that goldfish can't swallow it.",
+    about: CONTENT_TEXT.surfaces.gravel.about,
   },
   {
     id: "darkGravel",
-    name: "Dark gravel",
+    name: CONTENT_TEXT.surfaces.darkGravel.name,
     slot: "substrate",
     habitats: ["tank"],
     price: 8,
@@ -124,7 +125,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "clearBack",
-    name: "None",
+    name: CONTENT_TEXT.surfaces.clearBack.name,
     slot: "background",
     habitats: ["tank"],
     price: 0,
@@ -132,7 +133,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "blueBack",
-    name: "Blue",
+    name: CONTENT_TEXT.surfaces.blueBack.name,
     slot: "background",
     habitats: ["tank"],
     price: 5,
@@ -140,7 +141,7 @@ const LIST: readonly SurfaceData[] = [
   },
   {
     id: "plantBack",
-    name: "Plants",
+    name: CONTENT_TEXT.surfaces.plantBack.name,
     slot: "background",
     habitats: ["tank"],
     price: 8,

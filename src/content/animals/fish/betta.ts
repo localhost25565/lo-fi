@@ -1,15 +1,16 @@
 import type { FishLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const betta: Breed = {
   id: "betta",
-  name: "Betta",
-  fullName: "Betta splendens",
+  name: CONTENT_TEXT.breeds.betta.name,
+  fullName: CONTENT_TEXT.breeds.betta.fullName,
   kind: "fish",
   moves: "swims",
   length: 0.07,
   speed: { walk: 0.035, run: 0.1 },
-  food: { name: "betta pellets", mealsPerDay: 1 },
+  food: { name: CONTENT_TEXT.breeds.betta.food.name, mealsPerDay: 1 },
   mess: 0.4,
   space: { unit: "gal", min: 5, comfortable: 5 },
   needsFeatures: ["water"],
@@ -20,13 +21,7 @@ export const betta: Breed = {
   price: 20,
   growth: { adultAge: 3, birthSize: 0.25 },
   breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
-  care: [
-    "Needs a heated, filtered tank (not an unheated bowl) of 5 gallons or more.",
-    "Waste turns into ammonia: a filter and a partial water change (about 25%) every week keep the water safe.",
-    "Likes gentle water flow, plants to hide in, and must reach the surface to breathe air.",
-    "Males can't share a tank with other males.",
-    "A pinch of food a day is plenty: leftovers foul the water.",
-  ],
+  care: CONTENT_TEXT.breeds.betta.care,
 };
 
 export const bettaLook: FishLook = {

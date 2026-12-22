@@ -4,7 +4,7 @@ import { cue } from "../audio/cue.ts";
 import type { Settings, TextSize } from "../save/settings.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
-import { LAUNCH_TEXT, NAME_TEXT, ONLINE_TEXT, TEXT } from "./text.ts";
+import { LAUNCH_TEXT, NAME_TEXT, ONLINE_TEXT, TEXT } from "../text/ui.ts";
 
 export type SettingsContext = {
   settings(): Settings;

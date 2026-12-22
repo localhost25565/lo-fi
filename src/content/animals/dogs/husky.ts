@@ -1,14 +1,15 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const husky: Breed = {
   id: "husky",
-  name: "Siberian Husky",
+  name: CONTENT_TEXT.breeds.husky.name,
   kind: "dog",
   moves: "walks",
   length: 0.85,
   speed: { walk: 1.3, run: 4.6 },
-  food: { name: "dog kibble", mealsPerDay: 2 },
+  food: { name: CONTENT_TEXT.breeds.husky.food.name, mealsPerDay: 2 },
   mess: 0.15,
   space: { unit: "m²", min: 30, comfortable: 50 },
   needsFeatures: [],
@@ -20,13 +21,7 @@ export const husky: Breed = {
   price: 260,
   growth: { adultAge: 6, birthSize: 0.35 },
   breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 6 },
-  care: [
-    "Very high energy: needs long walks or runs every day; a yard alone is nowhere near enough.",
-    "Brush it weekly, and daily when it blows its undercoat (about twice a year).",
-    "Bored huskies dig, chew and howl: toys and play help.",
-    "Struggles in hot weather; needs shade and water.",
-    "Escapes a yard that isn't secure. Not every breed suits every home.",
-  ],
+  care: CONTENT_TEXT.breeds.husky.care,
 };
 
 export const huskyLook: QuadrupedLook = {

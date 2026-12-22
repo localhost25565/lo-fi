@@ -3,7 +3,7 @@ import type { HomeMapView } from "../render/views/homeMapView.ts";
 import type { World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
-import { HABITAT_ICON, TEXT } from "./text.ts";
+import { HABITAT_ICON, TEXT } from "../text/ui.ts";
 
 const point = new Vector3();
 const anchor = new Vector3();
@@ -67,7 +67,7 @@ export class MapLabels {
         level >= 3
           ? `<span class="chip level-3">${icon("heartPulse")}<span>A pet is unwell</span></span>`
           : level === 2
-            ? `<span class="chip level-2">${icon("alert")}<span>Needs care</span></span>`
+            ? `<span class="chip level-2">${icon("alert")}<span>${TEXT.needsCare}</span></span>`
             : "";
       const content = `${level}:${habitat.name}:${habitat.kind}`;
       if (content !== label.key) {

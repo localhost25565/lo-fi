@@ -1,7 +1,7 @@
 import { TOUR_STEPS, type TourStep } from "../sim/onboarding.ts";
 import type { Player } from "../sim/player.ts";
 import { escape } from "./panel.ts";
-import { LAUNCH_TEXT, TOUR_TEXT } from "./text.ts";
+import { LAUNCH_TEXT, TOUR_TEXT } from "../text/ui.ts";
 
 /** What the player just did, as far as the tour cares. */
 type TourTool = "feed" | "clean" | "build" | "brush" | "none";
@@ -57,7 +57,7 @@ export class Tour {
     this.#root = document.createElement("div");
     this.#root.className = "tour";
     this.#root.innerHTML = `<div class="tour-spot" hidden></div>
-      <div class="tour-bubble" role="dialog" aria-live="polite" aria-label="Tour"></div>`;
+      <div class="tour-bubble" role="dialog" aria-live="polite" aria-label="${TOUR_TEXT.label}"></div>`;
     this.#spot = this.#root.querySelector(".tour-spot") as HTMLElement;
     this.#bubble = this.#root.querySelector(".tour-bubble") as HTMLElement;
     this.#bubble.addEventListener("click", (event) => {

@@ -1,4 +1,5 @@
 import type { HabitatKind, HabitatPreset } from "../../sim/habitats/habitat.ts";
+import { CONTENT_TEXT } from "../../text/content.ts";
 
 /**
  * Habitat starting layouts: the items a new habitat comes with (content/items/)
@@ -11,7 +12,7 @@ import type { HabitatKind, HabitatPreset } from "../../sim/habitats/habitat.ts";
 export const backyard: HabitatPreset = {
   id: "backyard",
   kind: "yard",
-  name: "Backyard",
+  name: CONTENT_TEXT.presets.backyard.name,
   size: "yard90",
   width: 10,
   depth: 9,
@@ -32,7 +33,7 @@ export const backyard: HabitatPreset = {
 export const livingRoom: HabitatPreset = {
   id: "livingRoom",
   kind: "house",
-  name: "Living room",
+  name: CONTENT_TEXT.presets.livingRoom.name,
   size: "room30",
   width: 6,
   depth: 5,
@@ -53,7 +54,7 @@ export const livingRoom: HabitatPreset = {
 export const aviary: HabitatPreset = {
   id: "aviary",
   kind: "cage",
-  name: "Aviary",
+  name: CONTENT_TEXT.presets.aviary.name,
   size: "cage1",
   width: 1.25,
   depth: 0.85,
@@ -74,7 +75,7 @@ export const aviary: HabitatPreset = {
 export const bettaBowl: HabitatPreset = {
   id: "bettaBowl",
   kind: "tank",
-  name: "Betta bowl",
+  name: CONTENT_TEXT.presets.bettaBowl.name,
   size: "bowl5",
   width: 0.36,
   depth: 0.36,
@@ -90,7 +91,7 @@ export const bettaBowl: HabitatPreset = {
 export const goldfishTank: HabitatPreset = {
   id: "goldfishTank",
   kind: "tank",
-  name: "Goldfish tank",
+  name: CONTENT_TEXT.presets.goldfishTank.name,
   size: "tank125",
   width: 1.83,
   depth: 0.46,
@@ -114,10 +115,10 @@ export const PRESETS: Readonly<Record<string, HabitatPreset>> = Object.fromEntri
 
 /** The layout a new habitat of each kind starts from, and the name it gets. */
 export const NEW_HABITAT: Readonly<Record<HabitatKind, { preset: string; name: string }>> = {
-  house: { preset: "livingRoom", name: "Room" },
-  yard: { preset: "backyard", name: "Yard" },
-  cage: { preset: "aviary", name: "Cage" },
-  tank: { preset: "bettaBowl", name: "Tank" },
+  house: { preset: "livingRoom", name: CONTENT_TEXT.presets.newHabitat.house.name },
+  yard: { preset: "backyard", name: CONTENT_TEXT.presets.newHabitat.yard.name },
+  cage: { preset: "aviary", name: CONTENT_TEXT.presets.newHabitat.cage.name },
+  tank: { preset: "bettaBowl", name: CONTENT_TEXT.presets.newHabitat.tank.name },
 };
 
 export function preset(id: string): HabitatPreset {

@@ -1,14 +1,15 @@
 import type { BirdLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const cockatiel: Breed = {
   id: "cockatiel",
-  name: "Cockatiel",
+  name: CONTENT_TEXT.breeds.cockatiel.name,
   kind: "bird",
   moves: "flies",
   length: 0.3,
   speed: { walk: 0.35, run: 1 },
-  food: { name: "pellets, seed and fresh greens", mealsPerDay: 2 },
+  food: { name: CONTENT_TEXT.breeds.cockatiel.food.name, mealsPerDay: 2 },
   mess: 0.15,
   space: { unit: "m²", min: 0.4, comfortable: 0.6 },
   needsFeatures: ["perches"],
@@ -21,12 +22,7 @@ export const cockatiel: Breed = {
   price: 70,
   growth: { adultAge: 4, birthSize: 0.5 },
   breeding: { litter: [1, 2], chancePerDay: 0.4, restDays: 4 },
-  care: [
-    "Social: needs company and time out of the cage every day.",
-    "Can panic in the dark (“night frights”), so a dim light at night helps.",
-    "Likes toys to chew, and a swing.",
-    "Lives many years: 15 to 20 or more.",
-  ],
+  care: CONTENT_TEXT.breeds.cockatiel.care,
 };
 
 export const cockatielLook: BirdLook = {

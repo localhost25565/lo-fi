@@ -2,7 +2,7 @@ import { SPECIAL_MOVES } from "../content/animals/moves.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
-import { TEXT } from "./text.ts";
+import { TEXT } from "../text/ui.ts";
 
 export type ControlHost = {
   /** The player wants to stop playing as the pet. */
@@ -48,7 +48,7 @@ export class ControlOverlay {
         <div class="control-title" role="status"></div>
         <button type="button" class="control-leave" data-control="leave" aria-keyshortcuts="Escape">${icon("logOut")}<span>${TEXT.leave}</span></button>
       </div>
-      <div class="control-stick" role="application" aria-label="Joystick"><span class="control-knob"></span></div>
+      <div class="control-stick" role="application" aria-label="${TEXT.joystick}"><span class="control-knob"></span></div>
       <div class="control-actions">
         <p class="control-status" aria-live="polite"></p>
         <button type="button" class="control-special" data-control="special" aria-keyshortcuts="Space"></button>

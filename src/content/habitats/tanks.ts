@@ -1,4 +1,5 @@
 import type { TankSize } from "../../sim/habitats/tank.ts";
+import { CONTENT_TEXT } from "../../text/content.ts";
 
 /**
  * Tank sizes, smallest first: a round 5 gal bowl, then standard tanks. Sizes
@@ -9,7 +10,7 @@ export const TANK_SIZES: readonly TankSize[] = [
   {
     id: "bowl5",
     kind: "tank",
-    name: "5 gal bowl",
+    name: CONTENT_TEXT.tankSizes.bowl5.name,
     size: 5,
     gallons: 5,
     liters: 19,
@@ -22,7 +23,7 @@ export const TANK_SIZES: readonly TankSize[] = [
   {
     id: "tank15",
     kind: "tank",
-    name: "15 gal tank",
+    name: CONTENT_TEXT.tankSizes.tank15.name,
     size: 15,
     gallons: 15,
     liters: 57,
@@ -35,7 +36,7 @@ export const TANK_SIZES: readonly TankSize[] = [
   {
     id: "tank40",
     kind: "tank",
-    name: "40 gal tank",
+    name: CONTENT_TEXT.tankSizes.tank40.name,
     size: 40,
     gallons: 40,
     liters: 151,
@@ -48,7 +49,7 @@ export const TANK_SIZES: readonly TankSize[] = [
   {
     id: "tank125",
     kind: "tank",
-    name: "125 gal tank",
+    name: CONTENT_TEXT.tankSizes.tank125.name,
     size: 125,
     gallons: 125,
     liters: 473,

@@ -1,5 +1,6 @@
 import type { Kind } from "../sim/entities/breed.ts";
 import type { TankGear } from "../sim/habitats/tank.ts";
+import { CONTENT_TEXT } from "../text/content.ts";
 
 /**
  * What a new game starts with, by the kind of pet the player picked: one of
@@ -50,8 +51,8 @@ export const STARTER_KINDS: readonly Kind[] = ["cat", "dog", "bird", "fish"];
 
 /** Names a first pet starts with (picked with the seeded random); the player can rename it in Pets. */
 export const STARTER_NAMES: Readonly<Record<Kind, readonly string[]>> = {
-  cat: ["Mochi", "Earl", "Luna", "Biscuit", "Clover", "Pudding"],
-  dog: ["Koda", "Maple", "Scout", "Honey", "Rocket", "Juniper"],
-  bird: ["Kiwi", "Pip", "Sunny", "Pebble", "Basil", "Tweed"],
-  fish: ["Ember", "Nugget", "Bubbles", "Coral", "Finn", "Sunset"],
+  cat: CONTENT_TEXT.starters.petNames.cat,
+  dog: CONTENT_TEXT.starters.petNames.dog,
+  bird: CONTENT_TEXT.starters.petNames.bird,
+  fish: CONTENT_TEXT.starters.petNames.fish,
 };

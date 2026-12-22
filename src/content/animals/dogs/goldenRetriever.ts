@@ -1,14 +1,15 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const goldenRetriever: Breed = {
   id: "goldenRetriever",
-  name: "Golden Retriever",
+  name: CONTENT_TEXT.breeds.goldenRetriever.name,
   kind: "dog",
   moves: "walks",
   length: 0.9,
   speed: { walk: 1.1, run: 3.6 },
-  food: { name: "dog kibble", mealsPerDay: 2, weightGain: 1.5 },
+  food: { name: CONTENT_TEXT.breeds.goldenRetriever.food.name, mealsPerDay: 2, weightGain: 1.5 },
   mess: 0.15,
   space: { unit: "m²", min: 20, comfortable: 40 },
   needsFeatures: [],
@@ -20,12 +21,7 @@ export const goldenRetriever: Breed = {
   price: 250,
   growth: { adultAge: 6, birthSize: 0.35 },
   breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 6 },
-  care: [
-    "Needs a walk every day as well as play: a yard alone isn't enough.",
-    "Sheds a lot: brush it a few times a week, and daily when it sheds most.",
-    "Loves to fetch and chew: without toys and play it gets bored.",
-    "Gains weight easily, so measure meals: no extra portions.",
-  ],
+  care: CONTENT_TEXT.breeds.goldenRetriever.care,
 };
 
 export const goldenRetrieverLook: QuadrupedLook = {

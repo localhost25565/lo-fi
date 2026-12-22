@@ -1,15 +1,16 @@
 import type { BirdLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const budgie: Breed = {
   id: "budgie",
-  name: "Budgie",
-  fullName: "Budgerigar",
+  name: CONTENT_TEXT.breeds.budgie.name,
+  fullName: CONTENT_TEXT.breeds.budgie.fullName,
   kind: "bird",
   moves: "flies",
   length: 0.18,
   speed: { walk: 0.35, run: 0.9 },
-  food: { name: "seed, pellets and fresh greens", mealsPerDay: 2 },
+  food: { name: CONTENT_TEXT.breeds.budgie.food.name, mealsPerDay: 2 },
   mess: 0.15,
   space: { unit: "m²", min: 0.25, comfortable: 0.4 },
   needsFeatures: ["perches"],
@@ -21,12 +22,7 @@ export const budgie: Breed = {
   price: 40,
   growth: { adultAge: 3, birthSize: 0.5 },
   breeding: { litter: [1, 3], chancePerDay: 0.4, restDays: 4 },
-  care: [
-    "A flock bird: happiest in pairs, or with lots of daily attention.",
-    "Needs time out of the cage every day, in a safe room.",
-    "Needs a varied diet, not seeds only.",
-    "Likes toys to chew and climb, and swings.",
-  ],
+  care: CONTENT_TEXT.breeds.budgie.care,
 };
 
 export const budgieLook: BirdLook = {

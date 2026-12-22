@@ -1,7 +1,7 @@
 import type { World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
-import { HABITAT_ICON, ONLINE_TEXT } from "./text.ts";
+import { HABITAT_ICON, ONLINE_TEXT } from "../text/ui.ts";
 
 export type VisitActions = {
   /** Shows one of the friend's habitats. */

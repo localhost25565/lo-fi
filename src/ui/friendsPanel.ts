@@ -15,7 +15,7 @@ import type { AnimalJSON } from "../sim/entities/animal.ts";
 import type { World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
-import { FAIL_TEXT, KIND_ICON, NET_TEXT, ONLINE_TEXT as T, TEXT } from "./text.ts";
+import { FAIL_TEXT, KIND_ICON, NET_TEXT, ONLINE_TEXT as T, TEXT } from "../text/ui.ts";
 
 export type FriendsContext = {
   online: Online;

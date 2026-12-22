@@ -1,7 +1,7 @@
 import { type Camera, Vector3 } from "three";
 import type { HabitatView } from "../render/views/habitatView.ts";
 import { icon } from "./icons.ts";
-import { NEED_ICON, signWord } from "./text.ts";
+import { NEED_ICON, signWord } from "../text/ui.ts";
 
 type Bubble = { element: HTMLElement; key: string };
 

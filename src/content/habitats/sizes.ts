@@ -1,5 +1,6 @@
 import type { HabitatKind, HabitatSize } from "../../sim/habitats/habitat.ts";
 import { TANK_SIZES } from "./tanks.ts";
+import { CONTENT_TEXT } from "../../text/content.ts";
 
 /**
  * Every habitat size, by kind, smallest first. A new habitat starts at the
@@ -12,7 +13,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "room30",
       kind: "house",
-      name: "Room",
+      name: CONTENT_TEXT.sizes.room30.name,
       size: 30,
       width: 6,
       depth: 5,
@@ -22,7 +23,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "room45",
       kind: "house",
-      name: "Big room",
+      name: CONTENT_TEXT.sizes.room45.name,
       size: 45,
       width: 7.5,
       depth: 6,
@@ -32,7 +33,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "room60",
       kind: "house",
-      name: "Open-plan room",
+      name: CONTENT_TEXT.sizes.room60.name,
       size: 60,
       width: 8.6,
       depth: 7,
@@ -44,7 +45,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "yard90",
       kind: "yard",
-      name: "Yard",
+      name: CONTENT_TEXT.sizes.yard90.name,
       size: 90,
       width: 10,
       depth: 9,
@@ -54,7 +55,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "yard150",
       kind: "yard",
-      name: "Big yard",
+      name: CONTENT_TEXT.sizes.yard150.name,
       size: 150,
       width: 12.5,
       depth: 12,
@@ -64,7 +65,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "yard250",
       kind: "yard",
-      name: "Paddock",
+      name: CONTENT_TEXT.sizes.yard250.name,
       size: 250,
       width: 16,
       depth: 15.6,
@@ -76,7 +77,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "cage1",
       kind: "cage",
-      name: "Cage",
+      name: CONTENT_TEXT.sizes.cage1.name,
       size: 1.06,
       width: 1.25,
       depth: 0.85,
@@ -86,7 +87,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "aviary2",
       kind: "cage",
-      name: "Small aviary",
+      name: CONTENT_TEXT.sizes.aviary2.name,
       size: 2,
       width: 1.7,
       depth: 1.18,
@@ -96,7 +97,7 @@ export const HABITAT_SIZES: Readonly<Record<HabitatKind, readonly HabitatSize[]>
     {
       id: "aviary4",
       kind: "cage",
-      name: "Aviary",
+      name: CONTENT_TEXT.sizes.aviary4.name,
       size: 4,
       width: 2.5,
       depth: 1.6,

@@ -9,7 +9,7 @@ import type { Kind } from "../sim/entities/breed.ts";
 import { type CharacterLook, LOOK_SLOT_IDS, type LookSlot, copyLook } from "../sim/player.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
-import { KIND_ICON, LAUNCH_TEXT, NAME_TEXT } from "./text.ts";
+import { KIND_ICON, LAUNCH_TEXT, NAME_TEXT } from "../text/ui.ts";
 
 /** What the screens need from the game around them. */
 export type LaunchHost = {

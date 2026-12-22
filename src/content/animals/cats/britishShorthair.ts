@@ -1,14 +1,15 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
+import { CONTENT_TEXT } from "../../../text/content.ts";
 
 export const britishShorthair: Breed = {
   id: "britishShorthair",
-  name: "British Shorthair",
+  name: CONTENT_TEXT.breeds.britishShorthair.name,
   kind: "cat",
   moves: "walks",
   length: 0.48,
   speed: { walk: 0.5, run: 2 },
-  food: { name: "cat food", mealsPerDay: 2, weightGain: 1.5 },
+  food: { name: CONTENT_TEXT.breeds.britishShorthair.food.name, mealsPerDay: 2, weightGain: 1.5 },
   mess: 0.15,
   space: { unit: "m²", min: 10, comfortable: 15 },
   needsFeatures: ["indoors"],
@@ -20,12 +21,7 @@ export const britishShorthair: Breed = {
   price: 180,
   growth: { adultAge: 5, birthSize: 0.3 },
   breeding: { litter: [1, 3], chancePerDay: 0.35, restDays: 5 },
-  care: [
-    "Easygoing and calm.",
-    "Its dense coat needs brushing once a week.",
-    "Needs a scratching post, and toys to play with: play keeps it fit.",
-    "Prone to weight gain, so portions matter.",
-  ],
+  care: CONTENT_TEXT.breeds.britishShorthair.care,
 };
 
 export const britishShorthairLook: QuadrupedLook = {

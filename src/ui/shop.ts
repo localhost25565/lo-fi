@@ -19,7 +19,7 @@ import {
   TEXT,
   USE_TEXT,
   habitatSize,
-} from "./text.ts";
+} from "../text/ui.ts";
 
 type Tab = keyof typeof TEXT.shopTabs;
 
@@ -185,7 +185,7 @@ export class ShopPanel implements Panel {
       const afford = world.wallet.canAfford(item.price);
       return `<li><button type="button" class="card shop-item" data-action="shop-item" data-item="${item.id}" ${afford ? "" : 'aria-disabled="true"'}>
         <span class="card-icon">${icon("pill")}</span>
-        <span class="card-text"><strong>${escape(item.name)}</strong><small>Helps a sick pet get better while you fix the cause · ${TEXT.owned} ${world.inventory.count(item.id)}</small></span>
+        <span class="card-text"><strong>${escape(item.name)}</strong><small>${TEXT.medicineNote} · ${TEXT.owned} ${world.inventory.count(item.id)}</small></span>
         ${price(item.price, !afford)}</button></li>`;
     }).join("");
   }
