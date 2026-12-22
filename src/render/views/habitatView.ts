@@ -406,6 +406,15 @@ export abstract class HabitatView {
     return this.habitat.spec.width * this.scale;
   }
 
+  /**
+   * How wide a span the camera frames at first: the habitat's width, but no
+   * more than a big room's, so pets in a large house or yard still read on a
+   * phone (the player can pinch out to see the rest).
+   */
+  get frameWidth(): number {
+    return Math.min(this.displayWidth, 12);
+  }
+
   /** Display-space position of a point in the habitat (for signs). */
   toDisplay(point: Vector3): Vector3 {
     return point.multiplyScalar(this.scale);

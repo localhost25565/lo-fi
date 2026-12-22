@@ -526,7 +526,7 @@ async function openHabitat(id: string, rebuild = false): Promise<void> {
         minDistance,
         maxDistance,
         true,
-        next.displayWidth,
+        next.frameWidth,
         0.42,
       );
     }
@@ -930,7 +930,7 @@ function releaseControl(): void {
   document.body.classList.remove("controlling");
   if (view && mode === "habitat") {
     const { target, distance, minDistance, maxDistance } = view.framing;
-    camera.frame(target, distance, minDistance, maxDistance, false, view.displayWidth, 0.42);
+    camera.frame(target, distance, minDistance, maxDistance, false, view.frameWidth, 0.42);
     // Following the pet swung the camera round, maybe behind a wall: turn back.
     camera.setYaw(yawBeforeControl);
     camera.onZoomOut = showMap;

@@ -55,8 +55,8 @@ export class TankView extends HabitatView {
   get framing(): Framing {
     const height = this.habitat.spec.height * this.scale;
     return {
-      target: new Vector3(0, height * 0.45, 0),
-      distance: height * 2.6 + 4,
+      target: new Vector3(0, height * 0.5, 0),
+      distance: height * 1.9 + 1.6,
       minDistance: 3,
       maxDistance: 22,
       shadowExtent: 7,

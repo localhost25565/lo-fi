@@ -31,8 +31,8 @@ export class CageView extends HabitatView {
 
   get framing(): Framing {
     return {
-      target: new Vector3(0, 4, 0.8),
-      distance: 13,
+      target: new Vector3(0, 3.4, 0.8),
+      distance: 9.5,
       minDistance: 5,
       maxDistance: 22,
       shadowExtent: 7,

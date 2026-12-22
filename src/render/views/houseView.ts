@@ -75,8 +75,8 @@ export class HouseView extends HabitatView {
   get framing(): Framing {
     return {
       target: new Vector3(0, 1.1, 0.6),
-      distance: 11.5,
-      minDistance: 5,
+      distance: 6.8,
+      minDistance: 4,
       maxDistance: 22,
       shadowExtent: 7,
     };

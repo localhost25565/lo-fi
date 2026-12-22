@@ -17,7 +17,7 @@ export class YardView extends HabitatView {
   get framing(): Framing {
     return {
       target: new Vector3(0, 0.5, 0.6),
-      distance: 12.5,
+      distance: 8.5,
       minDistance: 6,
       maxDistance: 24,
       shadowExtent: 9,

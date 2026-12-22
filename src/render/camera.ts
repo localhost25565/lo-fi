@@ -173,7 +173,7 @@ export class OrbitCamera {
     const vertical = MathUtils.degToRad(this.camera.fov);
     const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
     // Portrait phones crop the sides a little rather than shrink the pets to fit everything.
-    const share = this.camera.aspect < 1 && this.#cropPortrait ? 0.34 : 0.55;
+    const share = this.camera.aspect < 1 && this.#cropPortrait ? 0.24 : 0.5;
     return Math.max(distance, (this.#fitWidth * share) / Math.tan(horizontal / 2));
   }
 
