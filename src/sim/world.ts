@@ -4,6 +4,7 @@ import { NEW_HABITAT, preset as findPreset } from "../content/habitats/presets.t
 import { HABITAT_SIZES, nextSize } from "../content/habitats/sizes.ts";
 import { XP } from "../content/progress.ts";
 import { CARE } from "../content/care.ts";
+import { WATER } from "../content/water.ts";
 import { ITEMS, itemData } from "../content/items/index.ts";
 import { CARE_ITEMS, FOODS } from "../content/shop/catalog.ts";
 import { SURFACES } from "../content/surfaces/index.ts";
@@ -327,8 +328,15 @@ export class World {
     if (habitat.gear[gearId]) return fail("has-gear");
     if (!this.wallet.canAfford(itemData(gearId).price)) return fail("price");
     if (!habitat.addGear(gearId)) return fail("full");
+    // It had none (has-gear above): a new filter's good bacteria take days to grow.
+    if (gearId === "filter") habitat.bacteria = WATER.newFilter;
     this.wallet.spend(itemData(gearId).price);
     return ok(undefined);
+  }
+
+  /** A tank with no filter gets one: its good bacteria take days to grow (to cycle). */
+  #newFilter(habitat: Habitat): void {
+    if (habitat instanceof Tank && !habitat.gear.filter) habitat.bacteria = WATER.newFilter;
   }
 
   // ---------- Building ----------
@@ -344,6 +352,7 @@ export class World {
     const check = checkPlacement(room, habitat.layout.items, data, spot.x, spot.z, spot.turn);
     if (!check.ok) return fail(check.reason);
     this.inventory.use(itemKey(itemId));
+    if (data.gear === "filter") this.#newFilter(habitat);
     const layout = habitat.layout;
     return ok(layout.add(makeItem(layout.newId(), data, spot.x, spot.z, spot.turn)));
   }
