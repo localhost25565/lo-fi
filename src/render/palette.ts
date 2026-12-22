@@ -82,7 +82,8 @@ export const palette = {
   featherWhite: 0xf2efe8,
   bettaPearl: 0xf7efe9,
   bettaRed: 0xd9545b,
-  bettaDeep: 0xa83a4c,
+  /** A betta's fins fade to this pale pink at the edges. */
+  bettaPale: 0xf6c4c8,
   goldfishOrange: 0xf0973e,
   goldfishGold: 0xf7c45e,
   goldfishBelly: 0xfbe4b6,

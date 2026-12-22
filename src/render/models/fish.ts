@@ -1,10 +1,17 @@
-import { type Bone, type BufferGeometry, Color } from "three";
+import {
+  type Bone,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  SphereGeometry,
+  Vector3,
+} from "three";
 import type { Breed } from "../../sim/entities/breed.ts";
 import { type Animator, type PoseInput, approach, boneMap } from "../animation/animator.ts";
-import { type Detail, paintVertices, smoothstep } from "../kit/paint.ts";
-import { beadEye, flatPart } from "../kit/parts.ts";
+import { type Detail, paintSolid, paintVertices, smoothstep } from "../kit/paint.ts";
+import { flatPart } from "../kit/parts.ts";
 import { RigBuilder, type RigModel, chain } from "../kit/rig.ts";
-import { type Section, smoothSections, sweep } from "../kit/sweep.ts";
+import { Sculpt } from "../kit/sculpt.ts";
 import { palette } from "../palette.ts";
 import type { FishLook, Look } from "./looks.ts";
 
@@ -13,15 +20,90 @@ import type { FishLook, Look } from "./looks.ts";
  * toward their edges. Faces +z, centered on the origin, built in meters.
  */
 
+/** Body grid cell per detail level, as a share of the body's height. */
+const CELL = [0.15, 0.115, 0.09] as const;
+
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
 function asFish(look: Look): FishLook {
   if (look.model !== "fish") throw new Error("fish model needs a fish look");
   return look;
 }
 
-/** A vertical fin: an outline in (z, y), extruded thin across x. */
-function fin(outline: [number, number][], thickness: number): BufferGeometry {
-  const geometry = flatPart(outline, thickness);
-  geometry.rotateY(-Math.PI / 2);
+/**
+ * A fin: a thin membrane spread from `base` out to an outline in (z, y),
+ * in rings, so its color can change from the body out to the edge. Both
+ * faces and the rim are closed; `paint(t, out)` colors it by `t` (0 at the
+ * base, 1 at the edge).
+ */
+function fin(
+  outline: [number, number][],
+  base: [number, number],
+  thickness: number,
+  rings: number,
+  paint: (t: number, out: Color) => void,
+): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const color = new Color();
+  const n = outline.length;
+  const point = (i: number, k: number): [number, number] => {
+    const [z, y] = outline[((i % n) + n) % n] as [number, number];
+    const t = k / rings;
+    return [base[0] + (z - base[0]) * t, base[1] + (y - base[1]) * t];
+  };
+  const push = (
+    x: number,
+    [z, y]: [number, number],
+    nx: number,
+    ny: number,
+    nz: number,
+    t: number,
+  ) => {
+    positions.push(x, y, z);
+    normals.push(nx, ny, nz);
+    paint(t, color);
+    colors.push(color.r, color.g, color.b);
+  };
+  for (const side of [-1, 1]) {
+    const x = (side * thickness) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      for (let k = 0; k < rings; k++) {
+        const a = point(i, k);
+        const b = point(i + 1, k);
+        const c = point(i + 1, k + 1);
+        const d = point(i, k + 1);
+        const quad = side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c];
+        const ts = side > 0 ? [k, k, k + 1, k, k + 1, k + 1] : [k, k + 1, k, k, k + 1, k + 1];
+        for (let j = 0; j < 6; j++)
+          push(x, quad[j] as [number, number], side, 0, 0, (ts[j] as number) / rings);
+      }
+    }
+  }
+  // The rim, so the fin has a little thickness at its edge.
+  for (let i = 0; i < n - 1; i++) {
+    const a = point(i, rings);
+    const b = point(i + 1, rings);
+    const nz = -(b[1] - a[1]);
+    const ny = b[0] - a[0];
+    const len = Math.hypot(ny, nz) || 1;
+    const h = thickness / 2;
+    for (const [x, p] of [
+      [-h, a],
+      [h, a],
+      [h, b],
+      [-h, a],
+      [h, b],
+      [-h, b],
+    ] as const) {
+      push(x, p, 0, ny / len, nz / len, 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   return geometry;
 }
 
@@ -48,45 +130,77 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     { at: -0.45 * L, bone: s3 },
   ]);
 
-  // Body: deep in front, narrowing to the tail.
-  const profile: [number, number, number, number][] = [
-    [0.5, 0.06, 0.06, -0.06],
-    [0.38, 0.38, 0.36, -0.02],
-    [0.15, 0.5, 0.5, 0],
-    [-0.1, 0.44, 0.44, 0],
-    [-0.32, 0.27, 0.25, 0],
-    [-0.45, 0.14, 0.16, 0],
-    [-0.52, 0.08, 0.2, 0],
-  ];
-  const sections: Section[] = profile.map(([z, rx, ry, y]) => ({
-    x: 0,
-    y: y * H,
-    z: z * L,
-    rx: rx * W,
-    ry: ry * H,
-  }));
-  const body = sweep(smoothSections(sections, 2 + detail), 8 + detail * 3);
+  // Body: sculpted from blended shapes, deep and rounded, with a full belly,
+  // a soft bulge at the gills, a pouty mouth, and a slim root to the tail.
+  const sculpt = new Sculpt(H / 0.05);
+  const BODY = 0;
+  const LIPS = 1;
+  const shape = { bone: root, region: BODY, blend: 0.012 };
+  sculpt.ellipsoid(v(0, 0.02 * H, 0.02 * L), v(0.5 * W, 0.5 * H, 0.42 * L), shape);
+  sculpt.ellipsoid(v(0, -0.04 * H, 0.27 * L), v(0.44 * W, 0.42 * H, 0.24 * L), shape);
+  sculpt.ellipsoid(v(0, -0.14 * H, 0.06 * L), v(0.46 * W, 0.38 * H, 0.3 * L), shape);
+  sculpt.capsule(v(0, 0.02 * H, -0.12 * L), 0.3 * H, v(0, 0.02 * H, -0.48 * L), 0.09 * H, shape);
+  for (const side of [-1, 1]) {
+    sculpt.ellipsoid(v(side * 0.2 * W, -0.06 * H, 0.3 * L), v(0.32 * W, 0.3 * H, 0.12 * L), shape);
+  }
+  sculpt.ellipsoid(v(0, -0.06 * H, 0.47 * L), v(0.2 * W, 0.08 * H, 0.06 * L), {
+    ...shape,
+    region: LIPS,
+    blend: 0.006,
+  });
+  sculpt.ellipsoid(v(0, -0.17 * H, 0.46 * L), v(0.17 * W, 0.07 * H, 0.055 * L), {
+    ...shape,
+    region: LIPS,
+    blend: 0.006,
+  });
+  const body = sculpt.mesh(H * (CELL[detail] ?? 0.12), 0.3);
+  const lips = new Color(palette[c.fin]).lerp(back, 0.5);
+  const weights = [0, 0];
   paintVertices(body, (p, out) => {
-    out.lerpColors(belly, back, smoothstep(-0.1, 0.25, p.y / H));
+    out.lerpColors(belly, back, smoothstep(-0.25, 0.3, p.y / H));
     // Blush into the fin color toward the tail (a betta's pale body into red fins).
-    out.lerp(finColor, c.blush * smoothstep(0.1 * L, -0.5 * L, p.z));
+    out.lerp(finColor, c.blush * smoothstep(0.05 * L, -0.5 * L, p.z));
     // Faint bands across the body, soft-edged.
     if (c.bands > 0) out.multiplyScalar(1 - c.bands * (0.5 + 0.5 * Math.sin((p.z / L) * 30)));
+    weights[0] = 0;
+    weights[1] = 0;
+    sculpt.influences(
+      p.x,
+      p.y,
+      p.z,
+      0.02 * H,
+      () => {},
+      (region, w) => {
+        weights[region] = (weights[region] ?? 0) + w;
+      },
+    );
+    out.lerp(lips, (weights[LIPS] ?? 0) / ((weights[0] ?? 0) + (weights[1] ?? 0) || 1));
   });
   rig.add(body, spine);
 
+  // Eyes: plain glossy black beads, set into the sides of the head.
   for (const side of [-1, 1]) {
-    // Set into the head, not stuck on: only the front of the bead shows.
-    const eye = beadEye(0.115 * H, palette[c.iris], detail);
-    eye.rotateY(side * 1.25);
-    eye.translate(side * 0.3 * W, 0.08 * H, 0.34 * L);
-    rig.add(eye, root, true);
+    const direction = v(-side, 0, -0.35).normalize();
+    const target = v(side * 0.3 * W, 0.08 * H, 0.33 * L);
+    const at =
+      sculpt.hit(target.clone().addScaledVector(direction, -0.2), direction, 0.4) ?? target;
+    const radius = 0.11 * H;
+    at.addScaledVector(direction, 0.45 * radius);
+    const eye = new SphereGeometry(radius, 8 + detail * 4, 6 + detail * 3);
+    eye.deleteAttribute("uv");
+    eye.scale(0.75, 1, 1);
+    eye.translate(at.x, at.y, at.z);
+    rig.add(paintSolid(eye, palette.eyeBlack), root, true);
   }
 
   const thickness = 0.06 * W;
+  const rings = 2 + detail;
+  // Fins are a little see-through above the low setting (one more draw call per fish).
+  const sheer = detail > 0 ? "sheer" : false;
   /** Fin color, paler or deeper toward the edge (`t` 0 at the body, 1 at the edge). */
-  const finPaint = (t: number, out: Color) =>
-    out.lerpColors(finColor, finEdge, smoothstep(0.3, 1, t));
+  const finPaint = (t: number, out: Color) => {
+    out.lerpColors(finColor, finEdge, smoothstep(0.4, 1, t));
+  };
 
   // Tail fin: forked (goldfish) or a soft, drooping veil (betta), with a scalloped edge.
   const TL = look.tail.length;
@@ -112,10 +226,9 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     );
   }
   tail.push([0, -0.12 * H]);
-  const tailFin = fin(tail, thickness);
-  paintVertices(tailFin, (p, out) => finPaint(-p.z / TL, out));
+  const tailFin = fin(tail, [0.05 * TL, 0], thickness, rings, finPaint);
   tailFin.translate(0, 0, -0.5 * L);
-  rig.add(tailFin, s3);
+  rig.add(tailFin, s3, sheer);
 
   // Dorsal fin on the back, anal fin underneath: rounded, long fins trailing back.
   const placeFin = (spec: FishLook["dorsal"], up: 1 | -1) => {
@@ -132,9 +245,14 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       outline.push([front - t * reach, baseY + up * height * Math.max(0.15, rise)]);
     }
     outline.push([rear, baseY]);
-    const geometry = fin(up > 0 ? outline : outline.reverse(), thickness);
-    paintVertices(geometry, (p, out) => finPaint((up * (p.y - baseY)) / spec.height, out));
-    rig.add(geometry, spine);
+    const geometry = fin(
+      up > 0 ? outline : outline.reverse(),
+      [front - 0.5 * spec.length, baseY - up * 0.15 * spec.height],
+      thickness,
+      rings,
+      finPaint,
+    );
+    rig.add(geometry, spine, sheer);
   };
   placeFin(look.dorsal, 1);
   placeFin(look.anal, -1);

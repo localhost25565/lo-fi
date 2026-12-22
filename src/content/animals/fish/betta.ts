@@ -26,7 +26,7 @@ export const betta: Breed = {
 
 export const bettaLook: FishLook = {
   model: "fish",
-  body: { length: 0.05, height: 0.017, width: 0.0095 },
+  body: { length: 0.05, height: 0.019, width: 0.0105 },
   tail: { length: 0.036, height: 0.034, fork: 0, flow: 1 },
   dorsal: { length: 0.018, height: 0.011, start: 0.47 },
   anal: { length: 0.03, height: 0.013, start: 0.3 },
@@ -35,7 +35,7 @@ export const bettaLook: FishLook = {
     back: "bettaPearl",
     belly: "bettaPearl",
     fin: "bettaRed",
-    finEdge: "bettaDeep",
+    finEdge: "bettaPale",
     blush: 0.8,
     bands: 0,
     iris: "irisDark",

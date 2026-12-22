@@ -1,10 +1,17 @@
-import { type Bone, Color, Vector3 } from "three";
+import {
+  type Bone,
+  BufferAttribute,
+  type BufferGeometry,
+  Color,
+  SphereGeometry,
+  Vector3,
+} from "three";
 import type { Breed } from "../../sim/entities/breed.ts";
 import { type Animator, type PoseInput, approach, blink, boneMap } from "../animation/animator.ts";
-import { type Detail, paintSolid, paintVertices, smoothstep } from "../kit/paint.ts";
-import { ball, beadEye, cone, flatPart } from "../kit/parts.ts";
+import { type Detail, paintSolid, smoothstep } from "../kit/paint.ts";
 import { RigBuilder, type RigModel } from "../kit/rig.ts";
-import { type Section, smoothSections, sweep, tube } from "../kit/sweep.ts";
+import { Sculpt } from "../kit/sculpt.ts";
+import { tube } from "../kit/sweep.ts";
 import { palette } from "../palette.ts";
 import type { BirdLook, Look } from "./looks.ts";
 
@@ -34,15 +41,70 @@ function layout(look: BirdLook) {
   return { L, r, hr, legs, axis, center, at, head };
 }
 
+/** Grid cell per detail level, as a share of the body's radius. */
+const CELL = [0.24, 0.18, 0.14] as const;
+
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+/** Paints a sculpted mesh: `color(point, regionWeights, out)`, then soft occlusion in the creases. */
+function paintSculpt(
+  geometry: BufferGeometry,
+  sculpt: Sculpt,
+  regions: number,
+  soft: number,
+  reach: number,
+  color: (p: Vector3, weights: Float64Array, out: Color) => void,
+): void {
+  const position = geometry.getAttribute("position");
+  const normal = geometry.getAttribute("normal");
+  const colors = new Float32Array(position.count * 3);
+  const weights = new Float64Array(regions);
+  const p = new Vector3();
+  const out = new Color();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    weights.fill(0);
+    sculpt.influences(
+      p.x,
+      p.y,
+      p.z,
+      soft,
+      () => {},
+      (region, w) => {
+        weights[region] = (weights[region] as number) + w;
+      },
+    );
+    let total = 0;
+    for (const w of weights) total += w;
+    for (let r = 0; r < regions; r++) weights[r] = (weights[r] as number) / (total || 1);
+    color(p, weights, out);
+    const ao = sculpt.occlusion(
+      p.x,
+      p.y,
+      p.z,
+      normal.getX(i),
+      normal.getY(i),
+      normal.getZ(i),
+      reach,
+    );
+    out.multiplyScalar(1 - 0.3 * ao);
+    colors[i * 3] = out.r;
+    colors[i * 3 + 1] = out.g;
+    colors[i * 3 + 2] = out.b;
+  }
+  geometry.setAttribute("color", new BufferAttribute(colors, 3));
+}
+
 export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const look = asBird(anyLook);
-  const { L, r, hr, legs, center, at, head } = layout(look);
+  const { L, r, hr, legs, axis, center, at, head } = layout(look);
   const c = look.colors;
-  const radial = 8 + detail * 3;
   const rig = new RigBuilder();
   const color = (name: keyof typeof palette) => new Color(palette[name]);
   const backColor = color(c.back);
   const bellyColor = color(c.belly);
+  const cell = r * (CELL[detail] ?? 0.18);
+  const scale = r / 0.023;
 
   const root = rig.bone("root", -1, 0, 0, 0);
   const bodyBone = rig.bone("body", root, center.x, center.y, center.z);
@@ -50,134 +112,179 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const headBone = rig.bone("head", bodyBone, neckPoint.x, neckPoint.y, neckPoint.z);
   const eyesBone = rig.bone("eyes", headBone, head.x, head.y + 0.12 * hr, head.z);
 
-  // Body: a plump teardrop leaning back toward the tail.
-  const profile: [number, number][] = [
-    [-0.58, 0.2],
-    [-0.32, 0.82],
-    [-0.05, 1],
-    [0.22, 0.92],
-    [0.42, 0.66],
-    [0.55, 0.35],
-  ];
-  const sections: Section[] = profile.map(([u, k]) => {
-    const p = at(u * L);
-    return { x: p.x, y: p.y, z: p.z, rx: k * r, ry: k * r * 1.02 };
+  // Body and head as one soft, seamless shape: a plump body leaning back, a
+  // round breast, the head sitting down into the shoulders, full cheeks.
+  const BODY = 0;
+  const HEAD = 1;
+  const CHEEK = 2;
+  const BEAK = 3;
+  const CERE = 4;
+  const CREST = 5;
+  const REGIONS = 6;
+  const sculpt = new Sculpt(scale);
+  sculpt.capsule(at(-0.48 * L), 0.28 * r, at(0.02 * L), 0.92 * r, {
+    bone: bodyBone,
+    region: BODY,
+    blend: 0.01,
   });
-  const body = sweep(smoothSections(sections, 2 + detail), radial, new Vector3(0, 0, -1));
-  paintVertices(body, (p, out) => {
-    // Lighter on the breast (the side facing forward and down), deeper on the back.
-    const front = (p.z - center.z) / r - (p.y - center.y) / (2 * r);
-    out.lerpColors(backColor, bellyColor, smoothstep(-0.2, 0.6, front));
+  sculpt.ellipsoid(at(0.12 * L).add(v(0, -0.05 * r, 0.25 * r)), v(0.95 * r, 1.0 * r, 0.9 * r), {
+    bone: bodyBone,
+    region: BODY,
+    blend: 0.008,
   });
-  rig.add(body, bodyBone);
-
-  // Head: face color in front, nape behind (with barring for budgies), cheek patches.
-  const headGeometry = ball(hr, detail);
+  sculpt.capsule(at(0.3 * L), 0.75 * r, head, 0.8 * hr, {
+    bone: bodyBone,
+    bone2: headBone,
+    region: BODY,
+    blend: 0.008,
+  });
+  sculpt.ellipsoid(head, v(0.98 * hr, 0.95 * hr, 1.0 * hr), {
+    bone: headBone,
+    region: HEAD,
+    blend: 0.004,
+  });
+  for (const s of [-1, 1]) {
+    sculpt.ellipsoid(
+      head.clone().add(v(s * 0.38 * hr, -0.32 * hr, 0.3 * hr)),
+      v(0.55 * hr, 0.5 * hr, 0.55 * hr),
+      {
+        bone: headBone,
+        region: HEAD,
+        blend: 0.004,
+      },
+    );
+  }
+  // Beak: short and hooked, pointing a little down; a budgie's cere above it.
+  const bs = look.beak.size;
+  const beakBase = head.clone().add(v(0, -0.12 * hr, 0.82 * hr));
+  sculpt.cone(
+    beakBase,
+    0.5 * bs,
+    beakBase.clone().add(v(0, -0.65 * bs, 0.55 * bs)),
+    0.08 * bs,
+    0.85,
+    v(1, 0, 0),
+    {
+      bone: headBone,
+      region: BEAK,
+      blend: 0.002,
+    },
+  );
+  // Markings: face and cheek patches, the beak's color, the cere.
+  sculpt.ellipsoid(
+    beakBase.clone().add(v(0, -0.3 * bs, 0.25 * bs)),
+    v(0.55 * bs, 0.75 * bs, 0.7 * bs),
+    {
+      bone: headBone,
+      region: BEAK,
+      paint: true,
+    },
+  );
+  if (look.beak.cere) {
+    sculpt.ellipsoid(
+      beakBase.clone().add(v(0, 0.35 * bs, -0.05 * bs)),
+      v(0.5 * bs, 0.22 * bs, 0.35 * bs),
+      {
+        bone: headBone,
+        region: CERE,
+        paint: true,
+      },
+    );
+  }
+  for (const s of [-1, 1]) {
+    sculpt.ellipsoid(
+      head.clone().add(v(s * 0.72 * hr, -0.25 * hr, 0.3 * hr)),
+      v(1, 1, 1).multiplyScalar(c.cheekSize * hr),
+      {
+        bone: headBone,
+        region: CHEEK,
+        paint: true,
+      },
+    );
+  }
+  // Crest: a few long feathers sweeping up and back from the forehead.
+  if (look.crest) {
+    const crest = look.crest;
+    for (let i = 0; i < 3; i++) {
+      const base = head.clone().add(v((i - 1) * 0.15 * hr, 0.7 * hr, 0.3 * hr));
+      const angle = 0.35 + i * 0.12;
+      const length = crest.length * (1 - Math.abs(i - 1) * 0.15);
+      const tip = base
+        .clone()
+        .add(v((i - 1) * 0.1 * hr, Math.cos(angle) * length, -Math.sin(angle) * length));
+      sculpt.cone(base, 0.22 * hr, tip, 0.04 * hr, 0.5, v(1, 0, 0), {
+        bone: headBone,
+        region: CREST,
+        blend: 0.003,
+      });
+    }
+  }
+  const body = sculpt.mesh(cell, 0.3);
   const face = color(c.head);
   const nape = color(c.nape);
   const cheek = color(c.cheek);
+  const beakColor = color(look.beak.color);
+  const cereColor = look.beak.cere ? color(look.beak.cere) : beakColor;
+  const crestColor = look.crest ? color(look.crest.color) : face;
   const bars = c.wingMarkStyle === "bars";
-  paintVertices(headGeometry, (p, out) => {
-    const front = p.z / hr + 0.25 * (p.y / hr);
-    const behind = 1 - smoothstep(-0.35, 0.05, front);
-    if (bars) {
-      // Fine barring on the nape reads as a soft, darker wash at this size.
-      const stripe = 0.35 + 0.2 * Math.sin((p.y / hr) * 14);
-      out.lerpColors(face, nape, behind * stripe);
-    } else {
-      out.lerpColors(face, nape, behind);
-    }
-    const distance = Math.min(
-      Math.hypot(p.x - 0.62 * hr, p.y + 0.2 * hr, p.z - 0.35 * hr),
-      Math.hypot(p.x + 0.62 * hr, p.y + 0.2 * hr, p.z - 0.35 * hr),
-    );
-    if (distance < c.cheekSize * hr) out.copy(cheek);
+  const tint = new Color();
+  paintSculpt(body, sculpt, REGIONS, 0.08 * r, 0.6 * r, (p, w, out) => {
+    // Lighter on the breast (facing forward and down), deeper on the back.
+    const front = (p.z - center.z) / r - (p.y - center.y) / (2 * r);
+    out.lerpColors(backColor, bellyColor, smoothstep(-0.2, 0.6, front));
+    // Head: the face color in front fading to the nape (barred on a budgie).
+    const q = p.clone().sub(head);
+    const faceSide = smoothstep(-0.45, 0.05, q.z / hr + 0.3 * (q.y / hr));
+    const stripe = bars ? 0.45 + 0.3 * Math.sin((q.y / hr) * 14) : 1;
+    tint.lerpColors(nape, face, faceSide).lerp(nape, bars ? (1 - faceSide) * (1 - stripe) : 0);
+    out.lerp(tint, (w[HEAD] as number) + (w[CREST] as number) * 0);
+    out.lerp(cheek, w[CHEEK] as number);
+    out.lerp(crestColor, w[CREST] as number);
+    out.lerp(cereColor, w[CERE] as number);
+    out.lerp(beakColor, w[BEAK] as number);
   });
-  headGeometry.translate(head.x, head.y, head.z);
-  rig.add(headGeometry, headBone);
+  // Blend the head's influence into the body near the neck, so the face color fades down the throat.
+  const boneWeights = new Float64Array(8);
+  rig.add(body, (x, y, z) => {
+    boneWeights.fill(0);
+    sculpt.influences(
+      x,
+      y,
+      z,
+      0.2 * r,
+      (bone, w) => {
+        boneWeights[bone] = (boneWeights[bone] as number) + w;
+      },
+      () => {},
+    );
+    const b = boneWeights[bodyBone] as number;
+    const h = boneWeights[headBone] as number;
+    return [bodyBone, headBone, b / (b + h || 1)];
+  });
 
-  // Beak (hooked, pointing a little down), and a budgie's cere above it.
-  const beak = paintSolid(cone(look.beak.size * 0.5, look.beak.size, 6), palette[look.beak.color]);
-  beak.rotateX(0.65);
-  beak.translate(head.x, head.y - 0.22 * hr, head.z + 0.95 * hr);
-  rig.add(beak, headBone);
-  if (look.beak.cere) {
-    const cere = paintSolid(ball(look.beak.size * 0.32, 0), palette[look.beak.cere]);
-    cere.scale(1.3, 0.7, 0.8);
-    cere.translate(head.x, head.y + 0.08 * hr, head.z + 0.88 * hr);
-    rig.add(cere, headBone);
-  }
-
-  // Eyes on the sides of the head.
+  // Eyes: plain glossy black beads on the sides of the head.
   for (const side of [-1, 1]) {
-    const eye = beadEye(0.17 * hr, palette[c.iris], detail);
-    eye.rotateY(side * 1.05);
-    eye.translate(head.x + side * 0.66 * hr, head.y + 0.12 * hr, head.z + 0.32 * hr);
-    rig.add(eye, eyesBone, true);
+    const direction = v(-side, -0.05, -0.55).normalize();
+    const target = head.clone().add(v(side * 0.6 * hr, 0.12 * hr, 0.35 * hr));
+    const hit =
+      sculpt.hit(target.clone().addScaledVector(direction, -0.1), direction, 0.2) ?? target;
+    const radius = 0.17 * hr;
+    hit.addScaledVector(direction, 0.4 * radius);
+    const eye = new SphereGeometry(radius, 8 + detail * 4, 6 + detail * 3);
+    eye.deleteAttribute("uv");
+    eye.scale(0.8, 1, 1);
+    eye.translate(hit.x, hit.y, hit.z);
+    rig.add(paintSolid(eye, palette.eyeBlack), eyesBone, true);
   }
 
-  // Crest: a few long, curved feathers sweeping up and back.
-  if (look.crest) {
-    const crest = look.crest;
-    for (let i = 0; i < 4; i++) {
-      const spread = (i - 1.5) * 0.12 * hr;
-      const points: Vector3[] = [];
-      for (let k = 0; k <= 4; k++) {
-        const t = k / 4;
-        const lean = 0.3 + 1.1 * t + i * 0.08;
-        points.push(
-          new Vector3(
-            head.x + spread,
-            head.y + 0.75 * hr + Math.cos(lean) * crest.length * t * (1 - i * 0.12),
-            head.z + 0.35 * hr - Math.sin(lean) * crest.length * t * 0.8,
-          ),
-        );
-      }
-      const feather = tube(
-        points,
-        [0.12, 0.1, 0.08, 0.05, 0.01].map((k) => k * hr),
-        5,
-        new Vector3(1, 0, 0),
-      );
-      rig.add(paintSolid(feather, palette[crest.color]), headBone);
-    }
-  }
-
-  // Wings folded along the sides.
+  // Wings folded along the sides: soft, slightly cupped, with barring (budgie)
+  // or a white shoulder patch (cockatiel), and darker flight feathers at the tip.
   const wl = look.wing.length;
-  const ww = r * 1.5;
   const wingColor = color(c.wing);
   const mark = color(c.wingMark);
+  const flight = backColor.clone().multiplyScalar(0.72);
   for (const side of [-1, 1]) {
-    const wing = flatPart(
-      [
-        [0, 0.35 * ww],
-        [-0.35 * wl, 0.5 * ww],
-        [-0.8 * wl, 0.18 * ww],
-        [-wl, 0],
-        [-0.75 * wl, -0.22 * ww],
-        [-0.2 * wl, -0.45 * ww],
-        [0, -0.2 * ww],
-      ],
-      0.07 * r,
-    );
-    paintVertices(wing, (p, out) => {
-      const along = -p.x / wl;
-      if (bars) {
-        // Budgie barring: dark scallops across the wing, plain flight feathers at the tip.
-        const stripe = Math.sin(along * 26) > 0.1 && along < 0.65 ? 1 : 0;
-        out.lerpColors(wingColor, mark, stripe);
-        if (along >= 0.65) out.copy(backColor).multiplyScalar(0.7);
-      } else {
-        // Cockatiel: a white patch on the shoulder.
-        const patch = along > 0.12 && along < 0.55 && p.y < 0.1 * ww ? 1 : 0;
-        out.lerpColors(wingColor, mark, patch);
-      }
-    });
-    wing.rotateY(-Math.PI / 2);
-    wing.rotateX(-TILT * 0.75);
-    const shoulder = at(0.28 * L).add(new Vector3(side * 0.82 * r, 0, 0));
-    wing.translate(shoulder.x, shoulder.y, shoulder.z);
+    const shoulder = at(0.28 * L).add(v(side * 0.78 * r, 0, 0));
     const wingBone = rig.bone(
       side < 0 ? "wingL" : "wingR",
       bodyBone,
@@ -185,28 +292,80 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       shoulder.y,
       shoulder.z,
     );
-    rig.add(wing, wingBone);
+    const tipDirection = axis
+      .clone()
+      .negate()
+      .add(v(0, -0.15, 0))
+      .normalize();
+    const tip = shoulder
+      .clone()
+      .addScaledVector(tipDirection, wl)
+      .add(v(-side * 0.25 * r, 0, 0));
+    const wing = new Sculpt(scale);
+    wing.cone(shoulder, 0.5 * r, tip, 0.06 * r, 0.3, v(side, 0, 0), {
+      bone: wingBone,
+      region: 0,
+      blend: 0.004,
+    });
+    wing.ellipsoid(
+      shoulder.clone().addScaledVector(tipDirection, 0.2 * wl),
+      v(0.22 * r, 0.55 * r, 0.6 * r),
+      {
+        bone: wingBone,
+        region: 0,
+        blend: 0.006,
+      },
+    );
+    const geometry = wing.mesh(cell * 0.8, 0.3);
+    paintSculpt(geometry, wing, 1, 0.05 * r, 0.3 * r, (p, _w, out) => {
+      const along = p.clone().sub(shoulder).dot(tipDirection) / wl;
+      if (bars) {
+        // Budgie barring: fine dark scallops across the wing.
+        const stripe = smoothstep(
+          0.2,
+          0.6,
+          Math.sin(along * 44 + Math.abs(p.x - shoulder.x) * 300),
+        );
+        out.lerpColors(wingColor, mark, stripe * 0.8);
+      } else {
+        const patch = along > 0.12 && along < 0.5 && p.y < shoulder.y - 0.1 * r ? 1 : 0;
+        out.lerpColors(wingColor, mark, patch);
+      }
+      out.lerp(flight, smoothstep(0.55, 0.75, along));
+    });
+    rig.add(geometry, wingBone);
   }
 
-  // Tail: long and tapered, pointing back and down.
+  // Tail: long and tapered, pointing back and down, darker toward the tip.
   const tl = look.tail.length;
   const tw = look.tail.width;
-  const tail = flatPart(
-    [
-      [-0.5 * tw, 0],
-      [0.5 * tw, 0],
-      [0.2 * tw, -tl],
-      [0, -tl * 1.04],
-      [-0.2 * tw, -tl],
-    ],
-    0.06 * r,
-  );
-  paintSolid(tail, palette[c.tail]);
-  tail.rotateX(Math.PI / 2);
-  tail.rotateX(-TILT * 0.85);
   const tailRoot = at(-0.5 * L);
-  tail.translate(tailRoot.x, tailRoot.y, tailRoot.z);
   const tailBone = rig.bone("tail", bodyBone, tailRoot.x, tailRoot.y, tailRoot.z);
+  const tailDirection = axis
+    .clone()
+    .negate()
+    .add(v(0, -0.25, 0))
+    .normalize();
+  const tailSculpt = new Sculpt(scale);
+  tailSculpt.cone(
+    tailRoot,
+    0.5 * tw,
+    tailRoot.clone().addScaledVector(tailDirection, tl),
+    0.18 * tw,
+    0.3,
+    v(0, 1, 0),
+    {
+      bone: tailBone,
+      region: 0,
+      blend: 0.004,
+    },
+  );
+  const tail = tailSculpt.mesh(cell * 0.8, 0.3);
+  const tailColor = color(c.tail);
+  paintSculpt(tail, tailSculpt, 1, 0.05 * r, 0.3 * r, (p, _w, out) => {
+    const along = p.clone().sub(tailRoot).dot(tailDirection) / tl;
+    out.copy(tailColor).multiplyScalar(1 - 0.25 * smoothstep(0.4, 1, along));
+  });
   rig.add(tail, tailBone);
 
   // Legs and toes gripping the perch.
@@ -214,21 +373,15 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   for (const side of [-1, 1]) {
     const x = side * 0.32 * r;
     const leg = tube(
-      [
-        new Vector3(x, legs + 0.4 * r, center.z + 0.1 * r),
-        new Vector3(x, 0.01, center.z + 0.15 * r),
-      ],
+      [v(x, legs + 0.4 * r, center.z + 0.1 * r), v(x, 0.01, center.z + 0.15 * r)],
       [0.1 * r, 0.07 * r],
       5,
-      new Vector3(0, 0, 1),
+      v(0, 0, 1),
     );
     rig.add(paintSolid(leg, legColor), root);
     for (const toe of [-1, 1]) {
       const foot = tube(
-        [
-          new Vector3(x, 0.01, center.z + 0.15 * r),
-          new Vector3(x, 0.005, center.z + 0.15 * r + toe * 0.35 * r),
-        ],
+        [v(x, 0.01, center.z + 0.15 * r), v(x, 0.005, center.z + 0.15 * r + toe * 0.35 * r)],
         [0.06 * r, 0.04 * r],
         4,
       );

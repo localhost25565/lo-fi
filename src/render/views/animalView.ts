@@ -60,7 +60,11 @@ export class AnimalView {
       model = module.buildModel(look, detail);
       models.set(key, model);
     }
-    const { mesh, bones } = instantiate(model, [materials.animal, materials.gloss]);
+    const { mesh, bones } = instantiate(model, [
+      materials.animal,
+      materials.gloss,
+      materials.sheer,
+    ]);
     mesh.castShadow = true;
     mesh.customDepthMaterial = depthMaterials.skinned;
     mesh.name = animal.name;

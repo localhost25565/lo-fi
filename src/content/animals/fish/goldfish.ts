@@ -26,7 +26,7 @@ export const goldfish: Breed = {
 
 export const goldfishLook: FishLook = {
   model: "fish",
-  body: { length: 0.11, height: 0.044, width: 0.026 },
+  body: { length: 0.11, height: 0.048, width: 0.028 },
   tail: { length: 0.045, height: 0.05, fork: 0.7, flow: 0.1 },
   dorsal: { length: 0.04, height: 0.022, start: 0.35 },
   anal: { length: 0.012, height: 0.014, start: 0.74 },

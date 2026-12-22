@@ -28,6 +28,17 @@ function withRim(material: MeshStandardMaterial): MeshStandardMaterial {
 export const materials = {
   /** Animals' fur, feathers and scales: matte, soft, with a rim light. */
   animal: withRim(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })),
+  /** Fins on higher settings: matte and a little see-through, seen from both sides. */
+  sheer: withRim(
+    new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.7,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  ),
   /** Eyes and noses: the only glossy parts. */
   gloss: new MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0 }),
   /** Nature: broad visible facets. */

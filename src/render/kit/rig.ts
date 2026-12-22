@@ -14,7 +14,7 @@ export type BoneSpec = { name: string; parent: number; x: number; y: number; z: 
 /** How a vertex follows the skeleton: two bones and the first one's weight (0 to 1). */
 export type Skin = (x: number, y: number, z: number) => readonly [number, number, number];
 
-/** A built model: one geometry (matte group 0, glossy group 1) and its skeleton, shared by every pet of a breed. */
+/** A built model: one geometry (matte group 0, glossy group 1, see-through group 2 if any) and its skeleton, shared by every pet of a breed. */
 export type RigModel = {
   geometry: BufferGeometry;
   bones: readonly BoneSpec[];
@@ -32,14 +32,18 @@ export class RigBuilder {
   readonly bones: BoneSpec[] = [];
   #matte: BufferGeometry[] = [];
   #gloss: BufferGeometry[] = [];
+  #sheer: BufferGeometry[] = [];
 
   bone(name: string, parent: number, x: number, y: number, z: number): number {
     this.bones.push({ name, parent, x, y, z });
     return this.bones.length - 1;
   }
 
-  /** Adds a painted part, following one bone or blending by `skin`. */
-  add(geometry: BufferGeometry, skin: number | Skin, glossy = false): void {
+  /**
+   * Adds a painted part, following one bone or blending by `skin`: matte,
+   * glossy (`true`), or slightly see-through (`"sheer"`, fins).
+   */
+  add(geometry: BufferGeometry, skin: number | Skin, glossy: boolean | "sheer" = false): void {
     if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
     if (!geometry.getAttribute("color"))
       throw new Error("RigBuilder: paint parts before adding them");
@@ -62,7 +66,7 @@ export class RigBuilder {
     }
     part.setAttribute("skinIndex", new BufferAttribute(indices, 4));
     part.setAttribute("skinWeight", new BufferAttribute(weights, 4));
-    (glossy ? this.#gloss : this.#matte).push(part);
+    (glossy === "sheer" ? this.#sheer : glossy ? this.#gloss : this.#matte).push(part);
     if (part !== geometry) geometry.dispose();
   }
 
@@ -70,9 +74,12 @@ export class RigBuilder {
     const matte = mergeGeometries(this.#matte);
     const gloss = mergeGeometries(this.#gloss);
     if (!matte || !gloss) throw new Error("RigBuilder: could not merge parts");
-    const geometry = mergeGeometries([matte, gloss], true);
+    const sheer = this.#sheer.length > 0 ? mergeGeometries(this.#sheer) : null;
+    const geometry = mergeGeometries(sheer ? [matte, gloss, sheer] : [matte, gloss], true);
     if (!geometry) throw new Error("RigBuilder: could not merge groups");
-    for (const part of [...this.#matte, ...this.#gloss, matte, gloss]) part.dispose();
+    for (const part of [...this.#matte, ...this.#gloss, ...this.#sheer, matte, gloss])
+      part.dispose();
+    sheer?.dispose();
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return { geometry, bones: this.bones, height: geometry.boundingBox?.max.y ?? 0 };
