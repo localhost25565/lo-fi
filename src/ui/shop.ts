@@ -1,4 +1,5 @@
 import { checkName } from "../../shared/nameFilter.ts";
+import { cue } from "../audio/cue.ts";
 import { BREEDS } from "../content/animals/index.ts";
 import { nextSize } from "../content/habitats/sizes.ts";
 import { ITEMS, itemsFor } from "../content/items/index.ts";
@@ -297,6 +298,7 @@ export class ShopPanel implements Panel {
           this.#ctx.toast(FAIL_TEXT[result.reason]);
           return true;
         }
+        cue("coin");
         const name = ITEMS[id]?.name ?? id;
         this.#ctx.changed();
         if (target.dataset.here === "true") {
@@ -330,6 +332,7 @@ export class ShopPanel implements Panel {
     const habitatId = buying.habitat;
     this.#buying = null;
     if (input) input.value = "";
+    cue("good");
     this.#ctx.toast(TEXT.welcome(result.value.name));
     this.#ctx.changed(habitatId);
     this.#ctx.close();
@@ -337,6 +340,7 @@ export class ShopPanel implements Panel {
 
   #report(result: Result, success: string, habitatId?: string): void {
     if (result.ok) {
+      cue("coin");
       if (success) this.#ctx.toast(success);
       this.#ctx.changed(habitatId);
     } else {

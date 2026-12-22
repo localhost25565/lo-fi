@@ -10,6 +10,8 @@ export interface Panel {
   render(): string;
   /** A tap on an element with `data-action` inside the panel. True if it handled it. */
   click(target: HTMLElement): boolean;
+  /** An input inside the panel changed (`done` once it's let go): sliders. No redraw follows. */
+  input?(target: HTMLInputElement, done: boolean): void;
   /** A form inside the panel was submitted. */
   submit?(form: HTMLFormElement): void;
   /** The sheet was just opened (to start from its first view). */

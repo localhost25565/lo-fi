@@ -25,6 +25,8 @@ import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
 import type { PlayerRef } from "../shared/protocol.ts";
 import { hasDeviceAccount } from "./net/device.ts";
+import type { GameAudio } from "./audio/audio.ts";
+import { cue, petCue, setAudio } from "./audio/cue.ts";
 import type { Online, OnlineEvent } from "./net/online.ts";
 import type { FriendsPanel } from "./ui/friendsPanel.ts";
 import type { VisitBar } from "./ui/visit.ts";
@@ -72,9 +74,59 @@ let settings: Settings = loadSettings();
 const systemReduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const reduceMotion = (): boolean => settings.reduceMotion ?? systemReduceMotion.matches;
 function applySettings(): void {
-  document.documentElement.classList.toggle("reduce-motion", reduceMotion());
+  const root = document.documentElement;
+  root.classList.toggle("reduce-motion", reduceMotion());
+  root.dataset.text = settings.text;
   camera.instant = reduceMotion();
+  audio?.setVolumes(settings.music, settings.effects);
+  if (!audio && gestured && (settings.music > 0 || settings.effects > 0)) startAudio();
 }
+
+// ---------- Sound (made in code; silent until the player's first touch, click or key) ----------
+
+let audio: GameAudio | null = null;
+let audioContext: AudioContext | null = null;
+let gestured = false;
+
+/**
+ * Starts sound. Browsers only let sound start inside a gesture, so the
+ * context is made right here (synchronously); the sound code loads after.
+ */
+function startAudio(): void {
+  if (audioContext || (settings.music === 0 && settings.effects === 0)) return;
+  try {
+    audioContext = new AudioContext({ latencyHint: "interactive" });
+  } catch {
+    return; // No Web Audio: the game plays silently.
+  }
+  const ctx = audioContext;
+  void import("./audio/audio.ts").then(({ GameAudio }) => {
+    audio = new GameAudio(ctx);
+    setAudio(audio);
+    audio.setVolumes(settings.music, settings.effects);
+    audio.setDaylight(world.daylight);
+  });
+}
+
+function onGesture(): void {
+  gestured = true;
+  if (!audioContext) startAudio();
+  else if (audioContext.state !== "running" && !document.hidden) void audio?.resume();
+}
+for (const type of ["pointerdown", "keydown", "touchend"] as const) {
+  window.addEventListener(type, onGesture, { capture: true, passive: true });
+}
+
+// Every button gives a soft tap (tools a toggle); sounds are never needed to play.
+document.addEventListener(
+  "click",
+  (event) => {
+    const target = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!target || target.disabled) return;
+    cue(target.closest(".bottom-bar") ? "toggle" : "tap");
+  },
+  { capture: true },
+);
 
 const coarsePointer = matchMedia("(pointer: coarse)").matches;
 /** The graphics setting the device check picked (only checked when the player hasn't chosen one). */
@@ -606,7 +658,10 @@ async function loadBuild(): Promise<BuildMode> {
       return view.pickItem(raycaster.ray);
     },
     toast: (message) => hud.toast(message),
-    changed: () => void save(),
+    changed: () => {
+      cue("place");
+      void save();
+    },
     close: () => selectTool(null),
   });
   return build;
@@ -655,7 +710,10 @@ const tools: Record<Tool, PointerTool> = {
         brushPicked = false;
         return;
       }
-      if (brushPicked) world.brush(animal.id, hit.distanceTo(lastBrush));
+      if (brushPicked) {
+        world.brush(animal.id, hit.distanceTo(lastBrush));
+        cue("brush", 0.16);
+      }
       lastBrush.copy(hit);
       brushPicked = true;
     },
@@ -674,8 +732,10 @@ const tools: Record<Tool, PointerTool> = {
     tap(x, y) {
       if (!view || !pickFloor(x, y)) return;
       const result = world.feed(view.habitat.id, hit.x, hit.z);
-      if (result === "fed") tourSignal("fed");
-      else if (result === "full") hud.toast(TEXT.plentyOfFood);
+      if (result === "fed") {
+        cue("feed");
+        tourSignal("fed");
+      } else if (result === "full") hud.toast(TEXT.plentyOfFood);
       else if (result === "no-pets") hud.toast(TEXT.noPetsToFeed);
       else if (result === "no-food") {
         const kind = world.foodKind(view.habitat);
@@ -703,7 +763,10 @@ const tools: Record<Tool, PointerTool> = {
         scrubbing = false;
         return;
       }
-      if (scrubbing) world.clean(view.habitat.id, hit.distanceTo(lastScrub));
+      if (scrubbing) {
+        world.clean(view.habitat.id, hit.distanceTo(lastScrub));
+        cue("scrub", 0.14);
+      }
       lastScrub.copy(hit);
       scrubbing = true;
     },
@@ -753,11 +816,17 @@ async function takeControl(id: string): Promise<void> {
     const { ControlOverlay } = await import("./ui/control.ts");
     control = new ControlOverlay(document.body, {
       leave: releaseControl,
-      special: () => world.special(),
+      special: () => {
+        const pet = world.controlled;
+        world.special();
+        // A hungry, tired or sick pet can't do its trick: no happy sound either.
+        if (pet && !pet.controlLimit && pet.specialLeft <= 0) petCue(pet.breed.kind);
+      },
     });
   }
   if (world.controlled !== animal) return;
   control.show(animal, settings.stick);
+  petCue(animal.breed.kind);
   hud.setControlling(true);
   document.body.classList.add("controlling");
   camera.onZoomOut = null;
@@ -807,6 +876,7 @@ function updateControl(dt: number): void {
 
 // Nothing happens while the game is hidden or closed: time stops, and the game is saved.
 document.addEventListener("visibilitychange", () => {
+  audio?.setHidden(document.hidden);
   if (document.hidden) {
     timer.pause();
     void save();
@@ -877,7 +947,10 @@ function frame(now: number): void {
 
   clock.advance(elapsed * speed, step);
   const t1 = overlay ? performance.now() : 0;
-  if (world.events.length > 0) hud.readEvents(world.events);
+  if (world.events.length > 0) {
+    audio?.events(world.events);
+    hud.readEvents(world.events);
+  }
   if (mode !== "character") scene.setDaylight(world.daylight);
   const width = canvas?.clientWidth ?? 0;
   const height = canvas?.clientHeight ?? 0;
@@ -892,6 +965,7 @@ function frame(now: number): void {
     }
   } else {
     if (now - lastMapSync > 500) {
+      audio?.setDaylight(world.daylight);
       lastMapSync = now;
       syncMap();
     }

@@ -1,6 +1,7 @@
 import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
 import type { QualityLevel } from "../render/quality.ts";
-import type { Settings } from "../save/settings.ts";
+import { cue } from "../audio/cue.ts";
+import type { Settings, TextSize } from "../save/settings.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
 import { LAUNCH_TEXT, NAME_TEXT, ONLINE_TEXT, TEXT } from "./text.ts";
@@ -37,7 +38,15 @@ function segmented<T extends string>(
     .join("")}</div>`;
 }
 
-/** This device's settings (kept apart from the save): graphics, sound, reduce motion. */
+/** A volume slider (0 to 10), labelled for screen readers with its value in words. */
+function slider(name: "music" | "effects", label: string, value: number): string {
+  const steps = Math.round(value * 10);
+  return `<label class="slider"><span>${label}</span>
+    <input type="range" name="${name}" data-input="volume" min="0" max="10" step="1" value="${steps}" aria-valuetext="${steps === 0 ? TEXT.off : `${steps * 10}%`}" />
+  </label>`;
+}
+
+/** This device's settings (kept apart from the save): graphics, sound, reduce motion, text size. */
 export class SettingsPanel implements Panel {
   #ctx: SettingsContext;
   #nameError = "";
@@ -47,7 +56,9 @@ export class SettingsPanel implements Panel {
   }
 
   signature(): string {
-    return `${JSON.stringify(this.#ctx.settings())}:${this.#ctx.playerName()}:${this.#nameError}:${this.#ctx.onlineAvailable()}`;
+    // Volumes are left out: redrawing would drop a slider from under the finger.
+    const { music: _music, effects: _effects, ...rest } = this.#ctx.settings();
+    return `${JSON.stringify(rest)}:${this.#ctx.playerName()}:${this.#nameError}:${this.#ctx.onlineAvailable()}`;
   }
 
   render(): string {
@@ -85,9 +96,14 @@ export class SettingsPanel implements Panel {
         ["high", TEXT.high],
       ] as const)}
       <h3>${TEXT.sound}</h3>
-      ${segmented("set-sound", s.sound ? "on" : "off", [
-        ["on", TEXT.on],
-        ["off", TEXT.off],
+      ${slider("music", TEXT.music, s.music)}
+      ${slider("effects", TEXT.effects, s.effects)}
+      <p class="field-note">${TEXT.soundNote}</p>
+      <h3>${TEXT.textSize}</h3>
+      ${segmented("set-text", s.text, [
+        ["default", TEXT.textDefault],
+        ["large", TEXT.textLarge],
+        ["larger", TEXT.textLarger],
       ] as const)}
       <h3>${TEXT.reduceMotion}</h3>
       ${segmented("set-motion", motion, [
@@ -112,8 +128,8 @@ export class SettingsPanel implements Panel {
         settings.graphics = value === "auto" ? null : (value as QualityLevel);
         this.#ctx.change(settings);
         return true;
-      case "set-sound":
-        settings.sound = value === "on";
+      case "set-text":
+        settings.text = (value ?? "default") as TextSize;
         this.#ctx.change(settings);
         return true;
       case "set-motion":
@@ -138,6 +154,19 @@ export class SettingsPanel implements Panel {
         return true;
     }
     return false;
+  }
+
+  /** A slider moved: the volume changes at once (with a tap to hear the effects level). */
+  input(target: HTMLInputElement, done: boolean): void {
+    if (target.dataset.input !== "volume") return;
+    const level = Math.round(Number(target.value)) / 10;
+    const settings = { ...this.#ctx.settings() };
+    if (target.name === "music") settings.music = level;
+    else if (target.name === "effects") settings.effects = level;
+    else return;
+    target.setAttribute("aria-valuetext", level === 0 ? TEXT.off : `${Math.round(level * 100)}%`);
+    this.#ctx.change(settings);
+    if (done && target.name === "effects") cue("tap");
   }
 
   submit(form: HTMLFormElement): void {

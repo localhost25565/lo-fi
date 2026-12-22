@@ -170,8 +170,10 @@ describe("settings", () => {
   test("are saved apart from the game, and round-trip", () => {
     const settings = {
       graphics: "high" as const,
-      sound: false,
+      music: 0,
+      effects: 0.3,
       reduceMotion: true,
+      text: "larger" as const,
       stick: "right" as const,
     };
     expect(parseSettings(stringifySettings(settings))).toEqual(settings);
@@ -181,6 +183,19 @@ describe("settings", () => {
   test("anything unreadable falls back to the defaults", () => {
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings("{not json")).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings('{"v":1,"graphics":"ultra","sound":"yes"}')).toEqual(DEFAULT_SETTINGS);
+    expect(
+      parseSettings('{"v":1,"graphics":"ultra","sound":"yes","music":"loud","text":"huge"}'),
+    ).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test("sound switched off before separate volumes stays off", () => {
+    const settings = parseSettings('{"v":1,"sound":false}');
+    expect(settings.music).toBe(0);
+    expect(settings.effects).toBe(0);
+    // Volumes are kept between 0 and 1, in tenths.
+    expect(parseSettings('{"v":1,"music":1.7,"effects":0.33}')).toMatchObject({
+      music: 1,
+      effects: 0.3,
+    });
   });
 });

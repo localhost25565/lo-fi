@@ -1,4 +1,5 @@
 import { checkName } from "../../shared/nameFilter.ts";
+import { cue } from "../audio/cue.ts";
 import { FOODS } from "../content/shop/catalog.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Habitat, HabitatKind } from "../sim/habitats/habitat.ts";
@@ -190,6 +191,8 @@ export class Hud {
     };
     root.addEventListener("click", (event) => this.#click(event));
     root.addEventListener("submit", (event) => this.#submit(event));
+    root.addEventListener("input", (event) => this.#input(event, false));
+    root.addEventListener("change", (event) => this.#input(event, true));
     window.addEventListener("keydown", (event) => this.#key(event));
     this.setHabitat(null);
   }
@@ -475,6 +478,7 @@ export class Hud {
       const result = this.#world.changeWater(this.#habitat.id);
       if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
       else {
+        cue("water");
         this.toast(TEXT.waterChanged);
         this.#actions.changed();
       }
@@ -502,6 +506,14 @@ export class Hud {
       this.#closeSheet();
       this.#actions.addHabitat(kind, sheet.cell);
     }
+  }
+
+  /** Sliders in a panel: passed on as they move, without redrawing the sheet. */
+  #input(event: Event, done: boolean): void {
+    const target = event.target;
+    const sheet = this.#sheet;
+    if (!(target instanceof HTMLInputElement) || target.type !== "range") return;
+    if (sheet && isPanel(sheet)) this.#panels.get(sheet.kind)?.input?.(target, done);
   }
 
   #submit(event: SubmitEvent): void {
