@@ -1305,7 +1305,7 @@ body.launching .tour {
   list-style: none;
 }
 
-/* A picture tile: the pet on its own soft color, its name below. */
+/* A tile for each kind: its icon on its own soft color, its name below. */
 .kind-card {
   position: relative;
   display: block;
@@ -1320,18 +1320,22 @@ body.launching .tour {
 
 .kind-card[data-kind="cat"] {
   --tint: #fbdcc4;
+  --ink: #a4552a;
 }
 
 .kind-card[data-kind="dog"] {
   --tint: #cfe3f6;
+  --ink: #2f5f94;
 }
 
 .kind-card[data-kind="bird"] {
   --tint: #f8e9b4;
+  --ink: #856312;
 }
 
 .kind-card[data-kind="fish"] {
   --tint: #c9eadb;
+  --ink: #23705a;
 }
 
 .kind-card:active {
@@ -1348,42 +1352,36 @@ body.launching .tour {
 .kind-picture {
   display: grid;
   place-items: center;
-  aspect-ratio: 3 / 2;
-  color: var(--accent);
-}
-
-.kind-picture img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  height: 88px;
+  color: var(--ink);
 }
 
 .kind-picture .icon {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
 }
 
-/* Picked: a thick ring and a check mark (not only color). The pets face right, so the left corner is free. */
+/* Picked: a thick ring and a check mark (not only color). */
 .kind-check {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 8px;
+  left: 8px;
   display: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--accent);
   color: #fff;
 }
 
 .kind-check .icon {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   stroke-width: 3;
 }
 
-/* The ring is drawn over the picture, so the pet never covers it. */
+/* The ring is drawn over the tile's colors. */
 .kind-card[aria-pressed="true"]::after {
   content: "";
   position: absolute;
