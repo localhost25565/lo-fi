@@ -403,6 +403,8 @@ class QuadrupedAnimator implements Animator {
   #sick = 0;
   #dead = 0;
   #phase = 0;
+  /** Mood, eased so expressions change gently. */
+  #mood = 1;
 
   constructor(bones: readonly Bone[], look: QuadrupedLook, breed: Breed) {
     const bone = boneMap(bones);
@@ -435,6 +437,10 @@ class QuadrupedAnimator implements Animator {
     this.#eat = approach(this.#eat, p.action === "eat" ? 1 : 0, 6, dt);
     this.#sick = approach(this.#sick, p.state === "sick" || p.state === "dying" ? 1 : 0, 1.5, dt);
     this.#dead = approach(this.#dead, dead ? 1 : 0, 1, dt);
+    this.#mood = approach(this.#mood, p.mood, 0.8, dt);
+    // Happy: livelier tail, a happy squint now and then. Sad: head, ears and tail droop.
+    const happy = Math.max(0, this.#mood * 2 - 1);
+    const sad = Math.max(0, -this.#mood) + 0.35 * Math.max(0, 0.5 - this.#mood);
     const awake = 1 - this.#sleep;
     const alive = 1 - this.#dead;
     const walk = this.#walk * awake;
@@ -493,7 +499,8 @@ class QuadrupedAnimator implements Animator {
       0.95 * this.#eat +
       0.75 * sniffing +
       0.55 * this.#sleep +
-      0.4 * this.#sick * awake -
+      0.4 * this.#sick * awake +
+      0.35 * sad * awake * (1 - this.#eat) -
       0.1 * walk +
       Math.cos(this.#phase * 2) * 0.04 * walk;
     this.#head.rotation.y = glance;
@@ -505,26 +512,38 @@ class QuadrupedAnimator implements Animator {
 
     // Ears twitch now and then, and lie back a little when unwell.
     const twitch = Math.max(0, Math.sin(time * 0.9 + seed * 5) - 0.95) * 6;
-    this.#earL.rotation.z = (-twitch * 0.2 - 0.25 * this.#sick) * alive;
-    this.#earR.rotation.z = (twitch * 0.15 + 0.25 * this.#sick) * alive;
+    const ears = 0.25 * this.#sick + 0.3 * sad;
+    this.#earL.rotation.z = (-twitch * 0.2 - ears) * alive;
+    this.#earR.rotation.z = (twitch * 0.15 + ears) * alive;
 
     // Tail: wags (a happy dog) or sways (a cat, with a flick of the tip); hangs low when unwell.
-    const mood = (1 - this.#sick) * awake * alive;
-    const wag = Math.sin(time * manner.wagSpeed + seed) * manner.wag * (0.3 + 0.7 * mood);
+    const mood = (1 - this.#sick) * awake * alive * (1 - 0.8 * sad);
+    const wagSpeed = manner.wagSpeed * (1 + 0.4 * happy);
+    const wag =
+      Math.sin(time * wagSpeed + seed) * manner.wag * (0.3 + 0.7 * mood) * (1 + 0.4 * happy);
     const tail0 = this.#tail[0];
     const tail1 = this.#tail[1];
     const tail2 = this.#tail[2];
     tail0.rotation.y = wag * alive;
-    tail1.rotation.y = Math.sin(time * manner.wagSpeed + seed - 0.8) * manner.wag * 0.7 * alive;
-    tail0.rotation.x = 0.5 * this.#sick + 0.3 * this.#sleep - 0.1 * walk;
+    tail1.rotation.y = Math.sin(time * wagSpeed + seed - 0.8) * manner.wag * 0.7 * alive * mood;
+    // The tail points back: turning it by a negative x lowers it.
+    tail0.rotation.x =
+      0.3 * this.#sleep - 0.1 * walk - 0.5 * this.#sick - 0.5 * sad * awake * (1 - this.#sick);
     tail2.rotation.y =
       0.6 * this.#sleep +
       Math.sin(time * manner.wagSpeed * 2.2 + seed) * 0.25 * mood * (manner === CAT ? 1 : 0);
 
-    // Eyes: blink, half shut when sick or contentedly eating, shut asleep.
-    // Eating, they half shut their eyes in contentment.
+    // Eyes: blink; half shut when sick, sad, or contentedly eating; a happy
+    // squint now and then when all's well; shut asleep.
+    const squint = happy * idle * smoothstep(0.9, 0.98, Math.sin(time * 0.43 + seed * 4));
     const open =
-      Math.min(blink(time, seed), 1 - 0.45 * this.#sick, 1 - 0.45 * this.#eat) *
+      Math.min(
+        blink(time, seed),
+        1 - 0.45 * this.#sick,
+        1 - 0.45 * this.#eat,
+        1 - 0.25 * sad,
+        1 - 0.5 * squint,
+      ) *
       (1 - 0.9 * this.#sleep);
     this.#eyes.scale.y = Math.max(0.08, open);
   }

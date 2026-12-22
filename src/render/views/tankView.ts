@@ -5,6 +5,7 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  IcosahedronGeometry,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
@@ -110,7 +111,34 @@ export class TankView extends HabitatView {
     ).toNonIndexed();
     gravel.translate(0, floorY / 2, 0);
     paintGradient(gravel, surfaceColors(this.habitat.surface("substrate").colors));
-    this.addMerged([varyFaces(gravel, 0.08, () => random.next())], materials.faceted, {
+    // Pebbles scattered over the top, in the gravel's colors with a few brighter ones.
+    const substrate = surfaceColors(this.habitat.surface("substrate").colors);
+    const stones: BufferGeometry[] = [varyFaces(gravel, 0.08, () => random.next())];
+    const pebble = new Color();
+    const count = (bowl ? 20 : 45) * (1 + detail);
+    const size = Math.min(width, depth) * (bowl ? 0.035 : 0.03);
+    for (let i = 0; i < count; i++) {
+      let x: number;
+      let z: number;
+      if (bowl) {
+        const angle = random.range(0, Math.PI * 2);
+        const reach = Math.sqrt(random.next()) * width * 0.3;
+        x = Math.cos(angle) * reach;
+        z = Math.sin(angle) * reach;
+      } else {
+        x = random.range(-0.47, 0.47) * width;
+        z = random.range(-0.45, 0.45) * depth;
+      }
+      const r = size * random.range(0.6, 1.3);
+      const stone = new IcosahedronGeometry(r, 0);
+      stone.scale(1, random.range(0.45, 0.7), random.range(0.8, 1.2));
+      stone.rotateY(random.range(0, Math.PI));
+      stone.translate(x, floorY - r * 0.15, z);
+      pebble.setHex(random.next() < 0.5 ? substrate.top : substrate.bottom);
+      if (random.next() < 0.15) pebble.lerp(new Color(palette.cream), 0.5);
+      stones.push(paintGradient(stone, { bottom: pebble.getHex(), top: pebble.getHex() }));
+    }
+    this.addMerged(stones, materials.faceted, {
       cast: false,
       receive: true,
     });

@@ -4,7 +4,7 @@
  * graphics setting in the URL (?quality=low|medium|high). Never in the
  * production build. `?breed=husky` shows one breed close up; `?action=sleep`
  * and `?state=sick` hold one pose. `?item=catTree` shows one item instead
- * (several: `?item=catTree,sofa`).
+ * (several: `?item=catTree,sofa`). `?mood=-1` shows an unhappy pet, `?mood=1` a happy one.
  */
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three";
 import { BREEDS, LOOKS } from "../content/animals/index.ts";
@@ -76,6 +76,7 @@ for (const [i, id] of ids.entries()) {
   if (!breed || !look) continue;
   const animal = new Animal(`g${i}`, breed.name, breed, "curious");
   const view = await AnimalView.create(animal, quality.detail);
+  if (params.has("mood")) view.moodOverride = Number(params.get("mood"));
   const turntable = new Group();
   const size = breed.kind === "fish" ? 1.3 / breed.length : 1 / breed.length;
   turntable.scale.setScalar(size);

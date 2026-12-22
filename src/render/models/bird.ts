@@ -423,6 +423,7 @@ class BirdAnimator implements Animator {
   #eat = 0;
   #sick = 0;
   #dead = 0;
+  #mood = 1;
   #hop = 0;
   #rootY: number;
 
@@ -444,7 +445,11 @@ class BirdAnimator implements Animator {
     this.#eat = approach(this.#eat, p.action === "eat" ? 1 : 0, 8, dt);
     this.#sick = approach(this.#sick, p.state === "sick" || p.state === "dying" ? 1 : 0, 1.5, dt);
     this.#dead = approach(this.#dead, dead ? 1 : 0, 1.2, dt);
+    this.#mood = approach(this.#mood, p.mood, 0.8, dt);
     const alive = 1 - this.#dead;
+    // Happy: perky, with a little bob of the head now and then. Sad: fluffed up, head low.
+    const happy = Math.max(0, this.#mood * 2 - 1) * (1 - this.#sleep) * alive;
+    const sad = (Math.max(0, -this.#mood) + 0.35 * Math.max(0, 0.5 - this.#mood)) * alive;
 
     // Wings: fast flaps in flight, folded otherwise.
     const beat = Math.sin(time * 26 + seed) * 0.9 + 0.5;
@@ -455,7 +460,7 @@ class BirdAnimator implements Animator {
     const body = bone("body");
     body.rotation.x = 0.6 * this.#flap;
     const fluff =
-      1 + 0.1 * Math.max(this.#sleep, this.#sick) + Math.sin(time * 3 + seed) * 0.015 * alive;
+      1 + 0.1 * Math.max(this.#sleep, this.#sick, sad) + Math.sin(time * 3 + seed) * 0.015 * alive;
     body.scale.setScalar(fluff);
 
     const root = bone("root");
@@ -467,13 +472,18 @@ class BirdAnimator implements Animator {
     const glance = Math.round(Math.sin(time * 0.8 + seed * 4) * 2) * 0.35;
     head.rotation.y = glance * (1 - this.#sleep) * (1 - this.#eat) * alive + 2.3 * this.#sleep;
     head.rotation.x =
-      (0.7 + Math.sin(time * 14) * 0.25) * this.#eat + 0.4 * this.#sleep + 0.25 * this.#sick;
+      (0.7 + Math.sin(time * 14) * 0.25) * this.#eat +
+      0.4 * this.#sleep +
+      0.25 * this.#sick +
+      0.2 * sad -
+      0.12 * happy * smoothstep(0.85, 1, Math.sin(time * 2.1 + seed * 3)) * (1 - this.#eat);
 
     // Tail bobs a little with each breath; droops when unwell.
-    bone("tail").rotation.x = Math.sin(time * 3 + seed) * 0.05 * alive + 0.25 * this.#sick;
+    bone("tail").rotation.x =
+      Math.sin(time * 3 + seed) * 0.05 * alive + 0.25 * Math.max(this.#sick, sad);
 
     const open =
-      Math.min(blink(time, seed), 1 - 0.5 * this.#sick) *
+      Math.min(blink(time, seed), 1 - 0.5 * this.#sick, 1 - 0.25 * sad) *
       (1 - 0.92 * Math.max(this.#sleep, this.#dead));
     bone("eyes").scale.y = Math.max(0.08, open);
   }

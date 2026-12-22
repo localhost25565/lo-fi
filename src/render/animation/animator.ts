@@ -16,6 +16,11 @@ export type PoseInput = {
   height: number;
   /** A per-pet number so pets of a breed don't move in lockstep. */
   seed: number;
+  /**
+   * How it feels, from its needs: 1 content (every need comfortably met),
+   * 0 so-so (a need is getting low), below 0 unhappy (a need is harming it).
+   */
+  mood: number;
 };
 
 /** Poses a pet's skeleton every frame from what the simulation says. Lives only in render/. */

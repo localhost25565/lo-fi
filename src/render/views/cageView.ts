@@ -1,4 +1,11 @@
-import { type BufferGeometry, CylinderGeometry, Quaternion, Vector3 } from "three";
+import {
+  type BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Quaternion,
+  TorusGeometry,
+  Vector3,
+} from "three";
 import type { Habitat } from "../../sim/habitats/habitat.ts";
 import type { Random } from "../../sim/random.ts";
 import { type Detail, paintSolid } from "../kit/paint.ts";
@@ -50,11 +57,26 @@ export class CageView extends HabitatView {
       receive: true,
     });
 
+    const hwTray = width / 2 + 0.0225;
+    const hdTray = depth / 2 + 0.0225;
+    const rimTop = new Color(palette.mint).lerp(new Color(palette.cream), 0.35).getHex();
     const parts: BufferGeometry[] = [
-      roundedBox(width + 0.06, 0.1, depth + 0.06, 0.03, detail, {
+      // A deep, chunky base tray with a soft rim that comes up round the lining.
+      roundedBox(width + 0.08, 0.13, depth + 0.08, 0.04, detail, {
         bottom: palette.mint,
         top: palette.mint,
-      }).translate(0, -0.1, 0),
+      }).translate(0, -0.135, 0),
+      ...[
+        [width + 0.08, 0.04, 0.035, 0, -hdTray],
+        [width + 0.08, 0.04, 0.035, 0, hdTray],
+        [0.035, 0.04, depth + 0.08, -hwTray, 0],
+        [0.035, 0.04, depth + 0.08, hwTray, 0],
+      ].map(([w, h, d, x, z]) =>
+        roundedBox(w as number, h as number, d as number, 0.016, detail, {
+          bottom: palette.mint,
+          top: rimTop,
+        }).translate(x as number, 0, z as number),
+      ),
       roundedBox(
         width,
         0.012,
@@ -83,9 +105,24 @@ export class CageView extends HabitatView {
       [new Vector3(-hw, height, -hd), new Vector3(-hw, height, hd)],
       [new Vector3(hw, height, -hd), new Vector3(hw, height, hd)],
       [new Vector3(-hw, height * 0.5, -hd), new Vector3(hw, height * 0.5, -hd)],
+      [new Vector3(-hw, height * 0.5, -hd), new Vector3(-hw, height * 0.5, hd)],
+      [new Vector3(hw, height * 0.5, -hd), new Vector3(hw, height * 0.5, hd)],
     ] as const) {
       parts.push(bar(a, b, 0.008, palette.cream));
     }
+    // Chunky corner posts, and a round carry handle on top.
+    for (const [x, z] of [
+      [-hw, -hd],
+      [hw, -hd],
+      [-hw, hd],
+      [hw, hd],
+    ] as const) {
+      parts.push(bar(new Vector3(x, 0, z), new Vector3(x, height, z), 0.012, palette.cream));
+    }
+    const handle = new TorusGeometry(0.09, 0.01, 6 + detail * 2, 12 + detail * 6, Math.PI);
+    handle.deleteAttribute("uv");
+    handle.translate(0, height, 0);
+    parts.push(paintSolid(handle, palette.cream));
     this.addMerged(parts, materials.smooth);
   }
 }

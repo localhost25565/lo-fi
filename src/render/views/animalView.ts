@@ -2,6 +2,7 @@ import type { Bone, SkinnedMesh } from "three";
 import { LOOKS } from "../../content/animals/index.ts";
 import type { Animal } from "../../sim/entities/animal.ts";
 import type { Animator, PoseInput } from "../animation/animator.ts";
+import { smoothstep } from "../kit/paint.ts";
 import type { Detail } from "../kit/paint.ts";
 import { type RigModel, instantiate } from "../kit/rig.ts";
 import { depthMaterials, materials } from "../materials.ts";
@@ -37,11 +38,27 @@ export function loadModelModule(breedId: string): Promise<ModelModule> {
 }
 
 /**
+ * How a pet feels, for its expression: 1 when every need is comfortably met,
+ * falling to 0 as its lowest need nears the point it shows a first sign, and
+ * below 0 while a need is harming it.
+ */
+function mood(animal: Animal): number {
+  if (animal.stress > 0) return -Math.min(1, 0.4 + animal.stress * 3);
+  let comfort = 1;
+  for (const need of animal.needs) {
+    comfort = Math.min(comfort, smoothstep(need.noticeBelow, need.noticeBelow + 0.2, need.value));
+  }
+  return comfort;
+}
+
+/**
  * Draws one pet: its own skinned mesh around its breed's shared shape, posed
  * every frame by an animator from what the simulation says. Reads the
  * simulation, never changes it.
  */
 export class AnimalView {
+  /** Dev gallery only: shows this mood instead of the pet's own. */
+  moodOverride: number | null = null;
   readonly animal: Animal;
   readonly mesh: SkinnedMesh;
   /** Height of a grown-up's top, in meters. */
@@ -82,6 +99,7 @@ export class AnimalView {
       state: "healthy",
       height: 0,
       seed: seed / 97,
+      mood: 1,
     };
   }
 
@@ -140,6 +158,7 @@ export class AnimalView {
     pose.speed = animal.speed;
     pose.state = animal.state;
     pose.height = b.y - (animal.habitat?.floorY ?? 0);
+    pose.mood = this.moodOverride ?? mood(animal);
     this.#animator.update(pose);
   }
 

@@ -339,6 +339,7 @@ class FishAnimator implements Animator {
   #eat = 0;
   #sick = 0;
   #dead = 0;
+  #mood = 1;
 
   constructor(bones: readonly Bone[], breed: Breed) {
     this.#bone = boneMap(bones);
@@ -354,8 +355,12 @@ class FishAnimator implements Animator {
     this.#eat = approach(this.#eat, p.action === "eat" ? 1 : 0, 8, dt);
     this.#sick = approach(this.#sick, p.state === "sick" || p.state === "dying" ? 1 : 0, 1.2, dt);
     this.#dead = approach(this.#dead, dead ? 1 : 0, 0.8, dt);
+    this.#mood = approach(this.#mood, p.mood, 0.8, dt);
     const alive = 1 - this.#dead;
-    const calm = 1 - 0.7 * Math.max(this.#sleep, this.#sick);
+    // Happy: lively fins. Sad: listless, fins held in, nose a little down.
+    const happy = Math.max(0, this.#mood * 2 - 1);
+    const sad = Math.max(0, -this.#mood) + 0.35 * Math.max(0, 0.5 - this.#mood);
+    const calm = 1 - 0.7 * Math.max(this.#sleep, this.#sick, 0.6 * sad);
 
     // A wave travels from head to tail: bigger and faster when swimming fast.
     this.#phase += dt * (1.5 + 9 * this.#swim) * calm * alive;
@@ -365,14 +370,19 @@ class FishAnimator implements Animator {
     bone("s3").rotation.y = amplitude * Math.sin(this.#phase * Math.PI * 2 - 2);
 
     // Pectoral fins flutter, held tight when unwell.
-    const flutter = (0.35 + Math.sin(time * 7 + seed) * 0.3) * (1 - this.#sick) * alive;
+    const flutter =
+      (0.35 + Math.sin(time * (7 + 4 * happy) + seed) * 0.3) *
+      (1 - this.#sick) *
+      (1 - 0.6 * sad) *
+      alive;
     bone("pecL").rotation.y = -flutter;
     bone("pecR").rotation.y = flutter;
 
     // Unwell fish list to one side; nose down to eat; lies on its side once gone.
     const root = bone("root");
     root.rotation.z = 0.45 * this.#sick * alive + (Math.PI / 2) * this.#dead;
-    root.rotation.x = (-0.3 + Math.sin(time * 10) * 0.1) * this.#eat + 0.15 * this.#sleep;
+    root.rotation.x =
+      (-0.3 + Math.sin(time * 10) * 0.1) * this.#eat + 0.15 * this.#sleep - 0.12 * sad * alive;
   }
 }
 
