@@ -354,7 +354,7 @@ export const KIND_ICON: Record<Kind, IconName> = {
   fish: "fish",
 };
 export const HABITAT_ICON: Record<HabitatKind, IconName> = {
-  house: "house",
+  house: "sofa",
   yard: "fence",
   cage: "bird",
   tank: "fish",

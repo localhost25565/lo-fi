@@ -116,10 +116,15 @@ button:focus-visible {
   top: calc(var(--safe-top) + 10px);
   left: 12px;
   right: 12px;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  /* Equal sides keep the level and coins in the middle. */
+  grid-template-columns: 1fr auto 1fr;
   gap: 8px;
   pointer-events: none;
+}
+
+.top-bar .clock {
+  justify-self: end;
 }
 
 .top-bar > * {
@@ -790,17 +795,11 @@ body.loading #game {
 
 /* The place gives way first: its name shortens (then only its icon shows) so level, coins
    and the time always fit, even with a 4- or 5-digit coin count. */
-.place {
-  flex: 0 1 auto;
-  min-width: 44px;
-  overflow: hidden;
-}
-
-.place span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* A round button with the icon of the habitat on screen. */
+.top-bar .place {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
 }
 
 .stats,
@@ -815,15 +814,10 @@ body.loading #game {
     gap: 6px;
   }
 
-  .place,
   .clock,
   .stats {
     padding: 0 10px;
     font-size: 0.875rem;
-  }
-
-  .place {
-    gap: 6px;
   }
 
   .stats {

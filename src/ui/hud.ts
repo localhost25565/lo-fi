@@ -206,8 +206,8 @@ export class Hud {
     this.#el.root.dataset.kind = habitat?.kind ?? "";
     this.#el.root.dataset.brush = String(this.#canBrush());
     const iconName = habitat ? HABITAT_ICON[habitat.kind] : "house";
-    const name = habitat ? habitat.name : TEXT.yourHome;
-    this.#el.place.innerHTML = `${icon(iconName)}<span>${escape(name)}</span>`;
+    // Only the icon shows; the name is in the label (and on the home map).
+    this.#el.place.innerHTML = icon(iconName);
     this.#el.place.setAttribute(
       "aria-label",
       habitat ? TEXT.backHome(habitat.name) : TEXT.yourHome,

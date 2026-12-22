@@ -24,6 +24,7 @@ import users from "./icons/users.svg" with { type: "text" };
 import utensils from "./icons/utensils.svg" with { type: "text" };
 import shoppingBag from "./icons/shopping-bag.svg" with { type: "text" };
 import coins from "./icons/coins.svg" with { type: "text" };
+import sofa from "./icons/sofa.svg" with { type: "text" };
 import star from "./icons/star.svg" with { type: "text" };
 import plus from "./icons/plus.svg" with { type: "text" };
 import settings from "./icons/settings.svg" with { type: "text" };
@@ -59,6 +60,7 @@ import testTube from "./icons/test-tube.svg" with { type: "text" };
 const SVG = {
   shoppingBag,
   coins,
+  sofa,
   star,
   plus,
   settings,
