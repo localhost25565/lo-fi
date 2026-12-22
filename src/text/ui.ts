@@ -79,7 +79,8 @@ export const TEXT = {
   playAs: (name: string) => `Play as ${name}`,
   playing: (name: string) => `Playing as ${name}`,
   leave: "Leave",
-  controlHint: "Move with the stick or WASD. Tap Leave (or Esc) to stop.",
+  controlHint: "Move with WASD or the arrow keys. Press Esc to stop.",
+  controlHintTouch: (name: string) => `Move with the stick. Tap ${name} again to stop.`,
   slow: {
     sick: "Too unwell for tricks",
     tired: "Too tired for tricks",
@@ -265,7 +266,9 @@ export const LAUNCH_TEXT = {
 export const TOUR_TEXT = {
   label: "Tour",
   playTap: (pet: string) => `Tap ${pet} to play as it. Pets know what they like: try it out.`,
-  playMove: "Move with the stick or WASD, try the special move, then tap Leave.",
+  playMove: "Move with WASD or the arrow keys, try the special move, then press Esc to stop.",
+  playMoveTouch: (pet: string) =>
+    `Move with the stick, try the special move, then tap ${pet} again to stop.`,
   look: (pet: string, breed: string) =>
     `Meet ${pet}, your ${breed}! Drag to look around; pinch or scroll to zoom.`,
   feedPick: "Select Feed.",

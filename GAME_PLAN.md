@@ -406,7 +406,7 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   - **Uses the same world:** the pet can play with items and physics toys (push a ball, ring a bell) and meet the
     other pets, and its needs keep changing as normal.
   - **In the code:** the player's input replaces the pet's own choices with a "steer" action into `sim/`, so the
-    rules stay the same and testable. Leaving (a button or `Esc`) hands the pet back to its own behavior.
+    rules stay the same and testable. Leaving (tapping the pet again, or `Esc`) hands the pet back to its own behavior.
   - **How it starts:** with no tool selected, one tap on a pet takes control (for now). Pet info opens from the
     bottom bar (see below).
 - **Bottom bar:** the main controls sit in a bar at the bottom of the screen, in easy reach of a thumb, styled per

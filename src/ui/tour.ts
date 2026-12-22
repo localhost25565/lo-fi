@@ -1,3 +1,4 @@
+import { isTouch } from "./touch.ts";
 import { TOUR_STEPS, type TourStep } from "../sim/onboarding.ts";
 import type { Player } from "../sim/player.ts";
 import { escape } from "./panel.ts";
@@ -152,7 +153,7 @@ export class Tour {
         return { target: '.bottom-bar [data-action="shop"]', text: TOUR_TEXT.shop, next: true };
       case "play":
         return this.#controlling
-          ? { target: ".control-leave", text: TOUR_TEXT.playMove }
+          ? { target: null, text: isTouch() ? TOUR_TEXT.playMoveTouch(name) : TOUR_TEXT.playMove }
           : { target: null, text: TOUR_TEXT.playTap(name) };
       case "home":
         return { target: ".bottom-bar .home-button", text: TOUR_TEXT.home, next: true };
@@ -204,7 +205,7 @@ export class Tour {
       bubble.bottom = "auto";
       bubble.left = "50%";
     } else {
-      // Above the target; below it when the target is near the top (Leave, playing as a pet).
+      // Above the target; below it when the target is near the top.
       const nearTop = rect.top + rect.height / 2 < innerHeight / 2;
       bubble.top = nearTop ? `${rect.bottom + 14}px` : "auto";
       bubble.bottom = nearTop ? "auto" : `${innerHeight - rect.top + 14}px`;

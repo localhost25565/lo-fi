@@ -2,6 +2,7 @@ import { SPECIAL_MOVES } from "../content/animals/moves.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
+import { isTouch } from "./touch.ts";
 import { TEXT } from "../text/ui.ts";
 
 export type ControlHost = {
@@ -15,9 +16,9 @@ export type ControlHost = {
 const REACH = 44;
 
 /**
- * Playing as a pet: a joystick on touch screens (or mouse), WASD and the arrow
- * keys on a keyboard, a button for the pet's special move (Space) and Leave
- * (Esc). Gives the steering as a stick position, x to the right and y
+ * Playing as a pet: a joystick on touch screens, WASD and the arrow keys on a
+ * keyboard, and a button for the pet's special move (Space). Tapping the pet
+ * again (or Esc) stops; screen readers also get a Leave button. Gives the steering as a stick position, x to the right and y
  * forward, each from -1 to 1; the game turns that into the habitat's frame
  * from where the camera looks.
  */
@@ -44,9 +45,9 @@ export class ControlOverlay {
     root.className = "control";
     root.hidden = true;
     root.innerHTML = `
-      <div class="control-top">
+      <div class="visually-hidden">
         <div class="control-title" role="status"></div>
-        <button type="button" class="control-leave" data-control="leave" aria-keyshortcuts="Escape">${icon("logOut")}<span>${TEXT.leave}</span></button>
+        <button type="button" data-control="leave" tabindex="-1" aria-keyshortcuts="Escape">${TEXT.leave}</button>
       </div>
       <div class="control-stick" role="application" aria-label="${TEXT.joystick}"><span class="control-knob"></span></div>
       <div class="control-actions">
@@ -80,16 +81,22 @@ export class ControlOverlay {
     return this.#animal !== null;
   }
 
+  /** How to move and how to stop, for this device. */
+  get hint(): string {
+    const name = this.#animal?.name ?? "";
+    return isTouch() ? TEXT.controlHintTouch(name) : TEXT.controlHint;
+  }
+
   /** Shows the controls for a pet; `side` is where the stick goes. */
   show(animal: Animal, side: "left" | "right"): void {
     this.#animal = animal;
     this.#root.hidden = false;
     this.#root.dataset.side = side;
-    this.#title.innerHTML = `${icon("gamepad")}<span>${escape(TEXT.playing(animal.name))}</span>`;
+    this.#title.textContent = TEXT.playing(animal.name);
     const move = SPECIAL_MOVES[animal.breed.kind];
     this.#specialButton.innerHTML = `${icon("zap")}<span>${escape(move.name)}</span>`;
     this.#statusText = "";
-    this.#status.textContent = TEXT.controlHint;
+    this.#status.textContent = this.hint;
     this.#reset();
   }
 
@@ -117,7 +124,7 @@ export class ControlOverlay {
     const text = limit ? TEXT.slow[limit] : "";
     if (text !== this.#statusText) {
       this.#statusText = text;
-      this.#status.textContent = text || TEXT.controlHint;
+      this.#status.textContent = text || this.hint;
     }
     this.#specialButton.disabled = limit !== null || animal.specialLeft > 0;
   }

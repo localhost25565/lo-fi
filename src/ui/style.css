@@ -1873,6 +1873,11 @@ body.controlling .build-tray {
   display: none;
 }
 
+/* Messages stay clear of the stick and the special move. */
+body.controlling .toasts {
+  bottom: calc(var(--safe-bottom) + 184px);
+}
+
 .control {
   position: absolute;
   inset: 0;
@@ -1883,18 +1888,6 @@ body.controlling .build-tray {
   display: none;
 }
 
-.control-top {
-  position: absolute;
-  top: calc(var(--safe-top) + 66px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.control-title,
-.control-leave,
 .control-status {
   display: inline-flex;
   align-items: center;
@@ -1911,10 +1904,11 @@ body.controlling .build-tray {
   white-space: nowrap;
 }
 
-.control-leave {
-  pointer-events: auto;
-  background: var(--accent);
-  color: #fff;
+/* Touch screens only: elsewhere the keyboard steers. */
+@media not (pointer: coarse) {
+  .control .control-stick {
+    display: none;
+  }
 }
 
 .control-stick {

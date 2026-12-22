@@ -20,6 +20,7 @@ import { createNewGame } from "./sim/newGame.ts";
 import type { World } from "./sim/world.ts";
 import type { BuildMode } from "./ui/build.ts";
 import type { ControlOverlay } from "./ui/control.ts";
+import { isTouch } from "./ui/touch.ts";
 import type { FirstLaunch, LaunchHost } from "./ui/firstLaunch.ts";
 import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
@@ -613,9 +614,14 @@ let dirtAtStart = 0;
 /** No tool: tap a pet to play as it, or flick a ball or a swing. */
 const lookTool: PointerTool = {
   tap(x, y) {
-    if (!view || world.controlled) return;
+    if (!view) return;
     setRay(x, y);
     const animal = view.pickAnimal(raycaster.ray);
+    if (world.controlled) {
+      // Tapping the pet again hands it back.
+      if (animal === world.controlled) releaseControl();
+      return;
+    }
     if (animal) {
       void takeControl(animal.id);
       return;
@@ -925,7 +931,9 @@ async function takeControl(id: string): Promise<void> {
   }
   if (world.controlled !== animal) return;
   yawBeforeControl = camera.yaw;
-  control.show(animal, settings.stick);
+  control.show(animal, isTouch() ? settings.stick : "left");
+  // Small phones have no room for the hint beside the controls: say it once.
+  if (innerWidth <= 420 && !tour) hud.toast(control.hint);
   petCue(animal.breed.kind);
   hud.setControlling(true);
   document.body.classList.add("controlling");

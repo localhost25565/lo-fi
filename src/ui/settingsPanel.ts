@@ -4,6 +4,7 @@ import { cue } from "../audio/cue.ts";
 import type { Settings, TextSize } from "../save/settings.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
+import { isTouch } from "./touch.ts";
 import { LAUNCH_TEXT, NAME_TEXT, ONLINE_TEXT, TEXT } from "../text/ui.ts";
 
 export type SettingsContext = {
@@ -65,6 +66,14 @@ export class SettingsPanel implements Panel {
     const s = this.#ctx.settings();
     const close = `<button type="button" class="icon-button" data-action="close" aria-label="${TEXT.close}">${icon("x")}</button>`;
     const motion = s.reduceMotion === null ? "system" : s.reduceMotion ? "on" : "off";
+    // Only touch screens have the joystick.
+    const stick = isTouch()
+      ? `<h3>${TEXT.stickSide}</h3>
+      ${segmented("set-stick", s.stick, [
+        ["left", TEXT.left],
+        ["right", TEXT.right],
+      ] as const)}`
+      : "";
     const note = this.#nameError
       ? `<strong class="error">${escape(this.#nameError)}</strong>`
       : LAUNCH_TEXT.nameNote;
@@ -110,11 +119,7 @@ export class SettingsPanel implements Panel {
         ["on", TEXT.on],
         ["off", TEXT.off],
       ] as const)}
-      <h3>${TEXT.stickSide}</h3>
-      ${segmented("set-stick", s.stick, [
-        ["left", TEXT.left],
-        ["right", TEXT.right],
-      ] as const)}
+      ${stick}
       <p class="field-note">${TEXT.saved}</p>
       <button type="button" class="danger" data-action="start-over">${TEXT.startOver}</button>
       <p class="field-note"><a class="text-link" href="./privacy.html" target="_blank" rel="noopener">${TEXT.privacy}</a></p>`;
