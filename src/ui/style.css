@@ -1354,13 +1354,13 @@ body.launching .tour {
 }
 
 .kind-card[data-kind="cat"] {
-  --tint: #fbdcc4;
-  --ink: #a4552a;
+  --tint: #fbd5da;
+  --ink: #a63d55;
 }
 
 .kind-card[data-kind="dog"] {
-  --tint: #cfe3f6;
-  --ink: #2f5f94;
+  --tint: #e1d8f6;
+  --ink: #664a9e;
 }
 
 .kind-card[data-kind="bird"] {
@@ -1369,8 +1369,8 @@ body.launching .tour {
 }
 
 .kind-card[data-kind="fish"] {
-  --tint: #c9eadb;
-  --ink: #23705a;
+  --tint: #cfe3f6;
+  --ink: #2f5f94;
 }
 
 .kind-card:active {
