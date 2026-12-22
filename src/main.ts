@@ -1147,6 +1147,7 @@ let online: Online | null = null;
 let onlineAvailable = false;
 let friendsPanel: FriendsPanel | null = null;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
+let probing = false;
 
 /** The online client's code, loaded the first time it's needed. */
 async function loadOnline(): Promise<Online> {
@@ -1158,14 +1159,18 @@ async function loadOnline(): Promise<Online> {
 
 /** Looks for the server; online parts appear only when it answers. Quiet when it doesn't. */
 async function probeServer(): Promise<void> {
-  if (!SERVER || onlineAvailable) return;
+  // One look at a time: overlapping looks would each leave a timer, and the loops would pile up.
+  if (!SERVER || onlineAvailable || probing) return;
+  probing = true;
   if (probeTimer) clearTimeout(probeTimer);
+  probeTimer = null;
   const ok = await fetch(`${SERVER.replace(/\/+$/, "")}/health`, {
     signal: AbortSignal.timeout(4000),
   }).then(
     (response) => response.ok,
     () => false,
   );
+  probing = false;
   if (!ok) {
     probeTimer = setTimeout(() => void probeServer(), PROBE_MS);
     return;
