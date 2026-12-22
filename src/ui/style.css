@@ -1183,6 +1183,25 @@ body.launching .tour {
   align-items: flex-end;
 }
 
+.launch .pose-button {
+  position: absolute;
+  left: 16px;
+  bottom: calc(56% + 24px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--material-strong);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.launch .pose-button span {
+  display: none;
+}
+
 .launch[data-screen="look"] .launch-card {
   max-height: 56%;
   padding-top: 10px;
@@ -1198,6 +1217,22 @@ body.launching .tour {
   .launch[data-screen="look"] .launch-card {
     width: min(45vw, 420px);
     max-height: 100%;
+  }
+
+  /* Under the character, in the middle of the space beside the card. */
+  .launch .pose-button {
+    left: calc((100% - min(45vw, 420px) - 24px) / 2);
+    bottom: calc(var(--safe-bottom) + 24px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    padding: 0 20px 0 16px;
+    transform: translateX(-50%);
+  }
+
+  .launch .pose-button span {
+    display: inline;
   }
 }
 
@@ -1361,27 +1396,7 @@ body.launching .tour {
   height: 56px;
 }
 
-/* Picked: a thick ring and a check mark (not only color). */
-.kind-check {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-}
-
-.kind-check .icon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 3;
-}
-
-/* The ring is drawn over the tile's colors. */
+/* Picked: a thick ring, drawn over the tile's colors. */
 .kind-card[aria-pressed="true"]::after {
   content: "";
   position: absolute;
@@ -1400,10 +1415,6 @@ body.launching .tour {
   .kind-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
-
-.kind-card[aria-pressed="true"] .kind-check {
-  display: grid;
 }
 
 .presets {

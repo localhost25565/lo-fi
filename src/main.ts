@@ -171,10 +171,13 @@ function tourSignal(signal: TourSignal): void {
 // Turning and zooming also tell the tour the player has looked around.
 const gestures = new CameraGestures(canvas, {
   orbit(dx, dy) {
+    // The character stands on a turntable: it only spins, and the camera stays put.
+    if (launch?.stage) return launch.stage.turn(dx);
     camera.orbit(dx, dy);
     tourSignal("look");
   },
   zoom(factor) {
+    if (launch?.stage) return;
     camera.zoom(factor);
     tourSignal("look");
   },
@@ -254,7 +257,10 @@ function frameStage(): void {
 const launchHost: LaunchHost = {
   quality,
   showStage(stage) {
-    if (!stage) return;
+    if (!stage) {
+      scene.clear();
+      return;
+    }
     scene.show(stage);
     scene.setDaylight(1);
     frameStage();

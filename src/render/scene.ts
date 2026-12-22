@@ -41,6 +41,12 @@ export class GameScene {
     this.#lighting.aim(view.framing.target, view.framing.shadowExtent);
   }
 
+  /** Takes the view away, leaving only the sky. */
+  clear(): void {
+    if (this.#view) this.scene.remove(this.#view.root);
+    this.#view = null;
+  }
+
   /** Sets the light for the time of day: `daylight` 0 (night) to 1 (day). */
   setDaylight(daylight: number): void {
     this.#lighting.setDaylight(daylight, this.#view?.indoor ?? false);

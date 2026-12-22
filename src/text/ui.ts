@@ -1,4 +1,5 @@
 import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
+import type { CharacterPose } from "../render/animation/characterAnimator.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import type { LifeState } from "../sim/entities/entity.ts";
@@ -233,6 +234,14 @@ export const LAUNCH_TEXT = {
   } satisfies Record<Kind, string>,
   customizeTitle: "Make your character",
   customizeNote: "Drag to turn. You can change this any time in Settings.",
+  changePose: "Change pose",
+  poses: {
+    relaxed: "Relaxed",
+    wave: "Waving",
+    proud: "Hands on hips",
+    cheer: "Cheering",
+    dance: "Dancing",
+  } satisfies Record<CharacterPose, string>,
   looks: "Starting looks",
   look: (n: number) => `Look ${n}`,
   style: "Style",

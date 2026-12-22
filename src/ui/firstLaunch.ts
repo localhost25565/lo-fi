@@ -1,6 +1,7 @@
 import { NAME_MAX, checkName } from "../../shared/nameFilter.ts";
 import { LOOK_PRESETS, LOOK_SLOTS } from "../content/character.ts";
 import { STARTER_KINDS } from "../content/starters.ts";
+import { CHARACTER_POSES } from "../render/animation/characterAnimator.ts";
 import { palette, type PaletteColor } from "../render/palette.ts";
 import type { QualitySettings } from "../render/quality.ts";
 import { CharacterStage } from "../render/views/characterStage.ts";
@@ -54,6 +55,13 @@ export class FirstLaunch {
     this.#root = document.createElement("div");
     this.#root.className = "launch";
     this.#root.addEventListener("click", (event) => this.#click(event));
+    // Arrow keys spin the character too, unless a text field has focus.
+    this.#root.addEventListener("keydown", (event) => {
+      const step = event.key === "ArrowLeft" ? -0.08 : event.key === "ArrowRight" ? 0.08 : 0;
+      if (!step || !this.#stage || (event.target as HTMLElement).closest("input")) return;
+      this.#stage.turn(step);
+      event.preventDefault();
+    });
     this.#root.addEventListener("submit", (event) => this.#submit(event));
     this.#root.addEventListener("input", () => {
       if (this.#error) {
@@ -158,7 +166,11 @@ export class FirstLaunch {
         : this.#screen === "kind"
           ? this.#kindScreen()
           : this.#lookScreen();
-    this.#root.innerHTML = `<div class="launch-card${enter ? " entering" : ""}" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+    const pose = this.#stage
+      ? `<button type="button" class="pose-button" data-action="pose" aria-label="${T.changePose}">${icon("smile")}<span>${T.changePose}</span></button>
+        <p class="visually-hidden" data-pose-status aria-live="polite"></p>`
+      : "";
+    this.#root.innerHTML = `${pose}<div class="launch-card${enter ? " entering" : ""}" role="dialog" aria-modal="true" aria-labelledby="launch-title">
       <div class="launch-head">${this.#editing ? "" : back}${dots}<span class="launch-spacer"></span></div>
       ${body}</div>`;
     this.#showError();
@@ -181,8 +193,7 @@ export class FirstLaunch {
     const cards = STARTER_KINDS.map((kind) => {
       return `<li><button type="button" class="kind-card" data-action="kind" data-kind="${kind}" aria-pressed="${this.#kind === kind}">
         <span class="kind-picture">${icon(KIND_ICON[kind])}</span>
-        <strong>${T.kinds[kind]}</strong>
-        <span class="kind-check">${icon("check")}</span></button></li>`;
+        <strong>${T.kinds[kind]}</strong></button></li>`;
     }).join("");
     return `<h1 id="launch-title">${T.kindTitle}</h1>
       <p class="launch-note">${T.kindNote}</p>
@@ -269,6 +280,7 @@ export class FirstLaunch {
     if (action === "back") this.#back();
     else if (action === "next") this.#next();
     else if (action === "cancel") this.#finish(null);
+    else if (action === "pose") this.#nextPose();
     else if (action === "kind") {
       this.#kind = target.dataset.kind as Kind;
       this.#render();
@@ -288,6 +300,16 @@ export class FirstLaunch {
         .querySelector<HTMLElement>(`[data-action="${action}"][data-id="${id}"]`)
         ?.focus({ preventScroll: true });
     }
+  }
+
+  /** The next pose in turn (and says which, for screen readers). */
+  #nextPose(): void {
+    if (!this.#stage) return;
+    const index = CHARACTER_POSES.indexOf(this.#stage.pose);
+    const pose = CHARACTER_POSES[(index + 1) % CHARACTER_POSES.length] ?? "relaxed";
+    this.#stage.setPose(pose);
+    const status = this.#root.querySelector("[data-pose-status]");
+    if (status) status.textContent = T.poses[pose];
   }
 
   #setLook(look: CharacterLook): void {

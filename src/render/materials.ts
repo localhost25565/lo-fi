@@ -51,9 +51,6 @@ export const materials = {
    * draw, so each kind of mesh gets its own.
    */
   smoothInstanced: new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-  /** The character on its stage (not skinned): its own copies of the animal looks, for the same reason. */
-  figure: withRim(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })),
-  figureGloss: new MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0 }),
   /** Glass (tanks, windows). */
   glass: new MeshStandardMaterial({
     color: palette.glass,
