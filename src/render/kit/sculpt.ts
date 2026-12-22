@@ -12,10 +12,12 @@ import { BufferAttribute, BufferGeometry, Euler, Matrix4, Vector3 } from "three"
 
 /** One soft shape: its distance function's numbers, how softly it blends in, and its bones and region. */
 type Primitive = {
-  /** 0: tapered capsule, 1: ellipsoid, 2: rounded box. */
-  kind: 0 | 1 | 2;
+  /** 0: tapered capsule, 1: ellipsoid, 2: rounded box, 3: flattened cone (ears, fins, wings). */
+  kind: 0 | 1 | 2 | 3;
   /** Cuts away instead of adding (a mouth opening). */
   carve: boolean;
+  /** Only paints: colors what lies inside it, changes no shape (markings). */
+  paint: boolean;
   /** Capsule: ends and radii. Ellipsoid: center, radii, inverse rotation. Box: center, half sizes, rounding (`ra`), inverse rotation. */
   a: Vector3;
   b: Vector3;
@@ -84,9 +86,35 @@ function roundBox(p: Primitive, x: number, y: number, z: number): number {
   return outside + Math.min(Math.max(qx, qy, qz), 0) - p.ra;
 }
 
+/** A cone from its base (radius `ra`) to its tip (`rb`) along local y, squashed through local z by `radii.z`. */
+function flatCone(p: Primitive, x: number, y: number, z: number): number {
+  q.set(x - p.a.x, y - p.a.y, z - p.a.z);
+  if (p.inverse) q.applyMatrix4(p.inverse);
+  const flat = p.radii.z;
+  const h = p.radii.y;
+  const qx = Math.hypot(q.x, q.z / flat);
+  const qy = q.y;
+  const b = (p.ra - p.rb) / h;
+  const a = Math.sqrt(Math.max(0, 1 - b * b));
+  const k = -b * qx + a * qy;
+  let d: number;
+  if (k < 0) d = Math.hypot(qx, qy) - p.ra;
+  else if (k > a * h) d = Math.hypot(qx, qy - h) - p.rb;
+  else d = a * qx + b * qy - p.ra;
+  return d * flat;
+}
+
 function distanceTo(p: Primitive, x: number, y: number, z: number): number {
-  if (p.kind === 0) return roundCone(p, x, y, z);
-  return p.kind === 1 ? ellipsoid(p, x, y, z) : roundBox(p, x, y, z);
+  switch (p.kind) {
+    case 0:
+      return roundCone(p, x, y, z);
+    case 1:
+      return ellipsoid(p, x, y, z);
+    case 2:
+      return roundBox(p, x, y, z);
+    default:
+      return flatCone(p, x, y, z);
+  }
 }
 
 /** Smooth minimum: the union of two shapes with a soft fillet `k` wide. */
@@ -103,6 +131,8 @@ export type ShapeOptions = {
   region: number;
   /** Cut this shape away from what's there instead of adding it. */
   carve?: boolean;
+  /** Only paint what lies inside this shape (a marking); change no shape. */
+  paint?: boolean;
 };
 
 type Turned = ShapeOptions & { rotation?: [number, number, number] };
@@ -115,6 +145,12 @@ function inverseOf(rotation: [number, number, number] | undefined): Matrix4 | nu
 
 export class Sculpt {
   readonly #shapes: Primitive[] = [];
+  readonly #blendScale: number;
+
+  /** `blendScale` scales every shape's blend (models written at one size, built at another). */
+  constructor(blendScale = 1) {
+    this.#blendScale = blendScale;
+  }
 
   /** A capsule from `a` (radius `ra`) to `b` (radius `rb`): legs, necks, tails, muzzles. */
   capsule(a: Vector3, ra: number, b: Vector3, rb: number, options: ShapeOptions): this {
@@ -122,6 +158,7 @@ export class Sculpt {
     this.#add({
       kind: 0,
       carve: options.carve ?? false,
+      paint: options.paint ?? false,
       a: a.clone(),
       b: b.clone(),
       ra,
@@ -144,6 +181,7 @@ export class Sculpt {
     this.#add({
       kind: 1,
       carve: options.carve ?? false,
+      paint: options.paint ?? false,
       a: center.clone(),
       b: center.clone(),
       ra: 0,
@@ -168,6 +206,7 @@ export class Sculpt {
     this.#add({
       kind: 2,
       carve: options.carve ?? false,
+      paint: options.paint ?? false,
       a: center.clone(),
       b: center.clone(),
       ra: Math.min(rounding, half.x, half.y, half.z),
@@ -184,10 +223,56 @@ export class Sculpt {
     return this;
   }
 
+  /**
+   * A cone from `base` (radius `rBase`) to `tip` (radius `rTip`), squashed to
+   * `flat` of its thickness through `facing`: pointed ears, fins, wings, beaks.
+   */
+  cone(
+    base: Vector3,
+    rBase: number,
+    tip: Vector3,
+    rTip: number,
+    flat: number,
+    facing: Vector3,
+    options: ShapeOptions,
+  ): this {
+    const axis = tip.clone().sub(base);
+    const length = axis.length();
+    axis.normalize();
+    const thick = facing.clone().addScaledVector(axis, -facing.dot(axis)).normalize();
+    const side = new Vector3().crossVectors(axis, thick);
+    const frame = new Matrix4().makeBasis(side, axis, thick);
+    this.#add({
+      kind: 3,
+      carve: options.carve ?? false,
+      paint: options.paint ?? false,
+      a: base.clone(),
+      b: tip.clone(),
+      ra: rBase,
+      rb: rTip,
+      radii: new Vector3(0, length, flat),
+      inverse: frame.invert(),
+      blend: options.blend ?? 0.02,
+      bone: options.bone,
+      bone2: options.bone2 ?? options.bone,
+      region: options.region,
+      center: base.clone().add(tip).multiplyScalar(0.5),
+      reach: length / 2 + Math.max(rBase, rTip),
+    });
+    return this;
+  }
+
   #add(shape: Primitive): void {
+    shape.blend *= this.#blendScale;
+    if (shape.paint) {
+      this.#paints.push(shape);
+      return;
+    }
     (shape.carve ? this.#carves : this.#shapes).push(shape);
     this.#all.push(shape);
   }
+
+  readonly #paints: Primitive[] = [];
 
   readonly #carves: Primitive[] = [];
   readonly #all: Primitive[] = [];
@@ -212,7 +297,8 @@ export class Sculpt {
   /**
    * How much each shape owns a point: nearby shapes share it smoothly, over
    * about `soft` meters. Calls `visit(bone, weight)` (a capsule shares its
-   * weight between its two bones along its length) and `region(region, weight)`.
+   * weight between its two bones along its length) and `region(region, weight)`
+   * (markings painted with `paint` shapes win inside them).
    */
   influences(
     x: number,
@@ -255,6 +341,16 @@ export class Sculpt {
       const f = t * t * (3 - 2 * t);
       bone(shape.bone, w * (1 - f));
       bone(shape.bone2, w * f);
+    }
+    // Markings: a point inside a paint shape takes its region outright (soft only at the edge).
+    // A later marking wins over an earlier one where they overlap.
+    let order = 1;
+    for (const shape of this.#paints) {
+      const d = distanceTo(shape, x, y, z);
+      const t = Math.min(1, Math.max(0, 0.5 - d / soft));
+      const inside = t * t * (3 - 2 * t);
+      if (inside > 0) region(shape.region, inside * 40 * order);
+      order *= 4;
     }
   }
 

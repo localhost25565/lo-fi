@@ -27,10 +27,11 @@ export const persian: Breed = {
 
 export const persianLook: QuadrupedLook = {
   model: "quadruped",
+  sculpted: true,
   body: { length: 0.28, width: 0.11, height: 0.11, elevation: 0.19, chest: 1.05 },
   neck: { length: 0.05, lean: 0.55 },
-  head: { radius: 0.074, muzzle: 0, muzzleWidth: 0.55 },
-  ears: { shape: "cat", size: 0.035 },
+  head: { radius: 0.082, muzzle: 0, muzzleWidth: 0.55 },
+  ears: { shape: "cat", size: 0.046 },
   tail: { length: 0.24, radius: 0.03, curl: 0.15, plume: 0.035 },
   legs: { radius: 0.026 },
   fluff: 0.036,

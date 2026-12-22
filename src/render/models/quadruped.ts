@@ -7,7 +7,7 @@ import { RigBuilder, type RigModel, type Skin, chain } from "../kit/rig.ts";
 import { type Section, smoothSections, sweep, tube } from "../kit/sweep.ts";
 import { palette } from "../palette.ts";
 import type { Look, QuadrupedLook } from "./looks.ts";
-import { buildSculptedDog } from "./sculptedDog.ts";
+import { buildSculptedQuadruped } from "./sculptedQuadruped.ts";
 
 /**
  * Dogs and cats: one builder, every breed's look is numbers (render/models/looks.ts).
@@ -41,7 +41,7 @@ function layout(look: QuadrupedLook) {
 
 export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const look = asQuadruped(anyLook);
-  if (look.sculpted) return buildSculptedDog(look, detail);
+  if (look.sculpted) return buildSculptedQuadruped(look, detail);
   const { w, h, len, elev, zBack, zFront, dir, neckStart, head, r } = layout(look);
   const c = look.colors;
   const radial = 8 + detail * 3;
