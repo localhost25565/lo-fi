@@ -1,6 +1,7 @@
 import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
 import type { QualityLevel } from "../render/quality.ts";
 import { cue } from "../audio/cue.ts";
+import { checkForUpdate, updateState } from "../pwa/update.ts";
 import type { Settings, TextSize } from "../save/settings.ts";
 import { ask } from "./ask.ts";
 import { icon } from "./icons.ts";
@@ -14,6 +15,8 @@ export type SettingsContext = {
   change(settings: Settings): void;
   toast(message: string): void;
   startOver(): void;
+  /** Saves and opens the game again (into the new version, if one is waiting). */
+  restart(): void;
   /** The player's in-game name, and renaming through the name filter. */
   playerName(): string;
   rename(name: string): NameCheck;
@@ -60,7 +63,7 @@ export class SettingsPanel implements Panel {
   signature(): string {
     // Volumes are left out: redrawing would drop a slider from under the finger.
     const { music: _music, effects: _effects, ...rest } = this.#ctx.settings();
-    return `${JSON.stringify(rest)}:${this.#ctx.playerName()}:${this.#nameError}:${this.#ctx.onlineAvailable()}`;
+    return `${JSON.stringify(rest)}:${this.#ctx.playerName()}:${this.#nameError}:${this.#ctx.onlineAvailable()}:${updateState()}`;
   }
 
   render(): string {
@@ -121,9 +124,21 @@ export class SettingsPanel implements Panel {
         ["off", TEXT.off],
       ] as const)}
       ${stick}
+      ${this.#updates()}
       <p class="field-note">${TEXT.saved}</p>
       <button type="button" class="danger" data-action="start-over">${TEXT.startOver}</button>
       <p class="field-note"><a class="text-link" href="./privacy.html" target="_blank" rel="noopener">${TEXT.privacy}</a></p>`;
+  }
+
+  /** Looking for a new version. Dev builds have no service worker, so nothing to check. */
+  #updates(): string {
+    if (process.env.NODE_ENV !== "production") return "";
+    const state = updateState();
+    const { title, note } = TEXT.update[state];
+    return `<h3>${TEXT.updates}</h3>
+      <button type="button" class="card" data-action="update" aria-busy="${state === "checking"}">
+        <span class="card-icon">${icon("refreshCw")}</span>
+        <span class="card-text" aria-live="polite"><strong>${title}</strong>${note ? `<small>${note}</small>` : ""}</span></button>`;
   }
 
   click(target: HTMLElement): boolean {
@@ -154,6 +169,10 @@ export class SettingsPanel implements Panel {
         return true;
       case "online-account":
         this.#ctx.onlineAccount();
+        return true;
+      case "update":
+        if (updateState() === "ready") this.#ctx.restart();
+        else void checkForUpdate();
         return true;
       case "start-over":
         void ask(TEXT.startOverConfirm).then((yes) => {

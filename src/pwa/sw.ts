@@ -31,7 +31,10 @@ worker.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      // Always asks the site: a copy the browser kept from the last version would mix the two.
+      .then((cache) =>
+        cache.addAll(PRECACHE.map((file) => new Request(file, { cache: "no-cache" }))),
+      )
       .then(() => worker.skipWaiting()),
   );
 });
@@ -40,10 +43,12 @@ worker.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
+      // The version before this one stays: a game still open on it loads its screens from there.
       .then((keys) =>
         Promise.all(
           keys
             .filter((key) => key.startsWith("lo-fi-") && key !== CACHE)
+            .slice(0, -1)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -60,7 +65,7 @@ worker.addEventListener("fetch", (event) => {
       const cached =
         (await cache.match(request, { ignoreSearch: request.mode === "navigate" })) ??
         (request.mode === "navigate" ? await cache.match("./") : undefined);
-      return cached ?? fetch(request);
+      return cached ?? (await caches.match(request)) ?? fetch(request);
     }),
   );
 });

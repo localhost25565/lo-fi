@@ -2238,6 +2238,17 @@ label.card {
   box-sizing: border-box;
 }
 
+/* Checking for a new version. */
+.card[aria-busy="true"] .icon {
+  animation: turn 1s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* ---------- Settings: volume sliders ---------- */
 
 .slider {

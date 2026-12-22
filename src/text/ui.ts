@@ -149,6 +149,14 @@ export const TEXT = {
   stickSide: "Joystick when playing as a pet",
   left: "Left",
   right: "Right",
+  updates: "Updates",
+  update: {
+    idle: { title: "Check for updates", note: "" },
+    checking: { title: "Checking…", note: "" },
+    latest: { title: "Check for updates", note: "You have the latest version." },
+    ready: { title: "Restart to update", note: "A new version is ready. Your game is saved." },
+    failed: { title: "Check for updates", note: "Couldn't check. Are you online?" },
+  },
   privacy: "Privacy policy",
   startOver: "Start over",
   startOverConfirm: {

@@ -28,6 +28,8 @@ import type { PlayerRef } from "../shared/protocol.ts";
 import { hasDeviceAccount } from "./net/device.ts";
 import type { GameAudio } from "./audio/audio.ts";
 import { cue, petCue, setAudio } from "./audio/cue.ts";
+// Listens from the start, so Settings knows about a version downloaded in the background.
+import "./pwa/update.ts";
 import type { Online, OnlineEvent } from "./net/online.ts";
 import type { FriendsPanel } from "./ui/friendsPanel.ts";
 import type { VisitBar } from "./ui/visit.ts";
@@ -398,6 +400,7 @@ const panels = {
           },
           toast: (message) => hud.toast(message),
           startOver,
+          restart: () => void save().finally(() => location.reload()),
           playerName: () => world.player.name,
           rename(name) {
             const check = world.player.setName(name);
