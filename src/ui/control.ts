@@ -65,7 +65,13 @@ export class ControlOverlay {
       const action = (event.target as HTMLElement).closest<HTMLElement>("[data-control]")?.dataset
         .control;
       if (action === "leave") this.#host.leave();
-      else if (action === "special") this.#host.special();
+      // Presses already did it (below); this is the keyboard and screen readers.
+      else if (action === "special" && event.detail === 0) this.#host.special();
+    });
+    // On press, not on click: browsers send no click for a second finger, and
+    // the first one is on the stick.
+    this.#specialButton.addEventListener("pointerdown", (event) => {
+      if (event.button === 0) this.#host.special();
     });
     this.#stick.addEventListener("pointerdown", this.#down);
     this.#stick.addEventListener("pointermove", this.#move);

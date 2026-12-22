@@ -25,6 +25,12 @@
   font-size: 125%;
 }
 
+/* The page itself never zooms (no double tap, no pinch): only scrolling is the browser's.
+   Text size is a setting, and the game does its own camera zoom. */
+* {
+  touch-action: pan-x pan-y;
+}
+
 html,
 body {
   margin: 0;
@@ -1322,13 +1328,13 @@ body.launching .tour {
 }
 
 .kind-card[data-kind="cat"] {
-  --tint: #fbd5da;
-  --ink: #a63d55;
+  --tint: #e1d8f6;
+  --ink: #664a9e;
 }
 
 .kind-card[data-kind="dog"] {
-  --tint: #e1d8f6;
-  --ink: #664a9e;
+  --tint: #d3ecca;
+  --ink: #3b7034;
 }
 
 .kind-card[data-kind="bird"] {

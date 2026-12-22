@@ -860,6 +860,9 @@ function useToolByKey(tool: Tool): void {
   }
 }
 
+// iPhones ignore the page's no-zoom setting: stop their pinch here (style.css stops the double tap).
+document.addEventListener("gesturestart", (event) => event.preventDefault());
+
 window.addEventListener("keydown", (event) => {
   const target = event.target;
   if (target instanceof HTMLElement && target.closest("input, textarea, select")) return;
