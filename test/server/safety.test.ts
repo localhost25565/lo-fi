@@ -53,6 +53,20 @@ describeDb("block and report", () => {
     );
     expect(await ok.text()).toContain("Badname");
 
+    // A form on another site can't use the admin's saved password.
+    const post = (origin: string) =>
+      ctx.app.fetch(
+        new Request("http://test/admin/reset-name", {
+          method: "POST",
+          headers: { authorization: auth, origin },
+          body: new URLSearchParams({ id: b.id }),
+        }),
+      );
+    expect((await post("https://elsewhere.example")).status).toBe(403);
+    expect((await ctx.app.players.get(b.id))?.name).toBe("Badname");
+    expect((await post("http://test")).status).toBe(303);
+    expect((await ctx.app.players.get(b.id))?.name).not.toBe("Badname");
+
     await ctx.app.safety.resolve(b.id, "pet-name");
     expect((await ctx.app.safety.openReports()).some((r) => r.reportedId === b.id)).toBe(false);
   });
