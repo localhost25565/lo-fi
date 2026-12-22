@@ -220,7 +220,7 @@ DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi bun run server
 in `shared/protocol.ts`.
 
 **Pointing the game at a server:** a dev build (`bun run dev`) uses `http://localhost:8787`, or
-`?server=<url>` (remembered on the device). A production build takes `LOFI_SERVER` at build
+the address set in the debug panel (remembered on the device). A production build takes `LOFI_SERVER` at build
 time: `LOFI_SERVER=https://example.org bun run build`. Without it, the build has no online
 features at all.
 
@@ -233,19 +233,19 @@ DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi_test bun test
 
 ## Dev tools
 
-- **Graphics setting:** `?quality=low`, `?quality=medium` or `?quality=high` in the URL
-  overrides the setting and the device check.
-- **Dev overlay:** fps, frame time (and the worst), JavaScript time split into sim, scene and
-  draw, draw calls, triangles, memory, graphics level and render resolution, in dev builds only.
-  The backquote key (`` ` ``) toggles it.
+- **Debug panel:** the bug button (top left) or the backquote key (`` ` ``), in dev builds only.
+  It controls the game while you check it by hand:
+  - **Time:** 1×, 10× or 60× speed, and skipping to the next noon or midnight.
+  - **Go to:** any habitat or the home map.
+  - **Player:** coins and levels.
+  - **Pet:** a slider for each need, sick, near death, healed, baby or grown up.
+  - **Display:** the stats overlay: fps, frame time (and the worst), JavaScript time split into
+    sim, scene and draw, draw calls, triangles, memory, graphics level and render resolution.
+  - **Game:** a new game (first launch), or the test world with all eight animals. Both replace
+    the save.
+  - **Server:** the online server's address.
+- **Graphics:** Low, High or Auto in Settings.
 - **Camera:** drag to turn, pinch or scroll to zoom.
-- **Game speed:** a 1×/10×/60× button (dev builds only), or `?speed=60`, to watch warning
-  signs, sickness and death without waiting.
-- **Start habitat:** `?habitat=0` to `4` (dev builds only).
-- **New game:** `?new=1` ignores the save and starts at first launch (dev builds only; the
-  next save overwrites it). `?sandbox=1` starts the test world with all eight animals
-  instead (no first launch or tour).
-- **XP:** `?xp=1800` adds XP once, to check level unlocks (dev builds only).
 - **Model gallery:** `bun run gallery`, then `?breed=husky`, `?action=sleep`, `?state=sick`,
   `?angle=1.57`, `?quality=high`.
 

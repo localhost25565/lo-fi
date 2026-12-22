@@ -14,7 +14,7 @@ import { Lighting } from "../render/lighting.ts";
 import { itemData } from "../content/items/index.ts";
 import { materials } from "../render/materials.ts";
 import { palette } from "../render/palette.ts";
-import { QUALITY, pickQuality } from "../render/quality.ts";
+import { QUALITY, pickQuality, storedLevel } from "../render/quality.ts";
 import { GameRenderer } from "../render/renderer.ts";
 import { AnimalView } from "../render/views/animalView.ts";
 import { buildItem } from "../render/views/decor.ts";
@@ -26,7 +26,7 @@ import type { LifeState } from "../sim/entities/entity.ts";
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 if (!canvas) throw new Error("no canvas");
 const params = new URLSearchParams(location.search);
-const quality = QUALITY[pickQuality(location.search, false)];
+const quality = QUALITY[pickQuality(storedLevel(params.get("quality")))];
 const renderer = new GameRenderer(canvas, quality);
 const scene = new Scene();
 // The same light as the game, aimed at the middle of the gallery.

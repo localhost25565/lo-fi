@@ -132,8 +132,7 @@ button:focus-visible {
 }
 
 .place,
-.clock,
-.dev-speed {
+.clock {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -156,16 +155,6 @@ button:focus-visible {
 .place[data-attention="2"],
 .place[data-attention="3"] {
   box-shadow: 0 0 0 3px var(--warn);
-}
-
-.dev-speed {
-  position: fixed;
-  top: calc(var(--safe-top) + 116px);
-  right: 12px;
-  min-height: 36px;
-  font-size: 0.8125rem;
-  background: rgb(30 30 36 / 0.7);
-  color: #fff;
 }
 
 /* ---------- Bottom bar ---------- */

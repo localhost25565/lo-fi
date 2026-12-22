@@ -24,7 +24,7 @@ import { World } from "./world.ts";
 export const SANDBOX_SEED = 20261221;
 
 /**
- * A test world (tests, and `?sandbox=1` in dev builds; a real new game starts
+ * A test world (tests, and the debug panel in dev builds; a real new game starts
  * at first launch, see newGame.ts): all eight starting animals, each grown up
  * and in a habitat that suits it, laid out on the home map, with starting
  * coins and some of each food.

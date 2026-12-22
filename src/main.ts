@@ -50,18 +50,15 @@ const PROBE_MS = 60_000;
 const canvas = document.querySelector<HTMLCanvasElement>("#game");
 if (!canvas) throw new Error("index.html needs a <canvas id=game>");
 canvas.setAttribute("aria-label", TEXT.gameView);
-const params = new URLSearchParams(location.search);
 
 /**
  * The online server's address. Production builds take it from LOFI_SERVER at
- * build time (none: no online features). Dev builds use `?server=<url>`
- * (remembered), else a local server on port 8787.
+ * build time (none: no online features). Dev builds use the one set in the debug
+ * panel (remembered), else a local server on port 8787.
  */
 function serverUrl(): string {
   if (process.env.NODE_ENV !== "production") {
     try {
-      const given = params.get("server");
-      if (given !== null) localStorage.setItem("lo-fi:server", given);
       return localStorage.getItem("lo-fi:server") ?? "http://localhost:8787";
     } catch {
       return "http://localhost:8787";
@@ -135,12 +132,7 @@ document.addEventListener(
 const coarsePointer = matchMedia("(pointer: coarse)").matches;
 /** The graphics setting the device check picked (only checked when the player hasn't chosen one). */
 const autoLevel = (): QualityLevel => deviceLevel(coarsePointer).level;
-let level = pickQuality(
-  location.search,
-  coarsePointer,
-  settings.graphics,
-  settings.graphics ? null : autoLevel(),
-);
+let level = pickQuality(settings.graphics, settings.graphics ? null : autoLevel());
 let quality = QUALITY[level];
 const renderer = new GameRenderer(canvas, quality);
 // Still under 60 fps at the lowest resolution: on Auto, step the setting down (and remember it).
@@ -199,19 +191,9 @@ resize();
 
 /**
  * The saved game, or null for a new one. A save that can't be read is kept
- * aside, never overwritten silently. Dev builds: `?new=1` starts a new game
- * (first launch) and `?sandbox=1` the eight-animal test world, ignoring the save.
+ * aside, never overwritten silently.
  */
 async function loadWorld(): Promise<World | null> {
-  if (DEV && params.has("new")) return null;
-  // Written out (not DEV) so the production build leaves the sandbox out entirely.
-  if (process.env.NODE_ENV !== "production" && params.has("sandbox")) {
-    const { createSandbox } = await import("./sim/sandbox.ts");
-    const sandbox = createSandbox();
-    sandbox.player.setName("Tester");
-    sandbox.player.skipTour();
-    return sandbox;
-  }
   let bytes: Uint8Array | null = null;
   try {
     bytes = await readSave();
@@ -343,6 +325,12 @@ async function replaceSave(bytes: Uint8Array, reason: "newer" | "linked"): Promi
   location.reload();
 }
 
+/** Erases this device's game and restarts at first launch. */
+function startOver(): void {
+  startingOver = true;
+  void saving.then(deleteSave).finally(() => location.reload());
+}
+
 /** Saves the game (one save at a time, in order). */
 function save(): Promise<unknown> {
   if (startingOver) return saving;
@@ -363,7 +351,8 @@ let view: HabitatView | null = null;
 let opening = false;
 const map = new HomeMapView(quality.detail);
 let mode: "start" | "map" | "habitat" | "character" = "start";
-let speed = DEV ? Math.max(1, Number(params.get("speed") ?? 1)) : 1;
+/** Game speed: always 1, except from the debug panel. */
+let speed = 1;
 let clock = new Clock({ maxStepsPerFrame: 5 * speed });
 const timer = new FrameTimer();
 const signs = new SignLayer(document.body);
@@ -406,10 +395,7 @@ const panels = {
             }
           },
           toast: (message) => hud.toast(message),
-          startOver() {
-            startingOver = true;
-            void saving.then(deleteSave).finally(() => location.reload());
-          },
+          startOver,
           playerName: () => world.player.name,
           rename(name) {
             const check = world.player.setName(name);
@@ -1008,21 +994,48 @@ window.addEventListener("pageshow", () => {
   if (!document.hidden) timer.resume();
 });
 
-// Dev builds only: the overlay and the speed control are their own chunks, left out of production.
+// Dev builds only: the debug panel and the stats overlay are their own chunks, left out of production.
 let overlay: DevOverlay | null = null;
 if (process.env.NODE_ENV !== "production") {
-  void import("./ui/devOverlay.ts").then(({ DevOverlay }) => {
-    overlay = new DevOverlay(document.body, `quality: ${level}`);
-  });
-  void import("./ui/devTools.ts").then(({ DevTools }) => {
-    new DevTools(document.body, speed, (next) => {
-      speed = next;
-      clock = Clock.fromJSON(clock.toJSON(), { maxStepsPerFrame: 5 * speed });
-    });
-  });
-  // For checking the game by hand: ?xp=2000 adds care XP once, to see level unlocks (dev only).
-  const xp = Number(params.get("xp") ?? 0);
-  if (xp > 0) world.progress.earn(xp);
+  void Promise.all([import("./ui/debugPanel.ts"), import("./ui/devOverlay.ts")]).then(
+    ([{ DebugPanel }, { DevOverlay }]) => {
+      new DebugPanel(document.body, {
+        world,
+        habitat: () => (mode === "habitat" && !visit ? (view?.habitat ?? null) : null),
+        open(id) {
+          if (visit) leaveVisit();
+          void openHabitat(id);
+        },
+        home: () => (visit ? leaveVisit() : showMap()),
+        speed: () => speed,
+        setSpeed(next) {
+          speed = next;
+          clock = Clock.fromJSON(clock.toJSON(), { maxStepsPerFrame: 5 * speed });
+        },
+        showStats(show) {
+          overlay?.dispose();
+          overlay = show ? new DevOverlay(document.body, `quality: ${level}`) : null;
+        },
+        newGame: startOver,
+        async testWorld() {
+          const { createSandbox } = await import("./sim/sandbox.ts");
+          const sandbox = createSandbox();
+          sandbox.player.setName("Tester");
+          sandbox.player.skipTour();
+          startingOver = true;
+          await saving;
+          await writeSave(await encode(toSave(sandbox)));
+          location.reload();
+        },
+        server: () => SERVER,
+        setServer(url) {
+          if (url) localStorage.setItem("lo-fi:server", url);
+          else localStorage.removeItem("lo-fi:server");
+          void save().finally(() => location.reload());
+        },
+      });
+    },
+  );
   (window as unknown as { lofi: unknown }).lofi = {
     world,
     save,
@@ -1269,12 +1282,10 @@ function leaveVisit(): void {
   showMap();
 }
 
-const startHabitat = DEV ? world.habitats[Number(params.get("habitat") ?? -1)] : undefined;
 lastSave = performance.now();
 // A new game is saved at once, so a reload never asks again.
 if (isNewGame) void save();
-if (startHabitat) await openHabitat(startHabitat.id);
-else if (world.player.tourStep !== null) await startTour();
+if (world.player.tourStep !== null) await startTour();
 else showMap();
 requestAnimationFrame(frame);
 

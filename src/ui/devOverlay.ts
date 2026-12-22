@@ -6,7 +6,7 @@ const REFRESH_MS = 500;
 const STYLE = [
   "position: fixed",
   "top: calc(env(safe-area-inset-top) + 62px)",
-  "left: calc(env(safe-area-inset-left) + 8px)",
+  "left: calc(env(safe-area-inset-left) + 64px)",
   "padding: 6px 8px",
   "border-radius: 8px",
   "background: rgb(0 0 0 / 0.55)",
@@ -20,7 +20,7 @@ type ChromeMemory = { usedJSHeapSize: number };
 
 /**
  * Dev-only overlay: fps, frame time, draw calls, triangles and (where the
- * browser reports it) memory. Only in dev builds; the backquote key (`) toggles it.
+ * browser reports it) memory. Only in dev builds; the debug panel shows and hides it.
  */
 export class DevOverlay {
   #element: HTMLElement;
@@ -42,9 +42,10 @@ export class DevOverlay {
     this.#text = document.createTextNode("");
     this.#element.append(this.#text);
     parent.append(this.#element);
-    window.addEventListener("keydown", (event) => {
-      if (event.key === "`") this.#element.hidden = !this.#element.hidden;
-    });
+  }
+
+  dispose(): void {
+    this.#element.remove();
   }
 
   /** The line under the numbers (the graphics setting). */

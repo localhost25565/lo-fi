@@ -7,7 +7,6 @@ import dog from "./icons/dog.svg" with { type: "text" };
 import droplets from "./icons/droplets.svg" with { type: "text" };
 import eye from "./icons/eye.svg" with { type: "text" };
 import drumstick from "./icons/drumstick.svg" with { type: "text" };
-import fastForward from "./icons/fast-forward.svg" with { type: "text" };
 import fence from "./icons/fence.svg" with { type: "text" };
 import fish from "./icons/fish.svg" with { type: "text" };
 import heart from "./icons/heart.svg" with { type: "text" };
@@ -79,7 +78,6 @@ const SVG = {
   droplets,
   eye,
   drumstick,
-  fastForward,
   fence,
   fish,
   heart,

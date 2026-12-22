@@ -70,18 +70,13 @@ export function storedLevel(value: unknown): QualityLevel | null {
 }
 
 /**
- * The starting level. A `?quality=low|high` URL parameter wins (for
- * testing), then the player's own setting, then what the device check found
- * (`measured`); with none of those, low.
+ * The starting level: the player's own setting, else what the device check
+ * found (`measured`); with neither, low.
  */
 export function pickQuality(
-  search: string,
-  _coarsePointer: boolean,
   saved: QualityLevel | null = null,
   measured: QualityLevel | null = null,
 ): QualityLevel {
-  const asked = new URLSearchParams(search).get("quality");
-  if (isQualityLevel(asked)) return asked;
   if (saved) return saved;
   if (measured) return measured;
   return "low";
