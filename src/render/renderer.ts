@@ -2,7 +2,6 @@ import {
   type Camera,
   NeutralToneMapping,
   PCFShadowMap,
-  PCFSoftShadowMap,
   type Scene,
   SRGBColorSpace,
   WebGLRenderer,
@@ -87,9 +86,10 @@ export class GameRenderer {
     this.#applySize();
   }
 
-  /** Softer shadow edges above low (a few more texture reads per pixel). */
+  /** Soft-edged shadows (the softness is the light's shadow radius). */
   #applyShadowType(): void {
-    const type = this.#quality.detail > 0 ? PCFSoftShadowMap : PCFShadowMap;
+    // three.js now softens PCF shadows by the light's shadow radius (set per quality).
+    const type = PCFShadowMap;
     if (this.#renderer.shadowMap.type !== type) {
       this.#renderer.shadowMap.type = type;
       this.#renderer.shadowMap.needsUpdate = true;

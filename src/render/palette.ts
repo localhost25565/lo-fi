@@ -7,6 +7,10 @@ export const palette = {
   // Sky and light
   skyDay: 0xbfe3f2,
   skyHorizon: 0xf6e7d2,
+  /** Overhead sky by day: deeper than the horizon, so the sky reads as a gradient. */
+  skyTop: 0x8fc4ea,
+  /** A faint cool light from the shadow side, so it never goes muddy. */
+  fillLight: 0xcfe0f5,
   sunlight: 0xfff1dc,
   groundBounce: 0xc9b99a,
 
@@ -34,6 +38,7 @@ export const palette = {
 
   // Night
   skyNight: 0x2f3d5c,
+  skyNightHorizon: 0x4d5d80,
   skyDusk: 0xe8b8a0,
   moonlight: 0xa9bce0,
   groundNight: 0x3a3a4a,
@@ -81,6 +86,8 @@ export const palette = {
   goldfishOrange: 0xf0973e,
   goldfishGold: 0xf7c45e,
   goldfishBelly: 0xfbe4b6,
+  /** Every animal's eyes: plain glossy black (the highlight comes from the light). */
+  eyeBlack: 0x141112,
   nose: 0x2f2a2a,
   noseRose: 0xd99a98,
   innerEar: 0xf0b8ae,

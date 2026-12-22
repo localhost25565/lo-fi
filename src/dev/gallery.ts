@@ -5,20 +5,11 @@
  * production build. `?breed=husky` shows one breed close up; `?action=sleep`
  * and `?state=sick` hold one pose.
  */
-import {
-  Color,
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  Scene,
-  Vector3,
-} from "three";
+import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three";
 import { BREEDS, LOOKS } from "../content/animals/index.ts";
 import { OrbitCamera } from "../render/camera.ts";
 import { CameraGestures } from "../input/cameraGestures.ts";
+import { Lighting } from "../render/lighting.ts";
 import { palette } from "../render/palette.ts";
 import { QUALITY, pickQuality } from "../render/quality.ts";
 import { GameRenderer } from "../render/renderer.ts";
@@ -33,15 +24,9 @@ const params = new URLSearchParams(location.search);
 const quality = QUALITY[pickQuality(location.search, false)];
 const renderer = new GameRenderer(canvas, quality);
 const scene = new Scene();
-scene.background = new Color(palette.skyDay);
-scene.add(new HemisphereLight(palette.skyDay, palette.groundBounce, 1.6));
-const sun = new DirectionalLight(palette.sunlight, 2.2);
-sun.position.set(3, 6, 4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-for (const side of ["left", "bottom"] as const) sun.shadow.camera[side] = -4;
-for (const side of ["right", "top"] as const) sun.shadow.camera[side] = 4;
-scene.add(sun);
+// The same light as the game, aimed at the middle of the gallery.
+const lighting = new Lighting(scene, quality);
+lighting.aim(new Vector3(0, 0.5, 0), 4);
 const floor = new Mesh(
   new PlaneGeometry(20, 20),
   new MeshStandardMaterial({ color: palette.cream, roughness: 1 }),
@@ -75,7 +60,10 @@ for (const [i, id] of ids.entries()) {
   scene.add(turntable);
   views.push({ view, turntable });
 }
-camera.frame(new Vector3(0, 0.5, 0), ids.length > 1 ? 7 : 2.2, 1, 20, true);
+// `?zoom=2` looks closer (one breed only), `&focus=0.8` aims higher.
+const zoom = Number(params.get("zoom") ?? 1);
+const focus = Number(params.get("focus") ?? 0.5);
+camera.frame(new Vector3(0, focus, 0), (ids.length > 1 ? 7 : 2.2) / zoom, 0.3, 20, true);
 
 const cycle: { action: Action; state: LifeState; speed: number }[] = [
   { action: "idle", state: "healthy", speed: 0 },

@@ -10,6 +10,8 @@ import type { PaletteColor } from "../palette.ts";
 /** Dogs and cats. */
 export type QuadrupedLook = {
   model: "quadruped";
+  /** Built from blended shapes (render/models/sculptedDog.ts): one seamless body. */
+  sculpted?: boolean;
   body: {
     /** Chest to rump. */
     length: number;
