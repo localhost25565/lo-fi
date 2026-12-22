@@ -382,7 +382,7 @@ class FishAnimator implements Animator {
     const root = bone("root");
     root.rotation.z = 0.45 * this.#sick * alive + (Math.PI / 2) * this.#dead;
     root.rotation.x =
-      (-0.3 + Math.sin(time * 10) * 0.1) * this.#eat + 0.15 * this.#sleep - 0.12 * sad * alive;
+      (-0.3 + Math.sin(time * 10) * 0.1) * this.#eat + 0.15 * this.#sleep - 0.22 * sad * alive;
   }
 }
 

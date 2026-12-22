@@ -392,10 +392,38 @@ export class Sculpt {
     const nz = Math.ceil((max.z - min.z) / cell) + 1;
     const field = new Float32Array(nx * ny * nz);
     const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+    // A coarse pass first (every STRIDE cells): points far from the surface
+    // take their nearest coarse value (only its sign matters there), and only
+    // points near the surface are worked out exactly. Several times faster.
+    const STRIDE = 4;
+    const cx = Math.ceil((nx - 1) / STRIDE) + 1;
+    const cy = Math.ceil((ny - 1) / STRIDE) + 1;
+    const cz = Math.ceil((nz - 1) / STRIDE) + 1;
+    const coarse = new Float32Array(cx * cy * cz);
+    for (let k = 0; k < cz; k++) {
+      for (let j = 0; j < cy; j++) {
+        for (let i = 0; i < cx; i++) {
+          coarse[i + cx * (j + cy * k)] = this.distance(
+            min.x + i * STRIDE * cell,
+            min.y + j * STRIDE * cell,
+            min.z + k * STRIDE * cell,
+          );
+        }
+      }
+    }
+    // Distances here can stretch a little (squashed ellipsoids, blends): keep a wide margin.
+    const far = 1.6 * STRIDE * cell;
     for (let k = 0; k < nz; k++) {
+      const ck = Math.min(cz - 1, Math.round(k / STRIDE));
       for (let j = 0; j < ny; j++) {
+        const cj = Math.min(cy - 1, Math.round(j / STRIDE));
         for (let i = 0; i < nx; i++) {
-          field[at(i, j, k)] = this.distance(min.x + i * cell, min.y + j * cell, min.z + k * cell);
+          const ci = Math.min(cx - 1, Math.round(i / STRIDE));
+          const near = coarse[ci + cx * (cj + cy * ck)] as number;
+          field[at(i, j, k)] =
+            Math.abs(near) > far
+              ? near
+              : this.distance(min.x + i * cell, min.y + j * cell, min.z + k * cell);
         }
       }
     }
@@ -522,10 +550,15 @@ export class Sculpt {
       let y = out[v * 3 + 1] as number;
       let z = out[v * 3 + 2] as number;
       for (let step = 0; step < 2; step++) {
-        const d = this.distance(x, y, z);
-        const gx = this.distance(x + h, y, z) - this.distance(x - h, y, z);
-        const gy = this.distance(x, y + h, z) - this.distance(x, y - h, z);
-        const gz = this.distance(x, y, z + h) - this.distance(x, y, z - h);
+        // Slope and distance from four samples on a tetrahedron's corners (not seven).
+        const a = this.distance(x + h, y - h, z - h);
+        const b = this.distance(x - h, y - h, z + h);
+        const c = this.distance(x - h, y + h, z - h);
+        const e = this.distance(x + h, y + h, z + h);
+        const d = (a + b + c + e) / 4;
+        const gx = a - b - c + e;
+        const gy = -a - b + c + e;
+        const gz = -a + b - c + e;
         const g = Math.hypot(gx, gy, gz) || 1;
         // Move at most half a cell, so thin parts keep their shape.
         const move = Math.max(-cell * 0.5, Math.min(cell * 0.5, d));
