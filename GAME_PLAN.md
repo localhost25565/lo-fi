@@ -247,11 +247,11 @@ and no image, model or character from them is copied: only the style is describe
 
 ### Three looks, one world
 
-| Look                       | Used for                             | In short                                                                                        |
-| -------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| **Soft-faceted animals**   | every pet and animal                 | Real breed proportions, low-poly silhouettes, smooth shading, soft color gradients, glossy eyes |
-| **Rounded toy-like items** | furniture, pet items, decor, gear    | Chunky shapes with rounded, bevelled edges, like vinyl toys or clay                             |
-| **Chunky faceted nature**  | rocks, trees, plants, coral, terrain | Broad visible facets, stacked tiers (pine trees), simple blobs (bushes)                         |
+| Look                       | Used for                             | In short                                                                                       |
+| -------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| **Soft-faceted animals**   | every pet and animal                 | Real breed proportions, low-poly silhouettes, smooth shading, soft color gradients, black eyes |
+| **Rounded toy-like items** | furniture, pet items, decor, gear    | Chunky shapes with rounded, bevelled edges, like vinyl toys or clay                            |
+| **Chunky faceted nature**  | rocks, trees, plants, coral, terrain | Broad visible facets, stacked tiers (pine trees), simple blobs (bushes)                        |
 
 All three share the same palette, matte finish and lighting, which is what makes them feel like one world.
 
@@ -268,8 +268,9 @@ All three share the same palette, matte finish and lighting, which is what makes
   they're crisp (a tuxedo cat's white chest and socks).
 - **Thin parts** (ears, fins, wings, tails) are thin shapes with a little thickness; fins are paler toward the edge
   and slightly see-through on higher settings.
-- **Faces:** glossy bead eyes with a small highlight (the only shiny part); pets seen up close also get a colored
-  iris. Shaped noses, simple mouths, a pink tongue when panting.
+- **Faces:** eyes are only black: glossy black beads with a small highlight (the only shiny part), no colored
+  iris and no white around them, for every animal and breed. Shaped noses, simple mouths, a pink tongue when
+  panting.
 - **Real coat colors:** colors follow real breeds and varieties (no pink or blue dogs).
 - **Babies:** rounder bodies, bigger heads and shorter legs than adults, growing into adult proportions.
 - **Poses with personality:** sitting, lying down, rolling over, stretching, mid-stride.
