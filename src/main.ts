@@ -11,7 +11,7 @@ import { HomeMapView } from "./render/views/homeMapView.ts";
 import { createHabitatView } from "./render/views/index.ts";
 import { decode, encode, fromSave, toSave } from "./save/codec.ts";
 import { type Settings, loadSettings, saveSettings } from "./save/settings.ts";
-import { deleteSave, readSave, writeSave } from "./save/storage.ts";
+import { deleteSave, keepAside, readSave, writeSave } from "./save/storage.ts";
 import { Clock } from "./sim/clock.ts";
 import { FrameTimer } from "./sim/frameTimer.ts";
 import type { HabitatKind } from "./sim/habitats/habitat.ts";
@@ -208,12 +208,15 @@ async function loadWorld(): Promise<World | null> {
     sandbox.player.skipTour();
     return sandbox;
   }
+  let bytes: Uint8Array | null = null;
   try {
-    const bytes = await readSave();
+    bytes = await readSave();
     if (bytes) return fromSave(await decode(bytes));
   } catch (error) {
     console.error("Could not load the save; starting a new game.", error);
     try {
+      // The new game saves over it: keep the old one apart first (a newer game can read it).
+      if (bytes) await keepAside(bytes);
       localStorage.setItem("lo-fi:unreadable-save", "1");
     } catch {
       // Nothing more to do.
