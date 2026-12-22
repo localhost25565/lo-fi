@@ -3,6 +3,7 @@ import { LOOK_PRESETS, LOOK_SLOTS } from "../content/character.ts";
 import { STARTER_KINDS } from "../content/starters.ts";
 import { palette, type PaletteColor } from "../render/palette.ts";
 import type { QualitySettings } from "../render/quality.ts";
+import { drawPortraits } from "../render/portraits.ts";
 import { CharacterStage } from "../render/views/characterStage.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import { type CharacterLook, LOOK_SLOT_IDS, type LookSlot, copyLook } from "../sim/player.ts";
@@ -42,6 +43,8 @@ export class FirstLaunch {
   #screens: Screen[] = [];
   #name = "";
   #kind: Kind | null = null;
+  /** Pictures of the pets, as they are drawn (the icon shows until then). */
+  #portraits: Partial<Record<Kind, string>> = {};
   #look: CharacterLook;
   #slot: LookSlot = "skin";
   #error = "";
@@ -73,6 +76,14 @@ export class FirstLaunch {
     this.#name = name;
     if (look) this.#look = copyLook(look);
     this.#go("name");
+    // Drawn while the player types a name; without them the cards keep their icons.
+    if (askKind) {
+      drawPortraits((kind, url) => {
+        this.#portraits[kind] = url;
+        const picture = this.#root.querySelector(`[data-kind="${kind}"] .kind-picture`);
+        if (picture) picture.innerHTML = this.#picture(kind);
+      }).catch((error) => console.warn("Pet pictures could not be drawn", error));
+    }
     return new Promise((resolve) => {
       this.#resolve = (result) => {
         if (result) resolve(result);
@@ -177,10 +188,15 @@ export class FirstLaunch {
     </form>`;
   }
 
+  #picture(kind: Kind): string {
+    const url = this.#portraits[kind];
+    return url ? `<img src="${url}" alt="" draggable="false" />` : icon(KIND_ICON[kind]);
+  }
+
   #kindScreen(): string {
     const cards = STARTER_KINDS.map((kind) => {
       return `<li><button type="button" class="kind-card" data-action="kind" data-kind="${kind}" aria-pressed="${this.#kind === kind}">
-        <span class="kind-icon">${icon(KIND_ICON[kind])}</span>
+        <span class="kind-picture">${this.#picture(kind)}</span>
         <strong>${T.kinds[kind]}</strong>
         <span class="kind-check">${icon("check")}</span></button></li>`;
     }).join("");
