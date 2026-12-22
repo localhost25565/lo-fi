@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { checkName } from "../shared/nameFilter.ts";
 import { BREEDS } from "../src/content/animals/index.ts";
 import type { CloudMeta, SaveDownload, SaveUpload } from "../shared/protocol.ts";
@@ -38,8 +39,8 @@ export function readSaveBytes(bytes: Uint8Array): ReadSave {
   if (bytes.length === 0 || bytes.length > MAX_SAVE_BYTES) throw new HttpError("save", "size");
   let save: SaveFile;
   try {
-    const json = Bun.gunzipSync(bytes as Uint8Array<ArrayBuffer>);
-    if (json.length > MAX_JSON_BYTES) throw new Error("too big");
+    // Stops unzipping at the limit: a small upload can unzip to hundreds of megabytes.
+    const json = gunzipSync(bytes, { maxOutputLength: MAX_JSON_BYTES });
     const data = JSON.parse(new TextDecoder().decode(json)) as { v?: unknown };
     if (typeof data.v !== "number" || data.v > SAVE_VERSION) throw new Error("version");
     save = upgrade(data) as SaveFile;
