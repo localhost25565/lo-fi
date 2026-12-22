@@ -55,6 +55,8 @@ water test), **Shop** (pets, food, toys and decor, medicine, bigger homes) and *
 **Deeper care.** Every need is true to life and simple, with clear warning signs before
 harm, and each breed's care guide says what it needs (`src/content/animals/`):
 
+- **Eyes:** a Persian's flat face lets tears spill over, so its eyes need a gentle wipe every
+  day (**Wipe eyes** in its info); left too long they get sore.
 - **Grooming:** a Persian needs brushing daily, a Golden Retriever a few times a week and a
   Husky or British Shorthair weekly. Shedding coats leave fur about, more when unbrushed.
 - **Walks and time out:** dogs need daily walks (a yard alone isn't enough, least of all for a
@@ -66,6 +68,8 @@ harm, and each breed's care guide says what it needs (`src/content/animals/`):
   new filter) turn it into nitrite, then nitrate; plants take up some nitrate; partial water
   changes remove the rest (`src/content/water.ts`). Bettas need a heater, cockatiels a night
   light against night frights, cats a litter box.
+
+Where each care fact comes from, and which still need checking, is in `docs/FACT_SOURCES.md`.
 
 **Build mode** (its own chunk, loaded when first opened): a tray of your things to place,
 and the surfaces for this home (wallpaper and floor, ground, cage lining, tank substrate and
@@ -91,10 +95,37 @@ tricks, and no pet can leave its home or walk through furniture.
   migrated step by step in `src/save/migrate.ts`) when hidden or closed, after purchases and
   every 20 seconds. A game saved before first launch existed keeps its pets and only asks
   for a name and a look; a game from before build mode gets each home's starting items, its
-  tank gear as placed items. Settings (your name and character, graphics, sound, reduce
-  motion, joystick side, replay the tour) are on the gear button on the map; graphics,
-  sound, reduce motion and the joystick side are saved apart, per device. Nothing happens
-  while the game is closed.
+  tank gear as placed items. Nothing happens while the game is closed.
+
+**Settings** (the gear button on the home map): your name and character, replay the tour,
+the online account, and, saved apart per device (`src/save/settings.ts`):
+
+- **Graphics:** Auto, Low, Medium or High, applied at once (smoother edges change at the next
+  start). Auto picks a level from a short check of the device the first time the game opens
+  (`src/render/benchmark.ts`: a few milliseconds of 3D math, remembered on the device) and steps down
+  if the game keeps struggling. At every level the render resolution drops a little while
+  frames are slow and comes back when they're fast again (down to 60%).
+- **Sound:** separate **Music** and **Effects** volumes. All of it is made in code with Web
+  Audio (`src/audio/`): a calm, warm lo-fi loop (electric piano, bass, soft drums, a bell
+  melody, vinyl crackle; quieter drums at night), gentle taps for buttons and soft pet sounds.
+  It stays silent until your first tap, click or key, pauses while the game is hidden, and is
+  never needed: everything it says is on screen too.
+- **Text size:** Default, Large or Larger, on top of the browser's own text size (all sizes are
+  in `rem`).
+- **Reduce motion:** follow the system, on or off. On, it stops camera flights, bouncing and
+  sliding everywhere.
+- **Joystick side** for playing as a pet.
+
+**Keyboard** (desktop): everything works without a mouse. `Tab` moves between controls,
+`Enter` or `Space` presses them, `Esc` closes a panel and focus goes back to the button that
+opened it. Tools are `1` to `4`; `E` uses the selected tool (feed near your pets, scrub, brush
+the pet that needs it). Arrow keys turn the camera and `+`/`-` zoom. In build mode, select a
+thing from **Placed here**, then arrow keys move it, `R` turns it and `Delete` puts it away.
+Every control has a screen-reader label, and a pet's state is always shown in words and an
+icon, never by color alone.
+
+**Text:** every player-facing word is in `src/text/`: `ui.ts` (the game's screens), `content.ts`
+(breeds, care guides, items, shop) and `pages.ts` (the web pages), ready for translation.
 
 ## Online
 
@@ -147,6 +178,19 @@ What the game sends to its server, once the player goes online: the in-game name
 token, pet names, and the saved game (for cloud saves and for friends' visits), plus friend
 requests, trades and reports as the player makes them.
 
+- **Privacy policy:** `privacy.html` next to the game (the build writes it) and `/privacy` on
+  the server, both from `shared/pages.ts` (text in `src/text/pages.ts`); Settings links to it.
+  It lists exactly what's above.
+- **Account deletion without the game:** `/delete-account` on the server (Google Play requires
+  a web page). The player enters their friend code and in-game name; if they match an account,
+  it's deleted after 30 days unless someone signs in to it first (which cancels the request:
+  there's no email to confirm with). The page answers the same either way. The server checks
+  hourly for requests that are due.
+- **Request limits:** each client address may make 60 requests at once, refilled at 120 a
+  minute, and only 10 account requests (sign up, link a device, deletion requests) refilled at
+  2 a minute (`server/rateLimit.ts`). Over the limit: `429` with `Retry-After`. Addresses are
+  kept in memory only, for as long as the limit needs them, never stored.
+
 ### Running the server locally
 
 The server is a plain Bun program (`server/index.ts`): `Bun.serve` for HTTP and the WebSocket
@@ -170,6 +214,7 @@ DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi bun run server
 | `PORT`         | Port to listen on                                                      | `8787`  |
 | `CORS_ORIGIN`  | Web origin allowed to call the server (tokens, never cookies)          | `*`     |
 | `ADMIN_TOKEN`  | Password for the reports page at `/admin` (basic auth); unset: no page |         |
+| `TRUST_PROXY`  | `1` behind a proxy that sets `X-Forwarded-For` (for request limits)    | off     |
 
 `GET /health` answers for any host's health checks. The messages between game and server are
 in `shared/protocol.ts`.
@@ -188,10 +233,11 @@ DATABASE_URL=postgres://lofi:lofi@localhost:5432/lofi_test bun test
 
 ## Dev tools
 
-- **Graphics setting:** `?quality=low`, `?quality=medium` or `?quality=high` in the URL. Without it,
-  touch devices start on low and others on medium.
-- **Dev overlay:** fps, frame time, draw calls, triangles and memory, in dev builds only. The
-  backquote key (`` ` ``) toggles it.
+- **Graphics setting:** `?quality=low`, `?quality=medium` or `?quality=high` in the URL
+  overrides the setting and the device check.
+- **Dev overlay:** fps, frame time (and the worst), JavaScript time split into sim, scene and
+  draw, draw calls, triangles, memory, graphics level and render resolution, in dev builds only.
+  The backquote key (`` ` ``) toggles it.
 - **Camera:** drag to turn, pinch or scroll to zoom.
 - **Game speed:** a 1×/10×/60× button (dev builds only), or `?speed=60`, to watch warning
   signs, sickness and death without waiting.
