@@ -16,6 +16,8 @@ export const XP = {
   medicine: 5,
   /** For brushing a coat that needed it out fully (less for less). */
   perFullBrush: 6,
+  /** For wiping eyes that needed it clean (less for less). */
+  perFullEyeWipe: 4,
   /** For a walk, or time out of the cage, when the pet needed it. */
   outing: 4,
   /** For a water change when the water needed it. */

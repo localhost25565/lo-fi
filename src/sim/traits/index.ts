@@ -2,6 +2,7 @@ import type { TraitSettings } from "../entities/breed.ts";
 import { Aquatic } from "./aquatic.ts";
 import { Company } from "./company.ts";
 import { Exercise } from "./exercise.ts";
+import { EyeCare } from "./eyeCare.ts";
 import { Grooming } from "./grooming.ts";
 import { Cover, Enrichment, Scratching } from "./itemNeed.ts";
 import { NightFrights } from "./nightFrights.ts";
@@ -15,6 +16,7 @@ export function makeTraits(settings: TraitSettings): Trait[] {
   if (settings.company) traits.push(new Company(settings.company));
   if (settings.aquatic) traits.push(new Aquatic(settings.aquatic));
   if (settings.grooming) traits.push(new Grooming(settings.grooming));
+  if (settings.eyeCare) traits.push(new EyeCare(settings.eyeCare));
   if (settings.enrichment) traits.push(new Enrichment(settings.enrichment));
   if (settings.scratching) traits.push(new Scratching(settings.scratching));
   if (settings.cover) traits.push(new Cover(settings.cover));

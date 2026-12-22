@@ -5,6 +5,8 @@
 export const CARE = {
   /** Grooming filled per meter of brush strokes over a pet: a few strokes brush it out. */
   brushPerMeter: 0.9,
+  /** How much of the eyes need one wipe fills (a gentle wipe of each eye does it). */
+  eyeWipe: 0.5,
   /** How long a dog walk lasts. */
   walkSeconds: 40,
   /** How long a bird is out of its cage (in a safe room, with the player). */

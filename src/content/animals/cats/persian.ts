@@ -15,6 +15,7 @@ export const persian: Breed = {
   needsFeatures: ["indoors"],
   traits: {
     grooming: { days: 1, sheds: 0.06 },
+    eyeCare: { days: 1 },
     enrichment: { days: 2.5 },
     scratching: { days: 1.5 },
   },

@@ -427,6 +427,22 @@ export class World {
     return ok(need.value);
   }
 
+  /**
+   * Wipes a pet's eyes with a damp cloth (flat-faced breeds, daily). Each
+   * wipe does one eye; wiping eyes that need it earns XP.
+   */
+  wipeEyes(petId: string): Result<number> {
+    const animal = this.animal(petId);
+    const need = animal?.need("eyes");
+    if (!animal || !need || !animal.alive) return fail("unknown");
+    if (animal.away) return fail("busy");
+    const before = need.value;
+    need.add(CARE.eyeWipe);
+    const filled = need.value - before;
+    if (filled > 0) this.#earnXp(filled * XP.perFullEyeWipe);
+    return ok(need.value);
+  }
+
   /** A partial water change in a tank. Earns XP when the water needed it. */
   changeWater(habitatId: string): Result {
     const habitat = this.habitat(habitatId);

@@ -53,6 +53,8 @@ export type TraitSettings = {
    * dirty. `sheds`: how much loose fur an unbrushed coat leaves about a day.
    */
   grooming?: { days: number; sheds?: number };
+  /** Eyes that need wiping about every `days` game days (flat-faced breeds: tears spill over). */
+  eyeCare?: { days: number };
   /** Gets bored without toys to play with: toys meet its fun need, lasting about `days`. */
   enrichment?: { days: number };
   /** Needs to scratch (cats): a scratching post or cat tree, about every `days`. */

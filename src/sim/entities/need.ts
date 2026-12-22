@@ -9,6 +9,7 @@ export type NeedId =
   | "company"
   | "space"
   | "grooming"
+  | "eyes"
   | "fun"
   | "scratch"
   | "cover"

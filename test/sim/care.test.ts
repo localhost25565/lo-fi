@@ -48,6 +48,30 @@ describe("grooming", () => {
   });
 });
 
+describe("eye cleaning", () => {
+  test("a Persian's eyes need wiping daily; a wipe earns XP only when needed", () => {
+    const { world, pets } = petWorld(["persian"]);
+    const cat = pets[0]!;
+    const eyes = cat.need("eyes")!;
+    const xp = world.progress.xp;
+    // Already clean: nothing more to earn.
+    expect(world.wipeEyes(cat.id).ok).toBe(true);
+    expect(world.progress.xp).toBe(xp);
+    run(world, 600);
+    expect(eyes.isLow).toBe(true);
+    world.wipeEyes(cat.id);
+    world.wipeEyes(cat.id);
+    expect(eyes.value).toBe(1);
+    expect(world.progress.xp).toBeGreaterThan(xp);
+  });
+
+  test("only flat-faced breeds need their eyes wiped", () => {
+    const { world, pets } = petWorld(["britishShorthair"]);
+    expect(pets[0]!.need("eyes")).toBeUndefined();
+    expect(world.wipeEyes(pets[0]!.id)).toEqual({ ok: false, reason: "unknown" });
+  });
+});
+
 describe("walks and time out", () => {
   test("a husky in a yard still needs walks: running about isn't enough", () => {
     const { world, pets } = petWorld(["husky"]);

@@ -505,6 +505,17 @@ export class Hud {
         this.#actions.changed();
       }
       this.#refresh(true);
+    } else if (action === "wipe-eyes" && sheet?.kind === "pet") {
+      const animal = this.#world.animal(sheet.id);
+      const before = animal?.need("eyes")?.value ?? 1;
+      const result = this.#world.wipeEyes(sheet.id);
+      if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
+      else if (animal && before >= 0.999) this.toast(TEXT.eyesFine(animal.name));
+      else if (animal) {
+        cue("brush");
+        if (result.value >= 0.999) this.toast(TEXT.eyesWiped(animal.name));
+        this.#actions.changed();
+      }
     } else if (action === "play-as" && sheet?.kind === "pet") {
       this.#closeSheet();
       this.#actions.control(sheet.id);
@@ -740,6 +751,11 @@ export class Hud {
           ? `<p class="field-note" data-bind="away"></p>`
           : `<button type="button" class="secondary" data-action="take-out">${icon(animal.need("outing") ? "doorOpen" : "footprints")}<span>${out}</span></button>`
         : "";
+    // Flat-faced breeds: a gentle wipe of the eyes with a damp cloth, daily.
+    const eyes =
+      alive && !animal.away && animal.need("eyes")
+        ? `<button type="button" class="secondary" data-action="wipe-eyes">${icon("eye")}<span>${TEXT.wipeEyes}</span></button>`
+        : "";
     const play =
       alive && !animal.away
         ? `<button type="button" class="secondary" data-action="play-as">${icon("gamepad")}<span>${escape(TEXT.playAs(animal.name))}</span></button>`
@@ -752,7 +768,7 @@ export class Hud {
       <div class="health"><span>${TEXT.health}</span><span class="meter" aria-hidden="true"><span class="fill" data-bind="health"></span></span><span data-bind="healthText"></span></div>
       ${growing}
       ${medicine}
-      <div class="pet-actions">${outing}${play}</div>
+      <div class="pet-actions">${eyes}${outing}${play}</div>
       ${memorial}
       <h3>${TEXT.needs}</h3><ul class="needs">${needs}</ul>
       <h3>${TEXT.about}</h3>

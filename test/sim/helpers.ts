@@ -103,6 +103,7 @@ export function goodCare(world: World, habitat: Habitat, pet: Animal): void {
   }
   homeCare(world, habitat);
   if ((pet.need("grooming")?.value ?? 1) < 0.5) world.brush(pet.id, 1);
+  if ((pet.need("eyes")?.value ?? 1) < 0.5) world.wipeEyes(pet.id);
   const out = pet.need("exercise") ?? pet.need("outing");
   if (out && out.value < 0.4 && (pet.need("outing") || habitat.kind === "yard"))
     world.takeOut(pet.id);

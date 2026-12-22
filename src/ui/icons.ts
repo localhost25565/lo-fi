@@ -5,6 +5,7 @@ import brushCleaning from "./icons/brush-cleaning.svg" with { type: "text" };
 import cat from "./icons/cat.svg" with { type: "text" };
 import dog from "./icons/dog.svg" with { type: "text" };
 import droplets from "./icons/droplets.svg" with { type: "text" };
+import eye from "./icons/eye.svg" with { type: "text" };
 import drumstick from "./icons/drumstick.svg" with { type: "text" };
 import fastForward from "./icons/fast-forward.svg" with { type: "text" };
 import fence from "./icons/fence.svg" with { type: "text" };
@@ -74,6 +75,7 @@ const SVG = {
   cat,
   dog,
   droplets,
+  eye,
   drumstick,
   fastForward,
   fence,

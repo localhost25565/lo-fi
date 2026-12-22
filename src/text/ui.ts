@@ -64,6 +64,9 @@ export const TEXT = {
   waterSafe: "Safe",
   waterHigh: "Needs a water change",
   walk: "Take for a walk",
+  wipeEyes: "Wipe eyes",
+  eyesWiped: (name: string) => `${name}'s eyes are clean and comfy.`,
+  eyesFine: (name: string) => `${name}'s eyes are already clean.`,
   letOut: "Let out of the cage",
   out: (what: string, seconds: number) => `${what}: back in ${seconds} s`,
   onWalk: "On a walk",
@@ -304,6 +307,7 @@ export const NEED_NAME: Record<NeedId, string> = {
   company: "Company",
   space: "Space",
   grooming: "Grooming",
+  eyes: "Eyes",
   fun: "Play",
   scratch: "Scratching",
   cover: "Hiding places",
@@ -320,6 +324,7 @@ export const NEED_ICON: Record<NeedId, IconName> = {
   company: "users",
   space: "maximize",
   grooming: "brush",
+  eyes: "eye",
   fun: "smile",
   scratch: "claw",
   cover: "leaf",
@@ -350,6 +355,7 @@ const NEED_WORDS: Record<NeedId, [string, string, string, string, string]> = {
   company: ["Lonely", "A bit lonely", "Has company", "Has company", "Has company"],
   space: ["Cramped", "Cramped", "Roomy", "Roomy", "Roomy"],
   grooming: ["Matted coat", "Needs brushing", "Groomed", "Groomed", "Groomed"],
+  eyes: ["Sore, stained eyes", "Teary eyes", "Clean eyes", "Clean eyes", "Clean eyes"],
   fun: ["Bored", "Getting bored", "Entertained", "Entertained", "Entertained"],
   scratch: ["Needs to scratch", "Wants to scratch", "Scratched", "Scratched", "Scratched"],
   cover: ["Stressed: no cover", "Wants to hide", "Feels safe", "Feels safe", "Feels safe"],
@@ -425,6 +431,8 @@ export function signMessage(names: readonly string[], need: NeedId, low: boolean
       return `${who} ${g.is} cramped.`;
     case "grooming":
       return `${who} ${g.needs} brushing.`;
+    case "eyes":
+      return `${who} ${g.needs} ${g.it === "it" ? "its" : "their"} eyes wiped.`;
     case "fun":
       return `${who} ${g.is} getting bored. Toys help.`;
     case "scratch":
@@ -481,6 +489,7 @@ const CAUSE: Record<NeedId, string> = {
   company: "loneliness",
   space: "too little space",
   grooming: "a matted coat",
+  eyes: "sore, uncleaned eyes",
   fun: "boredom",
   scratch: "nothing to scratch",
   cover: "nowhere to hide",
