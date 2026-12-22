@@ -867,17 +867,29 @@ export class Animal extends Entity {
 
   /** Remakes a saved pet (not yet in a habitat). `breed` comes from content, never the save. */
   static fromJSON(json: AnimalJSON, breed: Breed, thinkOffset = 0): Animal {
+    // Pets also arrive from other players (trades): anything the game can't use is refused.
+    if (!PERSONALITIES.includes(json.personality)) {
+      throw new Error(`save: pet ${json.id} has no personality ${String(json.personality)}`);
+    }
+    if (json.away !== undefined && json.away !== "walk" && json.away !== "outing") {
+      throw new Error(`save: pet ${json.id} is away at ${String(json.away)}`);
+    }
     const animal = new Animal(json.id, json.name, breed, json.personality, {
-      sex: json.sex ?? "female",
+      sex: json.sex === "male" ? "male" : "female",
       thinkOffset,
     });
     animal.restore(json);
-    animal.placeAt(json.x, json.y, json.z);
-    animal.heading = json.heading ?? 0;
+    animal.placeAt(finite(json.x), finite(json.y), finite(json.z));
+    animal.heading = finite(json.heading);
     animal.previousHeading = animal.heading;
-    animal.medicine = json.medicine ?? 0;
-    animal.breedRest = json.breedRest ?? 0;
-    if (json.away) animal.goAway(json.away, json.awayLeft ?? 0);
+    animal.medicine = Math.max(0, finite(json.medicine));
+    animal.breedRest = Math.max(0, finite(json.breedRest));
+    if (json.away) animal.goAway(json.away, finite(json.awayLeft));
     return animal;
   }
+}
+
+/** A saved number, or 0 when it's missing or isn't a usable number. */
+function finite(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

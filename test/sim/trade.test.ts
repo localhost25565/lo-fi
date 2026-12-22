@@ -157,6 +157,26 @@ describe("checking goods as they travel", () => {
     }
   });
 
+  test("a pet with a personality or outing the game doesn't know is refused; odd values are dropped", () => {
+    const { pets } = petWorld(["husky"]);
+    const json = pets[0]!.toJSON();
+    const bad = { ...json, personality: '<img src=x onerror="alert(1)">' };
+    expect(checkTradePet(bad)).toEqual({ ok: false, problem: "pet" });
+    expect(checkTradePet({ ...json, away: "moon" })).toEqual({ ok: false, problem: "pet" });
+    const odd = { ...json, sex: "<b>", heading: "north", medicine: "lots", cause: "<script>" };
+    const check = checkTradePet(odd);
+    expect(check.ok).toBe(true);
+    if (!check.ok) return;
+    expect(check.pet.sex).toBeUndefined();
+    expect(check.pet.heading).toBeUndefined();
+    expect(check.pet.medicine).toBeUndefined();
+    expect(check.pet.cause).toBeUndefined();
+    // The pet that arrives runs like any other.
+    const { world } = petWorld(["husky"]);
+    world.receive({ pets: [check.pet], items: {}, coins: 0 });
+    for (let i = 0; i < 600; i++) world.step(DT);
+  });
+
   test("goods match an ask only when pets, items and coins are exactly those asked", () => {
     const { pets } = petWorld(["persian"]);
     const pet = pets[0]!.toJSON();

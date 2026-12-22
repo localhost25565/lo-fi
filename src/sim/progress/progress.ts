@@ -10,8 +10,12 @@ export function xpForLevel(level: number): number {
 
 /** The level a total of XP reaches. */
 export function levelFor(xp: number): number {
-  let level = 1;
-  while (xpForLevel(level + 1) <= xp) level++;
+  if (!(xp > 0)) return 1;
+  // Solved directly (counting up one level at a time takes forever for a huge number in a save),
+  // then nudged past any rounding.
+  let level = Math.max(1, Math.floor((Math.sqrt(1 + (8 * xp) / XP_STEP) + 1) / 2));
+  for (let i = 0; i < 4 && level > 1 && xpForLevel(level) > xp; i++) level--;
+  for (let i = 0; i < 4 && xpForLevel(level + 1) <= xp; i++) level++;
   return level;
 }
 

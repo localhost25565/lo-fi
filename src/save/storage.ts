@@ -6,6 +6,8 @@
 const DB_NAME = "lo-fi";
 const STORE = "saves";
 const KEY = "game";
+/** Where a save the game couldn't read is kept, so starting again never destroys it. */
+const ASIDE_KEY = "unreadable";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -51,4 +53,9 @@ export function writeSave(bytes: Uint8Array): Promise<unknown> {
 
 export function deleteSave(): Promise<unknown> {
   return run("readwrite", (store) => store.delete(KEY));
+}
+
+/** Keeps a save that couldn't be read (damaged, or from a newer game) apart from the game's own. */
+export function keepAside(bytes: Uint8Array): Promise<unknown> {
+  return run("readwrite", (store) => store.put(bytes, ASIDE_KEY));
 }

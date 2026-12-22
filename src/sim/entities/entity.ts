@@ -156,7 +156,8 @@ export class Entity {
     this.age = json.age ?? 0;
     this.#health = json.health ?? 1;
     this.#sick = json.sick ?? false;
-    this.#cause = json.cause ?? null;
+    // Only one of its own needs can have harmed it (a pet may come from another player).
+    this.#cause = this.needs.some((need) => need.id === json.cause) ? (json.cause ?? null) : null;
     for (const need of this.needs) {
       const value = json.needs[need.id];
       if (value !== undefined) need.set(value);

@@ -11,7 +11,7 @@ import { HomeMapView } from "./render/views/homeMapView.ts";
 import { createHabitatView } from "./render/views/index.ts";
 import { decode, encode, fromSave, toSave } from "./save/codec.ts";
 import { type Settings, loadSettings, saveSettings } from "./save/settings.ts";
-import { deleteSave, readSave, writeSave } from "./save/storage.ts";
+import { deleteSave, keepAside, readSave, writeSave } from "./save/storage.ts";
 import { Clock } from "./sim/clock.ts";
 import { FrameTimer } from "./sim/frameTimer.ts";
 import type { HabitatKind } from "./sim/habitats/habitat.ts";
@@ -208,12 +208,15 @@ async function loadWorld(): Promise<World | null> {
     sandbox.player.skipTour();
     return sandbox;
   }
+  let bytes: Uint8Array | null = null;
   try {
-    const bytes = await readSave();
+    bytes = await readSave();
     if (bytes) return fromSave(await decode(bytes));
   } catch (error) {
     console.error("Could not load the save; starting a new game.", error);
     try {
+      // The new game saves over it: keep the old one apart first (a newer game can read it).
+      if (bytes) await keepAside(bytes);
       localStorage.setItem("lo-fi:unreadable-save", "1");
     } catch {
       // Nothing more to do.
@@ -306,6 +309,8 @@ async function firstLaunch(old: World | null): Promise<World> {
   });
 }
 
+/** The online client, once loaded (declared early: saving reads it mid-trade). */
+let online: Online | null = null;
 const loaded = await loadWorld();
 const isNewGame = !loaded || !loaded.player.name;
 const world = isNewGame ? await firstLaunch(loaded) : loaded;
@@ -335,7 +340,8 @@ async function replaceSave(bytes: Uint8Array, reason: "newer" | "linked"): Promi
 function save(): Promise<unknown> {
   if (startingOver) return saving;
   lastSave = performance.now();
-  const snapshot = toSave(world);
+  // Mid-trade, the game as it was before the goods left (see Online.heldSave).
+  const snapshot = online?.heldSave ?? toSave(world);
   if (DEV) devState.lastSaved = JSON.stringify(snapshot);
   saving = saving
     .then(() => encode(snapshot))
@@ -1140,10 +1146,10 @@ async function editCharacter(): Promise<void> {
 
 // ---------- Online (only when the game's server can be reached) ----------
 
-let online: Online | null = null;
 let onlineAvailable = false;
 let friendsPanel: FriendsPanel | null = null;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
+let probing = false;
 
 /** The online client's code, loaded the first time it's needed. */
 async function loadOnline(): Promise<Online> {
@@ -1155,14 +1161,18 @@ async function loadOnline(): Promise<Online> {
 
 /** Looks for the server; online parts appear only when it answers. Quiet when it doesn't. */
 async function probeServer(): Promise<void> {
-  if (!SERVER || onlineAvailable) return;
+  // One look at a time: overlapping looks would each leave a timer, and the loops would pile up.
+  if (!SERVER || onlineAvailable || probing) return;
+  probing = true;
   if (probeTimer) clearTimeout(probeTimer);
+  probeTimer = null;
   const ok = await fetch(`${SERVER.replace(/\/+$/, "")}/health`, {
     signal: AbortSignal.timeout(4000),
   }).then(
     (response) => response.ok,
     () => false,
   );
+  probing = false;
   if (!ok) {
     probeTimer = setTimeout(() => void probeServer(), PROBE_MS);
     return;

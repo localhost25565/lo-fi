@@ -84,6 +84,25 @@ describe("XP and levels", () => {
   });
 });
 
+describe("a huge XP number in a save", () => {
+  test("gives its level at once, the same as counting up would", () => {
+    let counted = 1;
+    for (let xp = 0; xp <= xpForLevel(400); xp += 7) {
+      while (xpForLevel(counted + 1) <= xp) counted++;
+      expect(levelFor(xp)).toBe(counted);
+    }
+    // Counting up to these would take hours (the server reads every uploaded save).
+    for (const xp of [1e30, 1e300]) {
+      const level = levelFor(xp);
+      expect(xpForLevel(level)).toBeLessThanOrEqual(xp);
+      expect(level).toBeGreaterThan(1e10);
+    }
+    expect(levelFor(Number.MAX_VALUE)).toBeGreaterThan(1e10);
+    expect(levelFor(-5)).toBe(1);
+    expect(levelFor(Number.NaN)).toBe(1);
+  });
+});
+
 describe("the home map", () => {
   test("a new habitat goes in a free cell next to the others, once unlocked", () => {
     const world = createSandbox();

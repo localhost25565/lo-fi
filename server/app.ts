@@ -278,6 +278,8 @@ export class App {
     if (!isAdmin(request, this.#adminToken)) return askForAdmin();
     if (request.method === "GET" && path === "/admin") return adminPage(this.safety);
     if (request.method === "POST") {
+      // Browsers send basic auth with forms from any site: only the admin page's own forms count.
+      if (!sameOrigin(request)) return json({ error: "not-allowed" }, 403);
       const form = await request.formData();
       const id = uuid(form.get("id"));
       if (path === "/admin/reset-name") {
@@ -316,6 +318,11 @@ export class App {
       socket.close(1003, "not JSON");
       return;
     }
+    if (!socket.data.playerId && message.type !== "hello") {
+      // Only signed-in connections stay open: pings would keep an anonymous one alive for good.
+      socket.close(1008, "hello first");
+      return;
+    }
     if (message.type === "ping") {
       socket.send(JSON.stringify({ type: "pong" }));
       return;
@@ -343,4 +350,16 @@ function tooMany(path: string): Response {
   const response = json({ error: "limit", detail: "too many requests" }, 429);
   response.headers.set("retry-after", "60");
   return response;
+}
+
+/** Whether a request comes from a page of this server (or from no page at all). */
+function sameOrigin(request: Request): boolean {
+  if (request.headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
 }

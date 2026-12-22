@@ -259,6 +259,26 @@ describe("tank water", () => {
     expect(fresh.bacteria).toBeLessThan(1);
   });
 
+  test("a filter bought or placed in a tank without one starts uncycled; a cycled one stays so", () => {
+    const { world, habitat } = petWorld(["goldfish"], { filter: false });
+    const tank = habitat as Tank;
+    expect(tank.gear.filter).toBe(false);
+    world.wallet.earn(1000);
+    world.inventory.add("item:filter", 1);
+    expect(world.placeItem(tank.id, "filter", 0, 0).ok).toBe(true);
+    expect(tank.gear.filter).toBe(true);
+    expect(tank.bacteria).toBe(WATER.newFilter);
+
+    const other = petWorld(["goldfish"], { filter: false });
+    const bought = other.habitat as Tank;
+    other.world.wallet.earn(1000);
+    expect(other.world.buyGear(bought.id, "filter").ok).toBe(true);
+    expect(bought.bacteria).toBe(WATER.newFilter);
+
+    const cycled = petWorld(["goldfish"], { filter: true }).habitat as Tank;
+    expect(cycled.bacteria).toBe(1);
+  });
+
   test("water changes only work in tanks", () => {
     const world = new World(SEED);
     const yard = world.addHabitat(homeFor(world, "husky"));
