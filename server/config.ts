@@ -11,6 +11,11 @@ export type Config = {
   corsOrigin: string;
   /** Password for the reports admin page (HTTP basic auth). ADMIN_TOKEN; unset: no admin page. */
   adminToken: string | null;
+  /**
+   * Whether the server runs behind a proxy (most hosts) that puts the client's
+   * address in X-Forwarded-For: used only for request limits. TRUST_PROXY=1.
+   */
+  trustProxy: boolean;
 };
 
 export function readConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -23,5 +28,6 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     databaseUrl,
     corsOrigin: env.CORS_ORIGIN || "*",
     adminToken: env.ADMIN_TOKEN || null,
+    trustProxy: env.TRUST_PROXY === "1" || env.TRUST_PROXY === "true",
   };
 }

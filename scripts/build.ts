@@ -4,11 +4,13 @@
  *
  * - the game, split into hashed chunks, with three.js in its own chunk;
  * - `manifest.webmanifest` and icons drawn in code (scripts/icons.ts);
+ * - `privacy.html`, the privacy policy (shared/pages.ts), public even with no server;
  * - `sw.js`, a service worker that precaches every file for offline play.
  */
 import { createHash } from "node:crypto";
 import { readdir, rename, rm } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
+import { privacyDocument } from "../shared/pages.ts";
 import { makeIcons } from "./icons.ts";
 
 const root = join(import.meta.dir, "..");
@@ -144,6 +146,15 @@ async function finishHtml(): Promise<void> {
   await Bun.write(file, html.replace("</head>", `${head}</head>`));
 }
 
+/** The privacy policy page, linking to the server's account deletion page when there is a server. */
+async function writePrivacyPolicy(): Promise<void> {
+  const server = (process.env.LOFI_SERVER ?? "").replace(/\/+$/, "");
+  await Bun.write(
+    join(outdir, "privacy.html"),
+    privacyDocument(server ? `${server}/delete-account` : null),
+  );
+}
+
 /** Builds the service worker with the list of every file to precache. */
 async function buildServiceWorker(): Promise<void> {
   const files = (await readdir(outdir, { recursive: true, withFileTypes: true }))
@@ -176,6 +187,7 @@ await rm(outdir, { recursive: true, force: true });
 await buildGame();
 await writeManifestAndIcons();
 await finishHtml();
+await writePrivacyPolicy();
 await buildServiceWorker();
 
 let total = 0;

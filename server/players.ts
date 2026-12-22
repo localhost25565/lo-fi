@@ -8,6 +8,9 @@ const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 /** How long a code to sign in on another device lasts. */
 export const LINK_CODE_SECONDS = 10 * 60;
 
+/** Days an account asked to be deleted from the web page waits before it's deleted. */
+export const DELETION_DAYS = 30;
+
 /** `n` random characters from the code alphabet. */
 export function randomCode(n: number): string {
   const bytes = crypto.getRandomValues(new Uint8Array(n));
@@ -136,6 +139,44 @@ export class Players {
     });
     if (!row) throw new HttpError("not-found", "code");
     return { token, account: toAccount(row) };
+  }
+
+  /**
+   * A request from the web page to delete an account, by its friend code and
+   * name (both must match). Nothing is said about whether they did, so the
+   * page can't be used to find accounts. Asking again doesn't restart the wait.
+   */
+  async requestDeletion(rawCode: string, rawName: string): Promise<void> {
+    const player = await this.byFriendCode(rawCode);
+    if (!player || player.name.toLowerCase() !== rawName.trim().toLowerCase()) return;
+    await this.#sql`INSERT INTO deletion_requests (player_id, requested_at)
+      VALUES (${player.id}, ${new Date(this.#now())}) ON CONFLICT (player_id) DO NOTHING`;
+  }
+
+  /** Someone signed in to the account: whoever asked to delete it, it's still played. */
+  async cancelDeletion(id: string): Promise<void> {
+    await this.#sql`DELETE FROM deletion_requests WHERE player_id = ${id}`;
+  }
+
+  /** Whether the account has a deletion request waiting (for tests and the admin). */
+  async deletionRequested(id: string): Promise<boolean> {
+    const [row] = await this.#sql`SELECT 1 FROM deletion_requests WHERE player_id = ${id}`;
+    return Boolean(row);
+  }
+
+  /**
+   * Deletes the accounts whose deletion request has waited DELETION_DAYS.
+   * Returns, per deleted account, the players to tell (see `delete`).
+   */
+  async purgeDeletions(): Promise<string[]> {
+    const before = new Date(this.#now() - DELETION_DAYS * 86_400_000);
+    const due = await this.#sql`SELECT player_id FROM deletion_requests
+      WHERE requested_at <= ${before}`;
+    const tell = new Set<string>();
+    for (const row of due as { player_id: string }[]) {
+      for (const id of await this.delete(row.player_id)) tell.add(id);
+    }
+    return [...tell];
   }
 
   /**

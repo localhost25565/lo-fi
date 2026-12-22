@@ -2174,3 +2174,9 @@ label.card {
   accent-color: var(--accent);
   touch-action: pan-x;
 }
+
+.text-link {
+  color: var(--accent);
+  text-decoration: underline;
+  padding: 8px 0;
+}

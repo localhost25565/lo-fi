@@ -8,12 +8,14 @@ import type {
   SaveUpload,
 } from "../shared/protocol.ts";
 import { PROTOCOL_VERSION } from "../shared/protocol.ts";
+import { deletionPage, privacyPage } from "../shared/pages.ts";
 import { adminPage, askForAdmin, isAdmin } from "./admin.ts";
 import type { Sql } from "./db.ts";
 import { Friends } from "./friends.ts";
 import { HttpError, json, readJson, str, uuid } from "./http.ts";
 import { LiveHub, type Socket } from "./live.ts";
 import { Players } from "./players.ts";
+import { type Limit, RateLimiter } from "./rateLimit.ts";
 import { Safety } from "./safety.ts";
 import { Saves } from "./saves.ts";
 import { Trades } from "./trades.ts";
@@ -26,6 +28,18 @@ export type AppOptions = {
   adminToken?: string | null;
   /** The time in milliseconds (tests pass their own). */
   now?: () => number;
+  /**
+   * Requests each client may make (by address): `requests` for everything,
+   * `accounts` also for signing up, linking a device and deletion requests.
+   * Null (tests): no limits.
+   */
+  limits?: { requests: Limit; accounts: Limit } | null;
+};
+
+/** Production request limits: plenty for the game, which calls every few seconds at most. */
+export const LIMITS: { requests: Limit; accounts: Limit } = {
+  requests: { perMinute: 120, burst: 60 },
+  accounts: { perMinute: 2, burst: 10 },
 };
 
 type Handler = (request: Request, me: Account, params: string[]) => Promise<unknown>;
@@ -45,12 +59,17 @@ export class App {
   #cors: string;
   #adminToken: string | null;
   #routes: { method: string; path: RegExp; handler: Handler }[] = [];
+  #requests: RateLimiter | null;
+  #accounts: RateLimiter | null;
 
   constructor(options: AppOptions) {
     const now = options.now ?? Date.now;
     this.#sql = options.sql;
     this.#cors = options.corsOrigin ?? "*";
     this.#adminToken = options.adminToken ?? null;
+    const limits = options.limits ?? null;
+    this.#requests = limits ? new RateLimiter(limits.requests, now) : null;
+    this.#accounts = limits ? new RateLimiter(limits.accounts, now) : null;
     this.players = new Players(options.sql, now);
     this.saves = new Saves(options.sql);
     this.friends = new Friends(options.sql, this.players, this.live);
@@ -68,7 +87,11 @@ export class App {
   }
 
   #addRoutes(): void {
-    this.#route("GET", "/account", async (_r, me) => ({ account: me }));
+    this.#route("GET", "/account", async (_r, me) => {
+      // The game asks for its account when it starts: the account is still played.
+      await this.players.cancelDeletion(me.id);
+      return { account: me };
+    });
     this.#route("PUT", "/account/name", async (r, me) => {
       const body = await readJson(r);
       return { account: await this.players.rename(me.id, str(body.name, "name", 64)) };
@@ -162,19 +185,57 @@ export class App {
     };
   }
 
-  async fetch(request: Request): Promise<Response> {
-    const response = await this.#handle(request);
+  /**
+   * Whether a client (its address) may make one more request now; counts it.
+   * Also used before a WebSocket upgrade.
+   */
+  allow(client: string): boolean {
+    return !this.#requests || this.#requests.take(client) === 0;
+  }
+
+  /** The same for account requests, which are limited much more. */
+  #allowAccount(client: string): boolean {
+    return !this.#accounts || this.#accounts.take(client) === 0;
+  }
+
+  /** Purges accounts whose web deletion request has waited long enough. Run hourly. */
+  async purgeDeletions(): Promise<void> {
+    const tell = await this.players.purgeDeletions();
+    this.live.send(tell, { type: "friends" });
+    this.live.send(tell, { type: "trades" });
+  }
+
+  /** `client`: the caller's address, for request limits only (never stored). */
+  async fetch(request: Request, client = "local"): Promise<Response> {
+    const response = await this.#handle(request, client);
     for (const [name, value] of Object.entries(this.#headers())) {
       if (!response.headers.has(name)) response.headers.set(name, value);
     }
     return response;
   }
 
-  async #handle(request: Request): Promise<Response> {
+  async #handle(request: Request, client: string): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
     try {
       if (request.method === "OPTIONS") return new Response(null, { status: 204 });
+      if (!this.allow(client)) return tooMany(path);
+      const accountRequest =
+        request.method === "POST" &&
+        (path === "/account" || path === "/account/link" || path === "/delete-account");
+      if (accountRequest && !this.#allowAccount(client)) return tooMany(path);
+      if (path === "/privacy" && request.method === "GET") return privacyPage("/delete-account");
+      if (path === "/delete-account") {
+        if (request.method === "GET") return deletionPage("form");
+        if (request.method === "POST") {
+          const form = await request.formData();
+          await this.players.requestDeletion(
+            str(form.get("code"), "code", 20),
+            str(form.get("name"), "name", 64),
+          );
+          return deletionPage("sent");
+        }
+      }
       if (path === "/health" && request.method === "GET") {
         // Answers for any host's health checks; also how the game knows it can go online.
         await this.#sql`SELECT 1`;
@@ -266,6 +327,7 @@ export class App {
       return;
     }
     socket.data.playerId = me.id;
+    await this.players.cancelDeletion(me.id);
     this.live.add(me.id, socket);
     socket.send(JSON.stringify({ type: "ready" }));
   }
@@ -273,4 +335,12 @@ export class App {
   close(socket: Socket): void {
     if (socket.data.playerId) this.live.remove(socket.data.playerId, socket);
   }
+}
+
+/** Too many requests from one client: the game backs off; the web page says so. */
+function tooMany(path: string): Response {
+  if (path === "/delete-account") return deletionPage("too-many");
+  const response = json({ error: "limit", detail: "too many requests" }, 429);
+  response.headers.set("retry-after", "60");
+  return response;
 }

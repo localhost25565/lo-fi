@@ -117,7 +117,8 @@ export class SettingsPanel implements Panel {
         ["right", TEXT.right],
       ] as const)}
       <p class="field-note">${TEXT.saved}</p>
-      <button type="button" class="danger" data-action="start-over">${TEXT.startOver}</button>`;
+      <button type="button" class="danger" data-action="start-over">${TEXT.startOver}</button>
+      <p class="field-note"><a class="text-link" href="./privacy.html" target="_blank" rel="noopener">${TEXT.privacy}</a></p>`;
   }
 
   click(target: HTMLElement): boolean {

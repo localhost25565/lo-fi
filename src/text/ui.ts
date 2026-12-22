@@ -148,6 +148,7 @@ export const TEXT = {
   stickSide: "Joystick when playing as a pet",
   left: "Left",
   right: "Right",
+  privacy: "Privacy policy",
   startOver: "Start over",
   startOverConfirm: "Start a new game? Your pets, coins and progress on this device will be lost.",
   graphicsApplied: "Graphics changed.",
