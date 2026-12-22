@@ -303,7 +303,7 @@ export class FriendsPanel implements Panel {
       )
       .join("");
     const coins = (name: string, max: number, label: string) =>
-      `<label class="card pick"><span class="card-icon">${icon("coins")}</span><span class="card-text"><strong>${T.coins}</strong>${label ? `<small>${label}</small>` : ""}</span>
+      `<label class="card pick"><span class="card-icon">${icon("banknote")}</span><span class="card-text"><strong>${T.coins}</strong>${label ? `<small>${label}</small>` : ""}</span>
         <input type="number" class="count" name="${name}" min="0" max="${max}" value="0" inputmode="numeric" aria-label="${T.coins}" /></label>`;
     const mine = this.#petPicks("give-pet", this.#myPets());
     const theirs = this.#petPicks("ask-pet", theirPets);

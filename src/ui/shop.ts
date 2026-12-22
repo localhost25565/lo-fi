@@ -37,7 +37,7 @@ export type ShopContext = {
 const KINDS: readonly Kind[] = ["dog", "cat", "bird", "fish"];
 
 function price(amount: number, disabled: boolean, label = ""): string {
-  return `<span class="price${disabled ? " off" : ""}">${icon("coins")}<span>${amount === 0 ? TEXT.free : amount}${label}</span></span>`;
+  return `<span class="price${disabled ? " off" : ""}">${icon("banknote")}<span>${amount === 0 ? TEXT.free : amount}${label}</span></span>`;
 }
 
 /**
@@ -67,7 +67,7 @@ export class ShopPanel implements Panel {
 
   render(): string {
     const close = `<button type="button" class="icon-button" data-action="close" aria-label="${TEXT.close}">${icon("x")}</button>`;
-    const coins = `<span class="wallet">${icon("coins")}<span>${this.#world.wallet.coins}</span></span>`;
+    const coins = `<span class="wallet">${icon("banknote")}<span>${this.#world.wallet.coins}</span></span>`;
     if (this.#buying) return this.#renderBuy(close, coins);
     const tabs = (Object.keys(TEXT.shopTabs) as Tab[])
       .map(

@@ -316,7 +316,7 @@ export class BuildMode {
           .map((surface) => {
             const have = world.ownsSurface(surface.id);
             const label = have ? "" : ` · ${surface.price}`;
-            return `<button type="button" class="surface-chip" data-build="surface" data-surface="${surface.id}" aria-pressed="${surface.id === current}">${escape(surface.name)}${label ? `<small>${icon("coins")}${surface.price}</small>` : ""}</button>`;
+            return `<button type="button" class="surface-chip" data-build="surface" data-surface="${surface.id}" aria-pressed="${surface.id === current}">${escape(surface.name)}${label ? `<small>${icon("banknote")}${surface.price}</small>` : ""}</button>`;
           })
           .join("");
         return `<div class="build-row"><span class="build-label">${SLOT_NAME[slot]}</span><div class="surface-chips">${chips}</div></div>`;

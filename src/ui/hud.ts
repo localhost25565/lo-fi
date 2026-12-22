@@ -139,7 +139,7 @@ export class Hud {
         <button class="place" type="button" data-action="home"></button>
         <div class="stats" role="group" aria-label="${TEXT.level} and ${TEXT.coins}">
           <span class="level">${icon("star")}<span class="level-number"></span><span class="level-bar" aria-hidden="true"><span class="level-fill"></span></span></span>
-          <span class="coins">${icon("coins")}<span class="coin-count"></span></span>
+          <span class="coins">${icon("banknote")}<span class="coin-count"></span></span>
         </div>
         <div class="clock" role="timer" aria-live="off"></div>
       </header>
