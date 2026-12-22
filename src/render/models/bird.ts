@@ -284,7 +284,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const mark = color(c.wingMark);
   const flight = backColor.clone().multiplyScalar(0.72);
   for (const side of [-1, 1]) {
-    const shoulder = at(0.28 * L).add(v(side * 0.78 * r, 0, 0));
+    const shoulder = at(0.28 * L).add(v(side * 0.68 * r, 0, 0));
     const wingBone = rig.bone(
       side < 0 ? "wingL" : "wingR",
       bodyBone,
@@ -297,7 +297,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     const tip = shoulder
       .clone()
       .addScaledVector(tipDirection, wl)
-      .add(v(-side * 0.25 * r, 0, 0));
+      .add(v(-side * 0.42 * r, 0, 0));
     const wing = new Sculpt(scale);
     // Coverts: the rounded front of the folded wing.
     const covert = shoulder.clone().lerp(tip, 0.62);

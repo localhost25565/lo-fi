@@ -281,6 +281,24 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   placeFin(look.dorsal, 1);
   placeFin(look.anal, -1);
 
+  // Pelvic fins: a slim pair hanging under the belly, angled out a little
+  // (long and trailing on a betta).
+  const pelvic = 0.32 * H * (1 + 1.2 * flow);
+  for (const side of [-1, 1]) {
+    const outline: [number, number][] = [
+      [0, 0],
+      [-0.35 * pelvic, -0.55 * pelvic],
+      [-0.75 * pelvic, -0.95 * pelvic],
+      [-0.6 * pelvic, -0.7 * pelvic],
+      [-0.32 * pelvic, -0.2 * pelvic],
+      [-0.25 * pelvic, 0],
+    ];
+    const geometry = fin(outline, [-0.12 * pelvic, -0.05 * pelvic], thickness, rings, finPaint);
+    geometry.rotateZ(side * 0.35);
+    geometry.translate(side * 0.18 * W, -0.38 * H, 0.12 * L);
+    rig.add(geometry, root, sheer);
+  }
+
   // Pectoral fins behind the gills.
   const pec = look.pectoral;
   for (const side of [-1, 1]) {

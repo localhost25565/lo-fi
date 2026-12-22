@@ -598,6 +598,8 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
   // A shaggy coat: on long-haired breeds, the body, chest, neck and tail are
   // pushed out in overlapping rows of clumps that hang downward (each row
   // thickest at its lower edge, like shingles), offset from row to row.
+  /** How far out each vertex sits in its clump of fur (0 at the roots, 1 at the tips), for shading. */
+  const clumps = new Float32Array(geometry.getAttribute("position").count).fill(1);
   if (fluff > 0.015) {
     const shag = new Float64Array(REGIONS);
     const row = 0.045 * scale;
@@ -621,16 +623,29 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
       );
       let total = 0;
       for (const w of shag) total += w;
-      const furry =
-        ((shag[BODY] as number) + (shag[CHEST] as number) + (shag[TAIL] as number)) / (total || 1);
+      const body = (shag[BODY] as number) / (total || 1);
+      const chestShare = (shag[CHEST] as number) / (total || 1);
+      const tailShare = (shag[TAIL] as number) / (total || 1);
+      const furry = body + chestShare + tailShare;
       if (furry < 0.05) continue;
+      // Longer, bigger clumps on the chest ruff and the tail; shorter along the
+      // top of the back, longer again down the flanks.
+      const ny = nor.getY(i);
+      const length =
+        (body * (1.15 - 0.45 * smoothstep(0.4, 0.9, ny)) + chestShare * 1.5 + tailShare * 1.3) /
+        furry;
+      const size = row * (1 + (0.35 * (chestShare + tailShare)) / furry);
       // Rows run round the body; neighbouring columns are offset by half a row.
-      const column = Math.floor((z + 0.5 * Math.abs(x)) / (1.3 * row));
-      const phase = (-y / row + 0.5 * (column & 1) + 0.15 * Math.sin(z * 90)) % 1;
-      const clump = (phase + 1) % 1;
+      const column = Math.floor((z + 0.5 * Math.abs(x)) / (1.3 * size));
+      const shifted = -y / size + 0.5 * (column & 1) + 0.15 * Math.sin(z * 90);
+      const clump = ((shifted % 1) + 1) % 1;
+      // Each clump a little different: a steady hash of its row and column.
+      const cellHash = Math.sin(column * 12.9898 + Math.floor(shifted) * 78.233) * 43758.5453;
+      const vary = 0.6 + 0.6 * (cellHash - Math.floor(cellHash));
       // Not underneath the belly, so the dog still stands clean.
-      const facing = Math.max(0, 0.4 + nor.getY(i));
-      const push = amount * furry * Math.min(1, facing) * clump ** 1.5;
+      const facing = Math.max(0, 0.4 + ny);
+      const push = amount * furry * length * vary * Math.min(1, facing) * clump ** 1.5;
+      clumps[i] = 1 - furry * Math.min(1, facing) * (1 - clump);
       pos.setXYZ(i, x + nor.getX(i) * push, y + nor.getY(i) * push, z + nor.getZ(i) * push);
     }
     geometry.computeVertexNormals();
@@ -704,7 +719,9 @@ export function buildSculptedQuadruped(look: QuadrupedLook, detail: Detail): Rig
     );
     // Contact darkening near the ground, and a little in creases.
     const ground = 1 - 0.25 * (1 - smoothstep(0, 0.12 * E, y));
-    mixed.multiplyScalar((1 - 0.32 * ao) * ground);
+    // Fur clumps: a little deeper toward the roots, brighter at the tips.
+    const tips = 0.85 + 0.15 * (clumps[i] as number);
+    mixed.multiplyScalar((1 - 0.32 * ao) * ground * tips);
     colors[i * 3] = mixed.r;
     colors[i * 3 + 1] = mixed.g;
     colors[i * 3 + 2] = mixed.b;
