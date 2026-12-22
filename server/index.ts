@@ -9,6 +9,7 @@ import { App, LIMITS } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { connect, migrate } from "./db.ts";
 import type { SocketData } from "./live.ts";
+import { forwardedClient } from "./rateLimit.ts";
 
 const config = readConfig();
 const sql = connect(config.databaseUrl);
@@ -24,11 +25,10 @@ const app = new App({
 
 /** The caller's address, for request limits only: from the host's proxy if it has one. */
 function clientOf(request: Request, server: Bun.Server<SocketData>): string {
-  if (config.trustProxy) {
-    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    if (forwarded) return forwarded;
-  }
-  return server.requestIP(request)?.address ?? "unknown";
+  const direct = server.requestIP(request)?.address ?? "unknown";
+  return config.trustProxy
+    ? forwardedClient(request.headers.get("x-forwarded-for"), direct)
+    : direct;
 }
 
 // Accounts asked to be deleted from the web page: delete those whose wait is over.

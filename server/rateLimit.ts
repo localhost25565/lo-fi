@@ -53,3 +53,13 @@ export class RateLimiter {
     }
   }
 }
+
+/**
+ * The client's address behind the host's proxy: the last X-Forwarded-For entry,
+ * the one the proxy added. Earlier entries come from the client and can be
+ * anything, so a limit keyed on them could be dodged with a new one each time.
+ */
+export function forwardedClient(header: string | null, direct: string): string {
+  const last = header?.split(",").at(-1)?.trim();
+  return last || direct;
+}
