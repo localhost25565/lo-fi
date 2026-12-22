@@ -23,6 +23,8 @@ export const palette = {
   rock: 0xb8b2ab,
   rockDeep: 0x8f8a86,
   moss: 0x8cc28a,
+  /** Bright berries dotted on bushes. */
+  berry: 0xe0606e,
   sand: 0xeedcb5,
   water: 0x8fd0e0,
 

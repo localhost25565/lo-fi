@@ -1,5 +1,6 @@
 import {
   type BufferGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   IcosahedronGeometry,
@@ -59,14 +60,31 @@ export function rock(size: number, detail: Detail, random: Random): BufferGeomet
     contactShade: 0.3,
     contactHeight: size * 0.4,
   });
-  return varyFaces(geometry, 0.05, () => random.next());
+  varyFaces(geometry, 0.05, () => random.next());
+  // Moss: a soft bright cap on the faces that look up.
+  const normal = geometry.getAttribute("normal");
+  const color = geometry.getAttribute("color");
+  const moss = new Color(palette.moss);
+  const tint = new Color();
+  for (let i = 0; i < position.count; i += 3) {
+    const up = (normal.getY(i) + normal.getY(i + 1) + normal.getY(i + 2)) / 3;
+    if (up < 0.72) continue;
+    for (let k = i; k < i + 3; k++) {
+      tint.fromBufferAttribute(color, k).lerp(moss, 0.85);
+      color.setXYZ(k, tint.r, tint.g, tint.b);
+    }
+  }
+  return geometry;
 }
 
-/** A pine tree as stacked chunky tiers on a short trunk. Sits on y = 0. */
+/**
+ * A pine tree as stacked tiers on a short trunk. Each tier droops at its rim
+ * into soft points, like a stylized branch skirt. Sits on y = 0.
+ */
 export function pineTree(height: number, detail: Detail, random: Random): BufferGeometry {
-  const sides = 6 + detail;
+  const sides = 7 + detail * 2;
   const trunkHeight = height * 0.18;
-  const trunk = new CylinderGeometry(height * 0.05, height * 0.07, trunkHeight, sides, 1);
+  const trunk = new CylinderGeometry(height * 0.05, height * 0.07, trunkHeight, 6 + detail, 1);
   trunk.translate(0, trunkHeight / 2, 0);
   const parts: BufferGeometry[] = [
     paintGradient(trunk.toNonIndexed(), {
@@ -75,18 +93,41 @@ export function pineTree(height: number, detail: Detail, random: Random): Buffer
       contactShade: 0.3,
     }),
   ];
-  const tiers = 3;
-  let base = trunkHeight * 0.8;
+  const tiers = 4;
+  let base = trunkHeight * 0.7;
+  const corner = new Vector3();
   for (let tier = 0; tier < tiers; tier++) {
     const t = tier / tiers;
-    const radius = height * (0.32 - t * 0.09);
-    const tierHeight = height * (0.38 - t * 0.06);
-    const cone = new ConeGeometry(radius, tierHeight, sides, 1).toNonIndexed();
-    cone.rotateY(random.range(0, Math.PI));
+    const radius = height * (0.33 - t * 0.075);
+    const tierHeight = height * (0.32 - t * 0.04);
+    // A cone with a drooping rim: an extra ring just above the rim, and the rim
+    // pulled down between the points so each tier reads as a soft skirt.
+    const cone = new ConeGeometry(radius, tierHeight, sides, 2).toNonIndexed();
+    const position = cone.getAttribute("position");
+    const twist = random.range(0, Math.PI);
+    for (let i = 0; i < position.count; i++) {
+      corner.fromBufferAttribute(position, i);
+      const rim = corner.y < -tierHeight / 2 + 1e-4;
+      if (rim) {
+        const angle = Math.atan2(corner.z, corner.x) + twist;
+        const point = 0.5 + 0.5 * Math.cos(angle * sides);
+        corner.y -= tierHeight * (0.12 + 0.1 * (1 - point));
+        corner
+          .multiplyScalar(1)
+          .setX(corner.x * (0.92 + 0.12 * point))
+          .setZ(corner.z * (0.92 + 0.12 * point));
+      } else if (Math.abs(corner.y) < 1e-4) {
+        // The middle ring bulges out a little: a fuller, rounder tier.
+        corner.x *= 1.12;
+        corner.z *= 1.12;
+      }
+      position.setXYZ(i, corner.x, corner.y, corner.z);
+    }
+    cone.rotateY(twist);
     cone.translate(0, base + tierHeight / 2, 0);
     paintGradient(cone, { bottom: palette.leafDeep, top: palette.leaf });
-    parts.push(varyFaces(cone, 0.04, () => random.next()));
-    base += tierHeight * 0.55;
+    parts.push(varyFaces(cone, 0.035, () => random.next()));
+    base += tierHeight * 0.52;
   }
   const merged = mergeGeometries(parts);
   if (!merged) throw new Error("pineTree: could not merge tiers");
@@ -94,16 +135,44 @@ export function pineTree(height: number, detail: Detail, random: Random): Buffer
   return merged;
 }
 
-/** A bush as a simple rounded blob, slightly squashed. Sits on y = 0. */
+/**
+ * A bush as a cluster of soft rounded blobs, with a few berries on higher
+ * settings. Sits on y = 0.
+ */
 export function bush(size: number, detail: Detail, random: Random): BufferGeometry {
-  const geometry = new IcosahedronGeometry(size, 1 + detail);
-  geometry.scale(1, 0.75, 1);
-  geometry.translate(0, size * 0.6, 0);
-  paintGradient(geometry, {
+  const parts: BufferGeometry[] = [];
+  const lumps = 3 + (detail > 0 ? 1 : 0);
+  for (let i = 0; i < lumps; i++) {
+    const angle = (i / lumps) * Math.PI * 2 + random.range(0, 1);
+    const r = size * (i === 0 ? 0.85 : random.range(0.55, 0.7));
+    const lump = new IcosahedronGeometry(r, detail > 1 ? 2 : 1);
+    lump.scale(1, 0.82, 1);
+    const out = i === 0 ? 0 : size * 0.45;
+    lump.translate(Math.cos(angle) * out, r * 0.72, Math.sin(angle) * out);
+    parts.push(lump);
+  }
+  const blob = mergeGeometries(parts);
+  if (!blob) throw new Error("bush: could not merge lumps");
+  paintGradient(blob, {
     bottom: palette.leafDeep,
     top: palette.grass,
     contactShade: 0.25,
     contactHeight: size * 0.5,
   });
-  return varyFaces(geometry, 0.03, () => random.next());
+  varyFaces(blob, 0.03, () => random.next());
+  if (detail === 0) return blob;
+  // Berries: small bright beads dotted on the upper side.
+  const berries: BufferGeometry[] = [blob];
+  const count = 4 + detail * 2;
+  for (let i = 0; i < count; i++) {
+    const angle = random.range(0, Math.PI * 2);
+    const up = random.range(0.25, 0.85);
+    const berry = new IcosahedronGeometry(size * 0.07, 0);
+    const reach = size * 0.95 * Math.sqrt(1 - up * up);
+    berry.translate(Math.cos(angle) * reach, size * (0.55 + 0.55 * up), Math.sin(angle) * reach);
+    berries.push(paintGradient(berry, { bottom: palette.berry, top: palette.berry }));
+  }
+  const merged = mergeGeometries(berries);
+  if (!merged) throw new Error("bush: could not merge berries");
+  return merged;
 }

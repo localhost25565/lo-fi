@@ -1,9 +1,12 @@
 import {
   type BufferGeometry,
+  Color,
   ConeGeometry,
   CylinderGeometry,
   IcosahedronGeometry,
+  LatheGeometry,
   TorusGeometry,
+  Vector2,
   Vector3,
 } from "three";
 import type { ItemData } from "../../sim/build/item.ts";
@@ -47,6 +50,40 @@ function solid(color: number): { bottom: number; top: number } {
   return { bottom: color, top: color };
 }
 
+/** A puffy rounded bolster running round the edge of a bed, `width` by `depth`. */
+function bolster(
+  width: number,
+  depth: number,
+  thickness: number,
+  detail: Detail,
+  color: number,
+): BufferGeometry {
+  const ring = new TorusGeometry(
+    0.5,
+    thickness / Math.min(width, depth),
+    6 + detail * 2,
+    16 + detail * 8,
+  );
+  ring.deleteAttribute("uv");
+  ring.rotateX(Math.PI / 2);
+  ring.scale(width - thickness, 1, depth - thickness);
+  // Scaling the ring flattened the tube's height: give it back.
+  const position = ring.getAttribute("position");
+  for (let i = 0; i < position.count; i++)
+    position.setY(i, position.getY(i) * Math.min(width, depth) * 1.1);
+  ring.computeVertexNormals();
+  ring.translate(0, thickness * 1.1, 0);
+  return paintGradient(ring, {
+    bottom: color,
+    top: new Color(color).lerp(new Color(0xffffff), 0.2).getHex(),
+    contactShade: 0.2,
+  });
+}
+
+/**
+ * A chunky pet bowl: a flared body with a thick rolled rim (like a soft
+ * vinyl toy), a little lighter on the rim, and its food or water inside.
+ */
 function bowl(
   radius: number,
   height: number,
@@ -54,16 +91,38 @@ function bowl(
   inside: number,
   detail: Detail,
 ): BufferGeometry[] {
-  const sides = 10 + detail * 4;
-  const rim = cylinder(radius, radius * 0.85, height, sides, { bottom: outside, top: outside });
+  const sides = 14 + detail * 6;
+  const lip = height * 0.22;
+  // Profile from the base's center out and up to the rim, then rolled over and down inside.
+  const profile: Vector2[] = [];
+  profile.push(new Vector2(0.001, 0));
+  profile.push(new Vector2(radius * 0.78, 0));
+  profile.push(new Vector2(radius * 0.84, height * 0.08));
+  profile.push(new Vector2(radius - lip, height - lip));
+  const roll = 4 + detail * 2;
+  for (let k = 0; k <= roll; k++) {
+    const a = Math.PI * (1 - k / roll);
+    profile.push(new Vector2(radius - lip + Math.cos(a) * -lip, height - lip + Math.sin(a) * lip));
+  }
+  profile.push(new Vector2(radius - 2 * lip, height * 0.55));
+  profile.push(new Vector2(0.001, height * 0.5));
+  const body = new LatheGeometry(profile, sides);
+  body.deleteAttribute("uv");
+  const rimColor = new Color(outside).lerp(new Color(0xffffff), 0.25);
+  const base = new Color(outside);
+  paintVertices(body, (p, out) => {
+    out.copy(base).lerp(rimColor, Math.max(0, (p.y - (height - 2 * lip)) / (2 * lip)));
+    // A soft contact shadow where it meets the floor.
+    out.multiplyScalar(1 - 0.2 * Math.max(0, 1 - p.y / (height * 0.3)));
+  });
   const fill = cylinder(
-    radius * 0.82,
-    radius * 0.82,
-    height * 0.25,
+    radius - 2 * lip,
+    radius - 2 * lip,
+    height * 0.12,
     sides,
     solid(inside),
-  ).translate(0, height * 0.72, 0);
-  return [rim, fill];
+  ).translate(0, height * 0.56, 0);
+  return [body, fill];
 }
 
 /** Aquatic plant: a clump of tall leaves; on land, a potted plant. */
@@ -167,8 +226,13 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
       const cat = data.id === "catBall";
       swinging(
         paintVertices(ball, (p, out) => {
-          // Two-tone halves, so rolling shows.
-          out.setHex(p.x > 0 ? (cat ? palette.lilac : palette.coral) : palette.butter);
+          // Clean color panels (like a toy ball), so rolling shows.
+          const panel = Math.floor(((Math.atan2(p.z, p.x) / Math.PI + 1) * 3) / 2) % 3;
+          const band = Math.abs(p.y) < radius * 0.18;
+          const colors = cat
+            ? [palette.lilac, palette.rose, palette.cream]
+            : [palette.coral, palette.butter, palette.sky];
+          out.setHex(band ? palette.cream : (colors[panel] as number));
         }),
       );
       break;
@@ -206,7 +270,18 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
     }
     case "sofa":
       smooth(
-        roundedBox(size.w, 0.4, size.d, 0.08, detail, { bottom: palette.fabric, top: palette.sky }),
+        roundedBox(size.w, 0.28, size.d, 0.08, detail, {
+          bottom: palette.fabric,
+          top: palette.fabric,
+        }),
+        roundedBox((size.w - 0.4) / 2 - 0.01, 0.16, size.d - 0.24, 0.075, detail, {
+          bottom: palette.fabric,
+          top: palette.sky,
+        }).translate(-(size.w - 0.4) / 4, 0.25, 0.1),
+        roundedBox((size.w - 0.4) / 2 - 0.01, 0.16, size.d - 0.24, 0.075, detail, {
+          bottom: palette.fabric,
+          top: palette.sky,
+        }).translate((size.w - 0.4) / 4, 0.25, 0.1),
         roundedBox(size.w, 0.45, 0.22, 0.08, detail, solid(palette.fabric)).translate(
           0,
           0.35,
@@ -225,12 +300,19 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
       );
       break;
     case "chewRope": {
-      const rope = new CylinderGeometry(0.025, 0.025, size.w - 0.08, 6 + detail * 2);
+      // A twisted rope with spiral stripes, and chunky knots at the ends.
+      const length = size.w - 0.08;
+      const rope = new CylinderGeometry(0.026, 0.026, length, 8 + detail * 2, 6 + detail * 4);
+      paintVertices(rope, (p, out) => {
+        const twist = Math.atan2(p.z, p.x) * 2 + (p.y / length) * 40;
+        out.setHex(Math.sin(twist) > 0 ? palette.sky : palette.cream);
+      });
       rope.rotateZ(Math.PI / 2);
       rope.translate(0, 0.03, 0);
-      smooth(paintGradient(rope, { bottom: palette.sky, top: palette.cream }));
+      smooth(rope);
       for (const side of [-1, 1]) {
-        const knot = new IcosahedronGeometry(0.045, detail);
+        const knot = new IcosahedronGeometry(0.05, 1 + detail);
+        knot.scale(0.85, 1, 1);
         knot.translate((side * (size.w - 0.08)) / 2, 0.045, 0);
         smooth(paintSolid(knot, palette.coral));
       }
@@ -299,8 +381,9 @@ export function buildItem(data: ItemData, context: DecorContext): ItemParts {
     }
     case "catBed":
       smooth(
-        roundedBox(0.75, 0.2, 0.6, 0.09, detail, { bottom: palette.fabric, top: palette.sky }),
-        roundedBox(0.58, 0.08, 0.44, 0.04, detail, solid(palette.cream)).translate(0, 0.14, 0),
+        roundedBox(0.6, 0.1, 0.46, 0.05, detail, { bottom: palette.fabric, top: palette.sky }),
+        bolster(0.75, 0.6, 0.09, detail, palette.sky),
+        roundedBox(0.52, 0.09, 0.38, 0.045, detail, solid(palette.cream)).translate(0, 0.06, 0),
       );
       break;
     case "catTree":
