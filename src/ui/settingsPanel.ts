@@ -2,6 +2,7 @@ import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
 import type { QualityLevel } from "../render/quality.ts";
 import { cue } from "../audio/cue.ts";
 import type { Settings, TextSize } from "../save/settings.ts";
+import { ask } from "./ask.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
 import { isTouch } from "./touch.ts";
@@ -155,7 +156,9 @@ export class SettingsPanel implements Panel {
         this.#ctx.onlineAccount();
         return true;
       case "start-over":
-        if (confirm(TEXT.startOverConfirm)) this.#ctx.startOver();
+        void ask(TEXT.startOverConfirm).then((yes) => {
+          if (yes) this.#ctx.startOver();
+        });
         return true;
     }
     return false;

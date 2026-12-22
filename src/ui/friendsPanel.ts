@@ -13,6 +13,7 @@ import type { Online, OnlineResult } from "../net/online.ts";
 import { type TradePick, TRADE_LIMITS, isTradeableItem, petProblem } from "../sim/trade.ts";
 import type { AnimalJSON } from "../sim/entities/animal.ts";
 import type { World } from "../sim/world.ts";
+import { ask } from "./ask.ts";
 import { icon } from "./icons.ts";
 import { type Panel, escape } from "./panel.ts";
 import { FAIL_TEXT, KIND_ICON, NET_TEXT, ONLINE_TEXT as T, TEXT } from "../text/ui.ts";
@@ -409,20 +410,22 @@ export class FriendsPanel implements Panel {
         this.#run(online.declineFriend(id));
         return true;
       case "remove-friend":
-        if (confirm(T.removeConfirm(name(id)))) {
+        void ask(T.removeConfirm(name(id))).then((yes) => {
+          if (!yes) return;
           this.#run(online.removeFriend(id), () => {
             this.#view = { name: "home" };
           });
-        }
+        });
         return true;
       case "block": {
         const who = name(id);
-        if (confirm(T.blockConfirm(who))) {
+        void ask(T.blockConfirm(who)).then((yes) => {
+          if (!yes) return;
           this.#run(online.block(id), () => {
             this.#view = { name: "home" };
             this.#ctx.toast(T.blocked(who));
           });
-        }
+        });
         return true;
       }
       case "unblock":
@@ -495,12 +498,13 @@ export class FriendsPanel implements Panel {
         });
         return true;
       case "delete-account":
-        if (confirm(T.deleteConfirm)) {
+        void ask(T.deleteConfirm).then((yes) => {
+          if (!yes) return;
           this.#run(online.deleteAccount(), () => {
             this.#view = { name: "home" };
             this.#ctx.toast(T.deleted);
           });
-        }
+        });
         return true;
     }
     return false;
@@ -525,7 +529,10 @@ export class FriendsPanel implements Panel {
         if (input) input.value = "";
       });
     } else if (form.dataset.form === "use-code") {
-      if (code && confirm(T.useCodeConfirm)) this.#run(online.useCode(code));
+      if (!code) return;
+      void ask(T.useCodeConfirm).then((yes) => {
+        if (yes) this.#run(online.useCode(code));
+      });
     } else if (form.dataset.form === "offer" && this.#view.name === "offer") {
       const view = this.#view;
       const count = (key: string) => Math.max(0, Math.floor(Number(data.get(key) ?? 0) || 0));

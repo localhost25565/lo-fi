@@ -151,7 +151,12 @@ export const TEXT = {
   right: "Right",
   privacy: "Privacy policy",
   startOver: "Start over",
-  startOverConfirm: "Start a new game? Your pets, coins and progress on this device will be lost.",
+  startOverConfirm: {
+    title: "Start a new game?",
+    text: "Your pets, coins and progress on this device will be lost.",
+    confirm: "Start over",
+    danger: true,
+  },
   graphicsApplied: "Graphics changed.",
   graphicsRestart: "Graphics changed. Smoother edges come or go the next time the game opens.",
   saved: "Saved on this device.",
@@ -542,8 +547,12 @@ export const ONLINE_TEXT = {
   goOnline: "Go online",
   haveCode: "Have a code from another device?",
   useCode: "Use code",
-  useCodeConfirm:
-    "Use the game from your other device here? The game on this device will be replaced by it.",
+  useCodeConfirm: {
+    title: "Use your other game here?",
+    text: "The game on this device will be replaced by the one from your other device.",
+    confirm: "Replace",
+    danger: true,
+  },
   linked: "This device now plays your online game.",
   yourCode: "Your friend code",
   yourCodeNote: "Share it only with people you know. They add you with it.",
@@ -578,10 +587,19 @@ export const ONLINE_TEXT = {
   visit: "Visit their home",
   makeOffer: "Make an offer",
   remove: "Remove friend",
-  removeConfirm: (name: string) => `Remove ${name} from your friends?`,
+  removeConfirm: (name: string) => ({
+    title: `Remove ${name}?`,
+    text: "You won't be friends anymore. You can add each other again later.",
+    confirm: "Remove",
+    danger: true,
+  }),
   block: "Block",
-  blockConfirm: (name: string) =>
-    `Block ${name}? They won't be able to add you or send you anything, and pending trades are called off.`,
+  blockConfirm: (name: string) => ({
+    title: `Block ${name}?`,
+    text: "They won't be able to add you or send you anything, and pending trades are called off.",
+    confirm: "Block",
+    danger: true,
+  }),
   blocked: (name: string) => `${name} is blocked.`,
   unblock: "Unblock",
   report: "Report",
@@ -617,8 +635,12 @@ export const ONLINE_TEXT = {
   deleteAccount: "Delete online account",
   deleteNote:
     "Deletes everything the server holds for you: your name, friends, trades and online copy of your game. The game on this device stays.",
-  deleteConfirm:
-    "Delete your online account? Friends, trades and the online copy of your game are deleted for good. The game on this device stays.",
+  deleteConfirm: {
+    title: "Delete your online account?",
+    text: "Friends, trades and the online copy of your game are deleted for good. The game on this device stays.",
+    confirm: "Delete",
+    danger: true,
+  },
   deleted: "Your online account is deleted.",
   cantReach: "Can't reach the game's server right now. Your game keeps working.",
   newerGame: "Your game was updated from your other device.",

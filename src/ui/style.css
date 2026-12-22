@@ -1865,6 +1865,88 @@ body.launching .tour {
   color: #fff;
 }
 
+/* ---------- Questions: the game's own dialog ---------- */
+
+.ask {
+  box-sizing: border-box;
+  width: min(100% - 48px, 340px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--material-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 16px 56px rgb(0 0 0 / 0.26);
+  color: var(--label);
+  text-align: center;
+  animation: ask-in 0.35s var(--spring);
+}
+
+.ask::backdrop {
+  background: rgb(20 24 34 / 0.38);
+  animation: ask-dim 0.2s ease-out;
+}
+
+.ask-body {
+  padding: 24px 20px 20px;
+}
+
+.ask h2 {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.ask p {
+  margin: 0 0 20px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+
+.ask-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ask-actions button {
+  min-height: 50px;
+  padding: 0 10px;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.07);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  transition: transform 0.25s var(--spring);
+}
+
+.ask-actions button:active {
+  transform: scale(0.96);
+}
+
+.ask-actions .ask-confirm {
+  background: var(--accent);
+  color: #fff;
+}
+
+.ask-actions .ask-confirm.is-danger {
+  background: var(--urgent);
+}
+
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes ask-dim {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- Playing as a pet ---------- */
 
 .hud[data-controlling="true"] .bottom-bar,
