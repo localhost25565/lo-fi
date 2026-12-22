@@ -89,6 +89,8 @@ export const palette = {
   /** Every animal's eyes: plain glossy black (the highlight comes from the light). */
   eyeBlack: 0x141112,
   nose: 0x2f2a2a,
+  mouth: 0x4a2a2b,
+  tongue: 0xec8f95,
   noseRose: 0xd99a98,
   innerEar: 0xf0b8ae,
   irisBrown: 0x5e3f28,

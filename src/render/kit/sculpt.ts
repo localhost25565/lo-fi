@@ -12,9 +12,11 @@ import { BufferAttribute, BufferGeometry, Euler, Matrix4, Vector3 } from "three"
 
 /** One soft shape: its distance function's numbers, how softly it blends in, and its bones and region. */
 type Primitive = {
-  /** 0: tapered capsule, 1: ellipsoid. */
-  kind: 0 | 1;
-  /** Capsule: ends and radii. Ellipsoid: center, radii, inverse rotation. */
+  /** 0: tapered capsule, 1: ellipsoid, 2: rounded box. */
+  kind: 0 | 1 | 2;
+  /** Cuts away instead of adding (a mouth opening). */
+  carve: boolean;
+  /** Capsule: ends and radii. Ellipsoid: center, radii, inverse rotation. Box: center, half sizes, rounding (`ra`), inverse rotation. */
   a: Vector3;
   b: Vector3;
   ra: number;
@@ -71,8 +73,20 @@ function ellipsoid(p: Primitive, x: number, y: number, z: number): number {
   return (k0 * (k0 - 1)) / k1;
 }
 
+function roundBox(p: Primitive, x: number, y: number, z: number): number {
+  q.set(x - p.a.x, y - p.a.y, z - p.a.z);
+  if (p.inverse) q.applyMatrix4(p.inverse);
+  const r = p.radii;
+  const qx = Math.abs(q.x) - r.x + p.ra;
+  const qy = Math.abs(q.y) - r.y + p.ra;
+  const qz = Math.abs(q.z) - r.z + p.ra;
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0));
+  return outside + Math.min(Math.max(qx, qy, qz), 0) - p.ra;
+}
+
 function distanceTo(p: Primitive, x: number, y: number, z: number): number {
-  return p.kind === 0 ? roundCone(p, x, y, z) : ellipsoid(p, x, y, z);
+  if (p.kind === 0) return roundCone(p, x, y, z);
+  return p.kind === 1 ? ellipsoid(p, x, y, z) : roundBox(p, x, y, z);
 }
 
 /** Smooth minimum: the union of two shapes with a soft fillet `k` wide. */
@@ -82,7 +96,22 @@ function smin(a: number, b: number, k: number): number {
   return Math.min(a, b) - h * h * k * 0.25;
 }
 
-export type ShapeOptions = { blend?: number; bone: number; bone2?: number; region: number };
+export type ShapeOptions = {
+  blend?: number;
+  bone: number;
+  bone2?: number;
+  region: number;
+  /** Cut this shape away from what's there instead of adding it. */
+  carve?: boolean;
+};
+
+type Turned = ShapeOptions & { rotation?: [number, number, number] };
+
+function inverseOf(rotation: [number, number, number] | undefined): Matrix4 | null {
+  return rotation
+    ? new Matrix4().makeRotationFromEuler(new Euler(rotation[0], rotation[1], rotation[2])).invert()
+    : null;
+}
 
 export class Sculpt {
   readonly #shapes: Primitive[] = [];
@@ -90,8 +119,9 @@ export class Sculpt {
   /** A capsule from `a` (radius `ra`) to `b` (radius `rb`): legs, necks, tails, muzzles. */
   capsule(a: Vector3, ra: number, b: Vector3, rb: number, options: ShapeOptions): this {
     const center = a.clone().add(b).multiplyScalar(0.5);
-    this.#shapes.push({
+    this.#add({
       kind: 0,
+      carve: options.carve ?? false,
       a: a.clone(),
       b: b.clone(),
       ra,
@@ -109,17 +139,11 @@ export class Sculpt {
   }
 
   /** An ellipsoid at `center` with `radii`, turned by `rotation` (x, y, z radians): bodies, skulls, ears. */
-  ellipsoid(
-    center: Vector3,
-    radii: Vector3,
-    options: ShapeOptions & { rotation?: [number, number, number] },
-  ): this {
-    const r = options.rotation;
-    const inverse = r
-      ? new Matrix4().makeRotationFromEuler(new Euler(r[0], r[1], r[2])).invert()
-      : null;
-    this.#shapes.push({
+  ellipsoid(center: Vector3, radii: Vector3, options: Turned): this {
+    const inverse = inverseOf(options.rotation);
+    this.#add({
       kind: 1,
+      carve: options.carve ?? false,
       a: center.clone(),
       b: center.clone(),
       ra: 0,
@@ -136,6 +160,38 @@ export class Sculpt {
     return this;
   }
 
+  /**
+   * A box with rounded edges (`rounding` meters) at `center`, `half` its size
+   * each way, turned by `rotation`: flat planes for muzzles, skulls, paws.
+   */
+  box(center: Vector3, half: Vector3, rounding: number, options: Turned): this {
+    this.#add({
+      kind: 2,
+      carve: options.carve ?? false,
+      a: center.clone(),
+      b: center.clone(),
+      ra: Math.min(rounding, half.x, half.y, half.z),
+      rb: 0,
+      radii: half.clone(),
+      inverse: inverseOf(options.rotation),
+      blend: options.blend ?? 0.02,
+      bone: options.bone,
+      bone2: options.bone,
+      region: options.region,
+      center: center.clone(),
+      reach: half.length(),
+    });
+    return this;
+  }
+
+  #add(shape: Primitive): void {
+    (shape.carve ? this.#carves : this.#shapes).push(shape);
+    this.#all.push(shape);
+  }
+
+  readonly #carves: Primitive[] = [];
+  readonly #all: Primitive[] = [];
+
   /** Distance from a point to the blended surface (negative inside). */
   distance(x: number, y: number, z: number): number {
     let d = Infinity;
@@ -144,6 +200,11 @@ export class Sculpt {
       const lower = Math.hypot(x - c.x, y - c.y, z - c.z) - shape.reach;
       if (lower > d + shape.blend) continue;
       d = smin(d, distanceTo(shape, x, y, z), shape.blend);
+    }
+    for (const shape of this.#carves) {
+      const c = shape.center;
+      if (Math.hypot(x - c.x, y - c.y, z - c.z) - shape.reach > Math.abs(d) + shape.blend) continue;
+      d = -smin(-d, distanceTo(shape, x, y, z), shape.blend);
     }
     return d;
   }
@@ -163,13 +224,16 @@ export class Sculpt {
   ): void {
     let best = Infinity;
     const distances = this.#scratch;
-    for (let i = 0; i < this.#shapes.length; i++) {
-      const d = distanceTo(this.#shapes[i] as Primitive, x, y, z);
-      distances[i] = d;
-      best = Math.min(best, d);
+    const shapes = this.#all;
+    for (let i = 0; i < shapes.length; i++) {
+      const shape = shapes[i] as Primitive;
+      const d = distanceTo(shape, x, y, z);
+      // A carved surface is where the point is on the carving shape's skin.
+      distances[i] = shape.carve ? Math.abs(d) : d;
+      best = Math.min(best, distances[i] as number);
     }
-    for (let i = 0; i < this.#shapes.length; i++) {
-      const shape = this.#shapes[i] as Primitive;
+    for (let i = 0; i < shapes.length; i++) {
+      const shape = shapes[i] as Primitive;
       const w = Math.exp(-((distances[i] as number) - best) / soft);
       if (w < 0.01) continue;
       region(shape.region, w);
@@ -216,9 +280,10 @@ export class Sculpt {
    * Meshes the surface on a grid of `cell` meters (surface nets): smaller
    * cells, more triangles. Vertices are pulled onto the true surface and get
    * smooth normals from it, so light rolls softly while the outline shows
-   * gentle facets.
+   * gentle facets. `facets` (0 to 1) mixes in the triangles' own normals for
+   * firmer, faceted forms.
    */
-  mesh(cell: number): BufferGeometry {
+  mesh(cell: number, facets = 0): BufferGeometry {
     const min = new Vector3(Infinity, Infinity, Infinity);
     const max = new Vector3(-Infinity, -Infinity, -Infinity);
     for (const s of this.#shapes) {
@@ -385,6 +450,19 @@ export class Sculpt {
     geometry.setAttribute("position", new BufferAttribute(out, 3));
     geometry.setAttribute("normal", new BufferAttribute(normals, 3));
     geometry.setIndex(indices);
+    if (facets > 0) {
+      // Mix in the triangles' own normals: firmer, gently faceted forms like a hand-made low-poly model.
+      const smooth = normals.slice();
+      geometry.computeVertexNormals();
+      const faceted = geometry.getAttribute("normal");
+      for (let v = 0; v < count; v++) {
+        const nx = (smooth[v * 3] as number) * (1 - facets) + faceted.getX(v) * facets;
+        const ny = (smooth[v * 3 + 1] as number) * (1 - facets) + faceted.getY(v) * facets;
+        const nz = (smooth[v * 3 + 2] as number) * (1 - facets) + faceted.getZ(v) * facets;
+        const n = Math.hypot(nx, ny, nz) || 1;
+        faceted.setXYZ(v, nx / n, ny / n, nz / n);
+      }
+    }
     return geometry;
   }
 
