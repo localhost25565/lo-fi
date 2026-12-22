@@ -1312,7 +1312,6 @@ body.launching .tour {
   align-items: flex-start;
   gap: 2px;
   width: 100%;
-  min-height: 116px;
   padding: 14px;
   border-radius: 18px;
   background: rgb(0 0 0 / 0.045);
