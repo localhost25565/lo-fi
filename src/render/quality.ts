@@ -1,6 +1,7 @@
 /**
  * Graphics settings: two levels, plus Auto (no saved level: the device check
- * picks). Low is what phones get; high trades speed for looks on fast devices.
+ * picks). Low must hold 60 fps on 2026 baseline phones; high trades speed for
+ * looks on fast devices.
  */
 export type QualityLevel = "low" | "high";
 

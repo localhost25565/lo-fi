@@ -701,13 +701,13 @@ floating, bubbles and currents.
 
 ## Performance
 
-Target: a steady **60 fps on the low graphics setting**, on low-end phones, with no stutters. Every technique here
+Target: a steady **60 fps on the low graphics setting**, on 2026 baseline phones, with no stutters. Every technique here
 is standard practice in shipped games; each one is used where profiling shows it's needed, not everywhere at once.
 
 ### Budgets
 
-Starting targets for the low setting, checked on the oldest supported phones, an **iPhone 11** and a **Pixel 4**
-(adjust after profiling):
+Starting targets for the low setting, checked on **2026 baseline phones**: the entry and mid-range iPhone and
+Android models sold in 2026 (adjust after profiling):
 
 | Budget                       | Low setting                           |
 | ---------------------------- | ------------------------------------- |
@@ -964,13 +964,13 @@ Not decided unless marked.
 - **Accessibility:** readable text sizes, pet health shown by more than color alone (for colorblind players),
   sound not required to play, options to reduce motion.
 - **Languages:** English first; others later? Keep all text in one place so it can be translated.
-- **Performance:** a steady **60 fps on the low graphics setting**, on low-end phones too; small download (see
+- **Performance:** a steady **60 fps on the low graphics setting**, on 2026 baseline phones; small download (see
   Performance).
-  - Graphics settings (for example low, medium, high) trade looks for speed: resolution, shadows, effects and how
-    detailed models are. Low is the one that must hold 60 fps.
-  - The game picks a starting setting from how fast the device runs, and players can change it.
-  - **Oldest phones supported:** iPhone 11 and Pixel 4. Both must hold 60 fps on the low setting; they are the
-    test devices for profiling.
+  - Two graphics settings, low and high, plus Auto. They trade looks for speed: resolution, shadows, effects and
+    how detailed models are. Low is the one that must hold 60 fps.
+  - Auto picks the setting from how fast the device runs (phones and tablets get low), and players can change it.
+  - **Target phones:** 2026 baseline phones, the entry and mid-range iPhone and Android models sold in 2026. They
+    must hold 60 fps on the low setting and are the test devices for profiling. Older phones aren't a target.
 - **Sound and music:** calm and relaxing, but with enough warmth and life that it doesn't make players sleepy.
 - **Fact sources:** a list of the vet and animal-welfare sources each care fact comes from.
 - **Name:** "lo-fi" is the working title for now. Before choosing a final name, search Google Play, the App Store
