@@ -37,7 +37,5 @@ export const goldfishLook: FishLook = {
     fin: "goldfishGold",
     finEdge: "goldfishBelly",
     blush: 0.2,
-    bands: 0.06,
-    iris: "irisDark",
   },
 };

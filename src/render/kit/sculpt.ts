@@ -1,4 +1,6 @@
-import { BufferAttribute, BufferGeometry, Euler, Matrix4, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Euler, Matrix4, Vector3 } from "three";
+import type { Mark } from "./marks.ts";
+import type { Skin } from "./rig.ts";
 
 /**
  * Blended shapes: a model described as soft primitives (tapered capsules and
@@ -12,8 +14,9 @@ import { BufferAttribute, BufferGeometry, Euler, Matrix4, Vector3 } from "three"
 
 /** One soft shape: its distance function's numbers, how softly it blends in, and its bones and region. */
 type Primitive = {
-  /** 0: tapered capsule, 1: ellipsoid, 2: rounded box, 3: flattened cone (ears, fins, wings). */
-  kind: 0 | 1 | 2 | 3;
+  /** 0: tapered capsule, 1: ellipsoid, 2: rounded box, 3: flattened cone (ears, fins, wings), 4: its own `field`. */
+  kind: 0 | 1 | 2 | 3 | 4;
+  field?: Field;
   /** Cuts away instead of adding (a mouth opening). */
   carve: boolean;
   /** Only paints: colors what lies inside it, changes no shape (markings). */
@@ -36,6 +39,9 @@ type Primitive = {
   center: Vector3;
   reach: number;
 };
+
+/** Distance to a surface (negative inside), in meters. */
+export type Field = (x: number, y: number, z: number) => number;
 
 const q = new Vector3();
 
@@ -112,6 +118,8 @@ function distanceTo(p: Primitive, x: number, y: number, z: number): number {
       return ellipsoid(p, x, y, z);
     case 2:
       return roundBox(p, x, y, z);
+    case 4:
+      return (p.field as Field)(x, y, z);
     default:
       return flatCone(p, x, y, z);
   }
@@ -262,36 +270,251 @@ export class Sculpt {
     return this;
   }
 
+  /**
+   * An upright body turned from one profile: rings of [height, radius across,
+   * radius through], bottom to top, joined by a smooth curve. Cleaner than
+   * overlapping shapes where the surface should run straight.
+   */
+  loft(
+    at: Vector3,
+    rings: readonly (readonly [number, number, number])[],
+    options: ShapeOptions,
+  ): this {
+    const low = (rings[0] as readonly [number, number, number])[0];
+    const high = (rings.at(-1) as readonly [number, number, number])[0];
+    const radius = (y: number, k: 1 | 2): [number, number] => {
+      let i = 0;
+      while (i < rings.length - 2 && y > (rings[i + 1] as readonly [number, number, number])[0])
+        i++;
+      const p0 = rings[Math.max(0, i - 1)] as readonly [number, number, number];
+      const p1 = rings[i] as readonly [number, number, number];
+      const p2 = rings[i + 1] as readonly [number, number, number];
+      const p3 = rings[Math.min(rings.length - 1, i + 2)] as readonly [number, number, number];
+      const h = p2[0] - p1[0];
+      const t = Math.min(1, Math.max(0, (y - p1[0]) / h));
+      const m1 = ((p2[k] - p0[k]) / (p2[0] - p0[0] || h)) * h;
+      const m2 = ((p3[k] - p1[k]) / (p3[0] - p1[0] || h)) * h;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const r =
+        (2 * t3 - 3 * t2 + 1) * p1[k] +
+        (t3 - 2 * t2 + t) * m1 +
+        (3 * t2 - 2 * t3) * p2[k] +
+        (t3 - t2) * m2;
+      const slope =
+        ((6 * t2 - 6 * t) * p1[k] +
+          (3 * t2 - 4 * t + 1) * m1 +
+          (6 * t - 6 * t2) * p2[k] +
+          (3 * t2 - 2 * t) * m2) /
+        h;
+      return [Math.max(1e-4, r), slope];
+    };
+    const reach = Math.max(high - low, ...rings.map((r) => 2 * Math.max(r[1], r[2]))) * 0.75;
+    this.#add({
+      kind: 4,
+      field: (px, py, pz) => {
+        const x = px - at.x;
+        const y = py - at.y;
+        const z = pz - at.z;
+        const inside = Math.min(high, Math.max(low, y));
+        const [rx, sx] = radius(inside, 1);
+        const [rz, sz] = radius(inside, 2);
+        const k0 = Math.hypot(x / rx, z / rz);
+        const k1 = Math.hypot(x / (rx * rx), z / (rz * rz));
+        const side = k1 < 1e-9 ? -Math.min(rx, rz) : (k0 * (k0 - 1)) / k1;
+        const steep = Math.max(Math.abs(sx), Math.abs(sz));
+        const d = side / Math.sqrt(1 + Math.min(4, steep * steep));
+        const cap = Math.max(low - y, y - high);
+        return cap > 0 ? Math.hypot(Math.max(0, d), cap) : Math.max(d, cap);
+      },
+      carve: options.carve ?? false,
+      paint: options.paint ?? false,
+      a: at.clone(),
+      b: at.clone(),
+      ra: 0,
+      rb: 0,
+      radii: new Vector3(),
+      inverse: null,
+      blend: options.blend ?? 0.02,
+      bone: options.bone,
+      bone2: options.bone,
+      region: options.region,
+      center: new Vector3(at.x, at.y + (low + high) / 2, at.z),
+      reach,
+    });
+    return this;
+  }
+
+  /**
+   * A tube along the curve from `a` to `b` pulled toward `pull` (a quadratic
+   * Bézier), as thick as `radius` says at each `t`, between `from` and `to` of
+   * its length: arms, legs, sleeves and tails that bend with no kinks.
+   */
+  curve(
+    a: Vector3,
+    pull: Vector3,
+    b: Vector3,
+    radius: (t: number) => number,
+    from: number,
+    to: number,
+    options: ShapeOptions,
+  ): this {
+    // The curve as c0 + c1 t + c2 t².
+    const c1 = pull.clone().sub(a).multiplyScalar(2);
+    const c2 = a.clone().addScaledVector(pull, -2).add(b);
+    const at = (t: number) =>
+      a
+        .clone()
+        .addScaledVector(c1, t)
+        .addScaledVector(c2, t * t);
+    const spots = [0, 0.25, 0.5, 0.75, 1].map((f) => from + (to - from) * f);
+    const center = at((from + to) / 2);
+    this.#add({
+      kind: 4,
+      field: (px, py, pz) => {
+        const x = a.x - px;
+        const y = a.y - py;
+        const z = a.z - pz;
+        const away = (t: number) => {
+          const dx = x + t * (c1.x + t * c2.x);
+          const dy = y + t * (c1.y + t * c2.y);
+          const dz = z + t * (c1.z + t * c2.z);
+          return dx * dx + dy * dy + dz * dz;
+        };
+        let t = spots[0] as number;
+        let best = Infinity;
+        for (const spot of spots) {
+          const d = away(spot);
+          if (d < best) {
+            best = d;
+            t = spot;
+          }
+        }
+        // Newton steps to the closest point on the curve.
+        for (let i = 0; i < 3; i++) {
+          const dx = x + t * (c1.x + t * c2.x);
+          const dy = y + t * (c1.y + t * c2.y);
+          const dz = z + t * (c1.z + t * c2.z);
+          const vx = c1.x + 2 * t * c2.x;
+          const vy = c1.y + 2 * t * c2.y;
+          const vz = c1.z + 2 * t * c2.z;
+          const slope = dx * vx + dy * vy + dz * vz;
+          const bend = vx * vx + vy * vy + vz * vz + 2 * (dx * c2.x + dy * c2.y + dz * c2.z);
+          if (bend <= 1e-9) break;
+          t = Math.min(to, Math.max(from, t - slope / bend));
+        }
+        return Math.sqrt(away(t)) - radius(t);
+      },
+      carve: options.carve ?? false,
+      paint: options.paint ?? false,
+      a: at(from),
+      b: at(to),
+      ra: 0,
+      rb: 0,
+      radii: new Vector3(),
+      inverse: null,
+      blend: options.blend ?? 0.02,
+      bone: options.bone,
+      bone2: options.bone2 ?? options.bone,
+      region: options.region,
+      center,
+      reach: Math.max(...spots.map((t) => at(t).distanceTo(center) + radius(t))) * 1.05,
+    });
+    return this;
+  }
+
+  /**
+   * Any shape given as a distance function. Without `bounds` it reaches
+   * everywhere, which only suits carving (a hairline to trim to, a cut plane).
+   */
+  field(
+    field: Field,
+    options: ShapeOptions,
+    bounds: { center: Vector3; reach: number } = { center: new Vector3(), reach: Infinity },
+  ): this {
+    this.#add({
+      kind: 4,
+      field,
+      carve: options.carve ?? false,
+      paint: options.paint ?? false,
+      a: new Vector3(),
+      b: new Vector3(),
+      ra: 0,
+      rb: 0,
+      radii: new Vector3(),
+      inverse: null,
+      blend: options.blend ?? 0.02,
+      bone: options.bone,
+      bone2: options.bone,
+      region: options.region,
+      center: bounds.center.clone(),
+      reach: bounds.reach,
+    });
+    return this;
+  }
+
+  /** Adds a whole other sculpt as one shape, so only its outside blends in. */
+  merge(other: Sculpt, options: ShapeOptions): this {
+    const center = new Vector3();
+    const solid = other.#shapes.filter((shape) => !shape.carve);
+    for (const shape of solid) center.addScaledVector(shape.center, 1 / solid.length);
+    const reach = Math.max(...solid.map((shape) => shape.center.distanceTo(center) + shape.reach));
+    return this.field((x, y, z) => other.distance(x, y, z), options, { center, reach });
+  }
+
   #add(shape: Primitive): void {
     shape.blend *= this.#blendScale;
     if (shape.paint) {
       this.#paints.push(shape);
       return;
     }
-    (shape.carve ? this.#carves : this.#shapes).push(shape);
-    this.#all.push(shape);
+    this.#shapes.push(shape);
   }
 
   readonly #paints: Primitive[] = [];
 
-  readonly #carves: Primitive[] = [];
-  readonly #all: Primitive[] = [];
-
-  /** Distance from a point to the blended surface (negative inside). */
+  /** Distance from a point to the blended surface (negative inside). Shapes add or carve in the order they were made. */
   distance(x: number, y: number, z: number): number {
     let d = Infinity;
     for (const shape of this.#shapes) {
       const c = shape.center;
-      const lower = Math.hypot(x - c.x, y - c.y, z - c.z) - shape.reach;
-      if (lower > d + shape.blend) continue;
-      d = smin(d, distanceTo(shape, x, y, z), shape.blend);
-    }
-    for (const shape of this.#carves) {
-      const c = shape.center;
-      if (Math.hypot(x - c.x, y - c.y, z - c.z) - shape.reach > Math.abs(d) + shape.blend) continue;
-      d = -smin(-d, distanceTo(shape, x, y, z), shape.blend);
+      const nearest = Math.hypot(x - c.x, y - c.y, z - c.z) - shape.reach;
+      if (shape.carve) {
+        if (nearest > Math.abs(d) + shape.blend) continue;
+        d = -smin(-d, distanceTo(shape, x, y, z), shape.blend);
+      } else {
+        if (nearest > d + shape.blend) continue;
+        d = smin(d, distanceTo(shape, x, y, z), shape.blend);
+      }
     }
     return d;
+  }
+
+  /** The same shape again, to cut or add to without changing this one. */
+  copy(): Sculpt {
+    const copy = new Sculpt(this.#blendScale);
+    copy.#shapes.push(...this.#shapes);
+    copy.#paints.push(...this.#paints);
+    return copy;
+  }
+
+  /** A box that surely holds the whole surface. */
+  get bounds(): Box3 {
+    const box = new Box3();
+    for (const { carve, center, reach, blend } of this.#shapes)
+      if (!carve)
+        box.union(
+          new Box3().setFromCenterAndSize(center, new Vector3().setScalar(2 * (reach + blend))),
+        );
+    return box;
+  }
+
+  /** The markings (`paint` shapes), for cutting them crisply into the mesh (kit/marks.ts). */
+  get marks(): Mark[] {
+    return this.#paints.map((shape) => ({
+      region: shape.region,
+      field: (x, y, z) => distanceTo(shape, x, y, z),
+    }));
   }
 
   /**
@@ -310,12 +533,11 @@ export class Sculpt {
   ): void {
     let best = Infinity;
     const distances = this.#scratch;
-    const shapes = this.#all;
+    const shapes = this.#shapes;
     for (let i = 0; i < shapes.length; i++) {
       const shape = shapes[i] as Primitive;
-      const d = distanceTo(shape, x, y, z);
-      // A carved surface is where the point is on the carving shape's skin.
-      distances[i] = shape.carve ? Math.abs(d) : d;
+      // What carves away owns nothing: the surface it leaves belongs to the shape it cut.
+      distances[i] = shape.carve ? Infinity : distanceTo(shape, x, y, z);
       best = Math.min(best, distances[i] as number);
     }
     for (let i = 0; i < shapes.length; i++) {
@@ -357,6 +579,29 @@ export class Sculpt {
   readonly #scratch: number[] = [];
 
   /**
+   * How the mesh follows the skeleton: each vertex moves with the bones of the
+   * shapes it's made of (the two strongest), blending over about `soft` meters.
+   */
+  skin(bones: number, soft: number): Skin {
+    const weights = new Float64Array(bones);
+    const add = (bone: number, w: number) => {
+      weights[bone] = (weights[bone] as number) + w;
+    };
+    return (x, y, z) => {
+      weights.fill(0);
+      this.influences(x, y, z, soft, add, () => {});
+      let a = 0;
+      for (let i = 1; i < bones; i++) if ((weights[i] as number) > (weights[a] as number)) a = i;
+      let b = a === 0 ? 1 : 0;
+      for (let i = 0; i < bones; i++)
+        if (i !== a && (weights[i] as number) > (weights[b] as number)) b = i;
+      const wa = weights[a] as number;
+      const wb = weights[b] as number;
+      return [a, b, wa / (wa + wb || 1)];
+    };
+  }
+
+  /**
    * Where a ray from `from` along `direction` first meets the surface (for
    * placing eyes and noses on it), or null if it misses within `far` meters.
    */
@@ -377,15 +622,20 @@ export class Sculpt {
    * cells, more triangles. Vertices are pulled onto the true surface and get
    * smooth normals from it, so light rolls softly while the outline shows
    * gentle facets. `facets` (0 to 1) mixes in the triangles' own normals for
-   * firmer, faceted forms.
+   * firmer, faceted forms. `within` meshes only what lies in that box.
    */
-  mesh(cell: number, facets = 0): BufferGeometry {
+  mesh(cell: number, facets = 0, within?: Box3): BufferGeometry {
     const min = new Vector3(Infinity, Infinity, Infinity);
     const max = new Vector3(-Infinity, -Infinity, -Infinity);
     for (const s of this.#shapes) {
+      if (s.carve) continue;
       const pad = s.reach + s.blend + cell * 2;
       min.min(new Vector3(s.center.x - pad, s.center.y - pad, s.center.z - pad));
       max.max(new Vector3(s.center.x + pad, s.center.y + pad, s.center.z + pad));
+    }
+    if (within) {
+      min.max(within.min);
+      max.min(within.max);
     }
     const nx = Math.ceil((max.x - min.x) / cell) + 1;
     const ny = Math.ceil((max.y - min.y) / cell) + 1;

@@ -107,11 +107,11 @@ tip, and the player does each step for real.
 
 - **The player's character:** made at first launch and changeable any time: body, skin tone, face, hair, and
   clothes in slots (hat, top, bottoms, shoes, full outfits). Shown in pose mode.
-- **Default looks (a small color nod):** the two starting presets use a familiar color scheme as a quiet easter
-  egg: one with medium-tan skin, dark brown hair, a teal top and blue jeans; one with light skin, orange hair, a
-  green top and brown pants. Only the colors: the characters are our own soft-faceted teen design, with no blocky
-  shapes, pixel textures, names or logos from any other game, and the store listing never mentions it. Colors come
-  from our own palette.
+- **Default looks (a small color nod):** the two starting presets use a familiar color scheme as a quiet easter egg:
+  one with medium-tan skin, dark brown hair, a teal top and blue jeans; one with light skin, orange hair, a green top
+  and brown pants. Only the colors: the characters are our own smooth, rounded design, with no blocky shapes, pixel
+  textures, names or logos from any other game, and the store listing never mentions it. Colors come from our own
+  palette.
 - **Pet accessories:** some pets can wear accessories, such as collars, bandanas, hats and sweaters for dogs and
   cats. Each species' data says which accessory slots it has (for example neck, head, body); fish have none.
 - **True to life:** accessories are only ones a real pet could safely wear, and never affect the pet's health or
@@ -239,39 +239,38 @@ The prototype has **all eight**, each kept simple at first (see Roadmap).
 
 ## Art style
 
-**Stylized, soft-faceted low-poly 3D.** Few polygons, but soft: light rolls gently across shapes, colors blend in
-smooth gradients, and everything is matte. Cute and cozy, but true to life in what makes each animal itself.
+**Smooth, toy-like 3D.** People and animals look like soft vinyl toys: rounded one-piece bodies, clean color regions
+with crisp edges, and a matte finish in soft light. Cute and cozy, but true to life in what makes each animal itself.
+The nature around them stays chunky and faceted.
 
 The style was worked out from reference images. They are not stored in the repository (some aren't free to use),
 and no image, model or character from them is copied: only the style is described here.
 
 ### Three looks, one world
 
-| Look                       | Used for                             | In short                                                                                       |
-| -------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| **Soft-faceted animals**   | every pet and animal                 | Real breed proportions, low-poly silhouettes, smooth shading, soft color gradients, black eyes |
-| **Rounded toy-like items** | furniture, pet items, decor, gear    | Chunky shapes with rounded, bevelled edges, like vinyl toys or clay                            |
-| **Chunky faceted nature**  | rocks, trees, plants, coral, terrain | Broad visible facets, stacked tiers (pine trees), simple blobs (bushes)                        |
+| Look                                | Used for                             | In short                                                                              |
+| ----------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------- |
+| **Smooth toy-like people and pets** | the player, every pet and animal     | Rounded one-piece bodies, clean color regions with crisp edges, simple friendly faces |
+| **Rounded toy-like items**          | furniture, pet items, decor, gear    | Chunky shapes with rounded, bevelled edges, like vinyl toys or clay                   |
+| **Chunky faceted nature**           | rocks, trees, plants, coral, terrain | Broad visible facets, stacked tiers (pine trees), simple blobs (bushes)               |
 
 All three share the same palette, matte finish and lighting, which is what makes them feel like one world.
 
 ### Animals
 
-- **Real proportions:** each breed is recognizable from its silhouette alone (a Golden Retriever's build and
-  feathered tail, a Husky's mask and curled tail, a Persian's flat face and round body, a betta's long fins). Not
-  big-headed cartoon animals.
-- **Low-poly silhouette, soft surface:** facets show on the outline (ears, muzzles, legs, fin edges); across the
-  body they only show as gentle changes in tone.
-- **Soft color gradients:** deeper color on the back, lighter on the belly, as on real animals; some shift hue
-  across the body (a betta's white body blushing into colored fins).
-- **Markings:** clean color regions. Soft-edged where real markings blend (a goldfish's faint bands), crisp where
-  they're crisp (a tuxedo cat's white chest and socks).
+- **Real proportions:** each breed is recognizable from its silhouette alone (a Golden Retriever's build and feathered
+  tail, a Husky's mask and curled tail, a Persian's flat face and round body, a betta's long fins), with a slightly
+  bigger head and paws than in life. Not chibi cartoon animals.
+- **Smooth, one-piece surface:** the body, legs, neck and head flow into each other with no seams or visible facets.
+- **Markings:** clean color regions with crisp edges, each its own part of the look: blaze, mask, brow spots, bib, belly,
+  socks and tail tip on dogs and cats; cap, cheeks, breast and wing bars on birds; belly and tail color on fish. Only
+  fins fade softly toward the edge.
 - **Thin parts** (ears, fins, wings, tails) are thin shapes with a little thickness; fins are paler toward the edge
   and slightly see-through on higher settings.
-- **Faces:** eyes are only black: glossy black beads (the only shiny part), no colored iris and no white around
-  them, for every animal and breed. No highlight is painted or modeled on: the shine comes from the light
-  reflecting off the glossy surface. Shaped noses, simple mouths, a pink tongue when
-  panting.
+- **Faces:** glossy eyes set almost flush with the head. Dogs and cats have a colored iris (brown, blue, copper) around
+  a dark pupil, a slit on cats; birds and fish have plain black eyes. No white around them and no painted highlight: the
+  shine comes from the light. Matte shaped noses, a smile with a dark lip line, a red tongue on dogs, fine whiskers on
+  cats.
 - **Real coat colors:** colors follow real breeds and varieties (no pink or blue dogs).
 - **Babies:** rounder bodies, bigger heads and shorter legs than adults, growing into adult proportions.
 - **Poses with personality:** sitting, lying down, rolling over, stretching, mid-stride.
@@ -304,12 +303,13 @@ All three share the same palette, matte finish and lighting, which is what makes
 - **Matte everywhere,** except eyes (glossy) and things that are shiny in real life (water, glass).
 - **Warm day, calm night,** to match the chill pace.
 
-### Characters (pose mode, later)
+### Characters
 
-- The player is a teen (13 to 16): proportions of a young teen, not a small child; simple friendly face (bead
-  eyes, small smile), rounded hands.
-- **Built from parts in slots:** hair, hat, top, bottoms, shoes, full outfits, so character customization can swap
-  them.
+- Toy-like proportions: a big round head on a slim body, about three heads tall. A simple friendly face (tall black eyes,
+  brows, a button nose, a small smile, blushing cheeks) and soft mitten hands with a thumb. The player is still a teen
+  in the story.
+- **Built from parts in slots:** skin, hair, hat, glasses, top, bottoms and shoes (full outfits later), so character
+  customization can swap them. Parts are one skinned model, so any mix moves as one.
 
 ### Performance
 
@@ -320,11 +320,13 @@ All three share the same palette, matte finish and lighting, which is what makes
 
 Every model is built in code: no model or texture files. To make that look and move well:
 
-- **A modeling kit** of reusable builders in `src/render/kit/`: rounded boxes and capsules (for items), lofted bodies (a smooth spine with cross-sections),
-  tubes for legs, tails and necks, shells, fins and wings, ears and beaks. Each breed is the kit plus numbers:
+- **A modeling kit** of reusable builders in `src/render/kit/`: rounded boxes and capsules (for items), sculpted bodies
+  (simple shapes melted into one smooth surface, for people and animals), tubes for tails and cords, shells, fins and
+  wings. Each breed is the kit plus numbers:
   proportions, colors and markings live in the breed's data file.
-- **Gradients and markings painted in code:** back-to-belly and hue gradients, masks, patches, stripes and spots
-  are colors on the model's vertices, worked out from where each vertex sits on the body.
+- **Markings painted in code:** masks, patches, stripes and socks are shapes in space. The surface is cut along their
+  edges, so borders stay crisp without textures. Coats and markings are plain data in the breed's look, which is what
+  pet customization will change.
 - **Detail scales with the graphics setting:** the same builder makes fewer facets on low and more on high.
 - **One shape per breed is built once** and shared by every pet of that breed.
 

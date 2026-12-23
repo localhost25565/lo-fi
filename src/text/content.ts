@@ -87,6 +87,9 @@ export const CONTENT_TEXT = {
     ponytail: {
       name: "Ponytail",
     },
+    bun: {
+      name: "Bun",
+    },
     long: {
       name: "Long",
     },
@@ -110,6 +113,27 @@ export const CONTENT_TEXT = {
     },
     hairGrey: {
       name: "Silver",
+    },
+    slot_hat: {
+      name: "Hat",
+    },
+    none: {
+      name: "None",
+    },
+    cap: {
+      name: "Cap",
+    },
+    beanie: {
+      name: "Beanie",
+    },
+    slot_glasses: {
+      name: "Glasses",
+    },
+    round: {
+      name: "Round",
+    },
+    square: {
+      name: "Square",
     },
     slot_top: {
       name: "Top",

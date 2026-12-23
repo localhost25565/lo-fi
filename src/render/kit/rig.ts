@@ -41,31 +41,19 @@ export class RigBuilder {
 
   /**
    * Adds a painted part, following one bone or blending by `skin`: matte,
-   * glossy (`true`), or slightly see-through (`"sheer"`, fins).
+   * glossy (`true`), or slightly see-through (`"sheer"`, fins). A part that
+   * `skinGeometry` has already been through keeps what it worked out.
    */
   add(geometry: BufferGeometry, skin: number | Skin, glossy: boolean | "sheer" = false): void {
     if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
     if (!geometry.getAttribute("color"))
       throw new Error("RigBuilder: paint parts before adding them");
+    // Skinned while vertices are still shared, so each is worked out once.
+    if (!geometry.getAttribute("skinIndex")) skinGeometry(geometry, skin);
+    for (const name of Object.keys(geometry.attributes)) {
+      if (!KEPT_ATTRIBUTES.has(name)) geometry.deleteAttribute(name);
+    }
     const part = geometry.index ? geometry.toNonIndexed() : geometry;
-    for (const name of Object.keys(part.attributes)) {
-      if (name !== "position" && name !== "normal" && name !== "color") part.deleteAttribute(name);
-    }
-    const position = part.getAttribute("position");
-    const indices = new Uint16Array(position.count * 4);
-    const weights = new Float32Array(position.count * 4);
-    for (let i = 0; i < position.count; i++) {
-      const [first, second, weight] =
-        typeof skin === "number"
-          ? [skin, skin, 1]
-          : skin(position.getX(i), position.getY(i), position.getZ(i));
-      indices[i * 4] = first;
-      indices[i * 4 + 1] = second;
-      weights[i * 4] = weight;
-      weights[i * 4 + 1] = 1 - weight;
-    }
-    part.setAttribute("skinIndex", new BufferAttribute(indices, 4));
-    part.setAttribute("skinWeight", new BufferAttribute(weights, 4));
     (glossy === "sheer" ? this.#sheer : glossy ? this.#gloss : this.#matte).push(part);
     if (part !== geometry) geometry.dispose();
   }
@@ -84,6 +72,27 @@ export class RigBuilder {
     geometry.computeBoundingSphere();
     return { geometry, bones: this.bones, height: geometry.boundingBox?.max.y ?? 0 };
   }
+}
+
+const KEPT_ATTRIBUTES = new Set(["position", "normal", "color", "skinIndex", "skinWeight"]);
+
+/** Works out which bones each vertex follows, and how much. */
+export function skinGeometry(geometry: BufferGeometry, skin: number | Skin): void {
+  const position = geometry.getAttribute("position");
+  const indices = new Uint16Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  for (let i = 0; i < position.count; i++) {
+    const [first, second, weight] =
+      typeof skin === "number"
+        ? [skin, skin, 1]
+        : skin(position.getX(i), position.getY(i), position.getZ(i));
+    indices[i * 4] = first;
+    indices[i * 4 + 1] = second;
+    weights[i * 4] = weight;
+    weights[i * 4 + 1] = 1 - weight;
+  }
+  geometry.setAttribute("skinIndex", new BufferAttribute(indices, 4));
+  geometry.setAttribute("skinWeight", new BufferAttribute(weights, 4));
 }
 
 /**

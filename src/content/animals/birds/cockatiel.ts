@@ -42,9 +42,8 @@ export const cockatielLook: BirdLook = {
     wingMark: "featherWhite",
     wingMarkStyle: "patch",
     cheek: "cockatielCheek",
-    cheekSize: 0.45,
+    cheekSize: 0.38,
     tail: "cockatielGrey",
     legs: "birdLegs",
-    iris: "irisDark",
   },
 };

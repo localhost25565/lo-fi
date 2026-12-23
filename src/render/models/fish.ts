@@ -12,8 +12,10 @@ import { type Detail, paintSolid, paintVertices, smoothstep } from "../kit/paint
 import { flatPart } from "../kit/parts.ts";
 import { RigBuilder, type RigModel, chain } from "../kit/rig.ts";
 import { Sculpt } from "../kit/sculpt.ts";
+import { tube } from "../kit/sweep.ts";
 import { palette } from "../palette.ts";
 import type { FishLook, Look } from "./looks.ts";
+import { type Marking, SIDES, area, PLAIN, paintedMesh } from "./pets/pet.ts";
 
 /**
  * Fish: a body that bends in a wave from head to tail, with thin fins paler
@@ -21,7 +23,7 @@ import type { FishLook, Look } from "./looks.ts";
  */
 
 /** Body grid cell per detail level, as a share of the body's height. */
-const CELL = [0.15, 0.115, 0.09] as const;
+const CELL = [0.13, 0.09, 0.065] as const;
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
@@ -128,7 +130,6 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const c = look.colors;
   const rig = new RigBuilder();
   const back = new Color(palette[c.back]);
-  const belly = new Color(palette[c.belly]);
   const finColor = new Color(palette[c.fin]);
   const finEdge = new Color(palette[c.finEdge]);
   const tint = new Color();
@@ -148,9 +149,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   // Body: sculpted from blended shapes, deep and rounded, with a full belly,
   // a soft bulge at the gills, a pouty mouth, and a slim root to the tail.
   const sculpt = new Sculpt(H / 0.05);
-  const BODY = 0;
-  const LIPS = 1;
-  const shape = { bone: root, region: BODY, blend: 0.012 };
+  const shape = { bone: root, region: 0, blend: 0.012 };
   sculpt.ellipsoid(v(0, 0.02 * H, 0.02 * L), v(0.5 * W, 0.5 * H, 0.42 * L), shape);
   sculpt.ellipsoid(v(0, -0.04 * H, 0.27 * L), v(0.44 * W, 0.42 * H, 0.24 * L), shape);
   sculpt.ellipsoid(v(0, -0.14 * H, 0.06 * L), v(0.46 * W, 0.38 * H, 0.3 * L), shape);
@@ -160,57 +159,62 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   }
   sculpt.ellipsoid(v(0, -0.06 * H, 0.47 * L), v(0.2 * W, 0.08 * H, 0.06 * L), {
     ...shape,
-    region: LIPS,
     blend: 0.006,
   });
   sculpt.ellipsoid(v(0, -0.17 * H, 0.46 * L), v(0.17 * W, 0.07 * H, 0.055 * L), {
     ...shape,
-    region: LIPS,
     blend: 0.006,
   });
-  const body = sculpt.mesh(H * (CELL[detail] ?? 0.12), 0.3);
-  const lips = new Color(palette[c.fin]).lerp(back, 0.5);
-  const weights = [0, 0];
-  paintVertices(body, (p, out) => {
-    out.lerpColors(belly, back, smoothstep(-0.25, 0.3, p.y / H));
-    // Blush into the fin color toward the tail (a betta's pale body into red fins).
-    out.lerp(finColor, c.blush * smoothstep(0.05 * L, -0.5 * L, p.z));
-    // Faint bands across the body, soft-edged.
-    if (c.bands > 0) out.multiplyScalar(1 - c.bands * (0.5 + 0.5 * Math.sin((p.z / L) * 30)));
-    weights[0] = 0;
-    weights[1] = 0;
-    sculpt.influences(
-      p.x,
-      p.y,
-      p.z,
-      0.02 * H,
-      () => {},
-      (region, w) => {
-        weights[region] = (weights[region] ?? 0) + w;
-      },
-    );
-    out.lerp(lips, (weights[LIPS] ?? 0) / ((weights[0] ?? 0) + (weights[1] ?? 0) || 1));
-    // Gill cover: a soft curved line behind the head, on the sides.
-    const gill = 0.2 * L + 0.1 * L * ((p.y + 0.05 * H) / H) ** 2;
-    const side = Math.min(1, Math.abs(p.x) / (0.3 * W));
-    out.multiplyScalar(1 - 0.14 * side * (1 - smoothstep(0, 0.035 * L, Math.abs(p.z - gill))));
-    // A deeper line along the top of the back, and a soft pale sheen low on the flank.
-    out.multiplyScalar(1 - 0.12 * smoothstep(0.3, 0.5, p.y / H));
-    out.lerp(belly, 0.25 * side * (1 - smoothstep(0, 0.25, Math.abs(p.y / H + 0.12))));
+  // Colors: a pale belly with a clean wavy edge, the fins' color at the tail,
+  // and pale lips.
+  const from = (0.24 - 0.62 * (1 - c.blush)) * L;
+  const markings: Marking[] = [
+    [
+      c.belly,
+      (_x, y, z) =>
+        y + (0.13 - 0.05 * Math.sin((z / L) * 7) - 0.1 * smoothstep(0.2, 0.5, z / L)) * H,
+    ],
+    [c.fin, (_x, y, z) => 0.9 * (z - from + 0.1 * L + 0.2 * Math.abs(y + 0.05 * H))],
+    [
+      c.blush > 0.5 ? c.finEdge : c.belly,
+      area((a) => a.ellipsoid(v(0, -0.12 * H, 0.52 * L), v(0.3 * W, 0.17 * H, 0.09 * L), PLAIN)),
+    ],
+  ];
+  const body = paintedMesh(sculpt, H * (CELL[detail] ?? CELL[1]), {
+    coat: c.back,
+    markings,
+    reach: 0.3 * H,
+    body: sculpt,
+    afloat: true,
   });
   rig.add(body, spine);
 
-  // Eyes: plain glossy black beads, set into the sides of the head.
-  for (const side of [-1, 1]) {
+  // Gills: a thin curved line behind each eye.
+  const gillColor = back.clone().multiplyScalar(0.8).getHex();
+  for (const side of SIDES) {
+    const line = Array.from({ length: 9 + 3 * detail }, (_, i) => {
+      const up = (2 * i) / (8 + 3 * detail) - 1;
+      const at = v(side * W, (0.05 + 0.17 * up) * H, (0.17 + 0.025 * up * up) * L);
+      return sculpt.hit(at, v(-side, 0, 0), 2 * W) ?? at;
+    });
+    const radii = line.map((_, i) => {
+      const up = (2 * i) / (line.length - 1) - 1;
+      return 0.009 * L * Math.sqrt(1.02 - up * up);
+    });
+    rig.add(paintSolid(tube(line, radii, 6, v(1, 0, 0)), gillColor), root);
+  }
+
+  // Eyes: plain black, almost flat on the sides of the head.
+  for (const side of SIDES) {
     const direction = v(-side, 0, -0.35).normalize();
     const target = v(side * 0.3 * W, 0.08 * H, 0.33 * L);
     const at =
       sculpt.hit(target.clone().addScaledVector(direction, -0.2), direction, 0.4) ?? target;
     const radius = 0.11 * H;
-    at.addScaledVector(direction, 0.45 * radius);
-    const eye = new SphereGeometry(radius, 8 + detail * 4, 6 + detail * 3);
+    const eye = new SphereGeometry(radius, 10 + detail * 5, 8 + detail * 3);
     eye.deleteAttribute("uv");
-    eye.scale(0.75, 1, 1);
+    eye.scale(1, 1.05, 0.4);
+    eye.rotateY(Math.atan2(-direction.x, -direction.z));
     eye.translate(at.x, at.y, at.z);
     rig.add(paintSolid(eye, palette.eyeBlack), root, true);
   }

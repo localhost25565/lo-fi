@@ -1,4 +1,5 @@
 import type { Bone } from "three";
+import { ARM_HANG } from "../models/character/part.ts";
 import { approach, blink, boneMap } from "./animator.ts";
 
 /** What the character can do on its stage, in the order the pose button goes through them. */
@@ -63,8 +64,8 @@ export class CharacterAnimator {
    * below 0) and forward.
    */
   #arm(side: 1 | -1, out: number, forward: number, elbowOut: number, elbowForward: number): void {
-    this.#set(side > 0 ? "armL" : "armR", -forward, 0, side * out);
-    this.#set(side > 0 ? "foreL" : "foreR", -elbowForward, 0, side * elbowOut);
+    this.#set(side > 0 ? "armL" : "armR", -forward, 0, side * (out - ARM_HANG.upper));
+    this.#set(side > 0 ? "foreL" : "foreR", -elbowForward, 0, side * (elbowOut - ARM_HANG.fore));
   }
 
   /** One leg: the thigh lifts forward by `raise` and the knee folds back by `bend`. */
@@ -92,7 +93,7 @@ export class CharacterAnimator {
       this.#set("head", breath * -0.01, look * 0.45, Math.sin(t * 0.6) * 0.03);
       this.#set("spine", breath * 0.012, look * 0.08, Math.sin(t * 0.8) * 0.02);
     } else if (this.pose === "wave") {
-      this.#arm(-1, 1.75, 0.15, 0.85 + Math.sin(t * 8) * 0.32, 0);
+      this.#arm(-1, 1.6, 0.2, 0.85 + Math.sin(t * 8) * 0.32, 0);
       this.#set("spine", 0, 0, 0.04);
       this.#set("head", 0, 0, 0.1 + Math.sin(t * 2) * 0.03);
     } else if (this.pose === "proud") {
@@ -105,8 +106,8 @@ export class CharacterAnimator {
       // Little hops with both arms up; the knees tuck as it leaves the ground.
       const hop = Math.max(0, Math.sin(t * 6.5));
       const pump = Math.sin(t * 6.5) * 0.12;
-      this.#arm(1, 2.45 + pump, 0.05, 0.2, 0);
-      this.#arm(-1, 2.45 + pump, 0.05, 0.2, 0);
+      this.#arm(1, 2.1 + pump, 0.1, 0.12, 0);
+      this.#arm(-1, 2.1 + pump, 0.1, 0.12, 0);
       this.#leg(1, hop * 0.22, hop * 0.45);
       this.#leg(-1, hop * 0.22, hop * 0.45);
       this.#set("head", -0.12, 0, 0);

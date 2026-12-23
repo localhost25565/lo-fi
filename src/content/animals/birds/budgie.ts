@@ -41,9 +41,8 @@ export const budgieLook: BirdLook = {
     wingMark: "budgieBar",
     wingMarkStyle: "bars",
     cheek: "budgieCheek",
-    cheekSize: 0.2,
+    cheekSize: 0.24,
     tail: "budgieCheek",
     legs: "birdLegs",
-    iris: "irisDark",
   },
 };

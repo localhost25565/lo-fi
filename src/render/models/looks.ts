@@ -7,11 +7,30 @@
 
 import type { PaletteColor } from "../palette.ts";
 
-/** Dogs and cats. */
+/**
+ * Markings over a coat's main color, each in its own color; leave one out for
+ * a coat without it. Edges are crisp.
+ */
+export type Markings = {
+  /** The muzzle, running up in a point between the eyes. */
+  blaze?: PaletteColor;
+  /** A husky's face: light cheeks, muzzle and brow spots. */
+  mask?: PaletteColor;
+  /** A spot over each eye. */
+  brows?: PaletteColor;
+  /** The chest (a cat's starts at the chin). */
+  bib?: PaletteColor;
+  /** The whole underside and the legs. */
+  belly?: PaletteColor;
+  socks?: PaletteColor;
+  tailTip?: PaletteColor;
+};
+
+/** Dogs and cats (render/models/pets/…). */
 export type QuadrupedLook = {
   model: "quadruped";
-  /** Built from blended shapes (render/models/sculptedDog.ts): one seamless body. */
-  sculpted?: boolean;
+  /** Which body it's built on. */
+  animal: "dog" | "cat";
   body: {
     /** Chest to rump. */
     length: number;
@@ -20,44 +39,38 @@ export type QuadrupedLook = {
     height: number;
     /** Height of the body's middle above the ground (leg length plus a little). */
     elevation: number;
-    /** Chest size compared with the hips (deep-chested dogs are above 1). */
-    chest: number;
   };
-  neck: { length: number; /** Forward lean from upright, radians. */ lean: number };
   head: {
     radius: number;
     /** Muzzle length (0 for a flat face). */
     muzzle: number;
-    /** Muzzle radius compared with the head. */
+    /** Muzzle width: 0.7 is a retriever's. */
     muzzleWidth: number;
   };
-  ears: { shape: "drop" | "prick" | "cat"; size: number };
+  ears: { shape: "drop" | "prick"; size: number };
   tail: {
     length: number;
     radius: number;
-    /** 0 hangs down, 1 curls up over the back. */
+    /** 0 carried out behind, 1 curls up over the back. */
     curl: number;
     /** Extra radius for a feathered or bushy tail. */
     plume: number;
   };
   legs: { radius: number };
-  /** Extra roundness for long coats (0 for short coats). */
+  /** Extra roundness for long coats, in meters (0 for short coats). */
   fluff: number;
   colors: {
+    /** The coat. */
     back: PaletteColor;
-    belly: PaletteColor;
-    /** Lower face and muzzle. */
-    face: PaletteColor;
-    legs: PaletteColor;
     nose: PaletteColor;
     iris: PaletteColor;
     innerEar: PaletteColor;
-    tailTip?: PaletteColor;
-    /** How crisp the line between back and belly colors is (0 soft, 1 crisp). */
-    crisp: number;
-    /** Where the belly color starts, from 0 (bottom) to 1 (top of the body). */
-    bellyLine: number;
+    /** The line of the mouth. */
+    lips: PaletteColor;
   };
+  /** Pupil size compared with the eye. */
+  eyes?: { pupil: number };
+  markings: Markings;
 };
 
 /** Budgies and cockatiels. */
@@ -83,7 +96,6 @@ export type BirdLook = {
     cheekSize: number;
     tail: PaletteColor;
     legs: PaletteColor;
-    iris: PaletteColor;
   };
 };
 
@@ -107,9 +119,6 @@ export type FishLook = {
     finEdge: PaletteColor;
     /** How strongly the body blushes into the fin color toward the tail (0 to 1). */
     blush: number;
-    /** Faint bands across the body (0 none). */
-    bands: number;
-    iris: PaletteColor;
   };
 };
 

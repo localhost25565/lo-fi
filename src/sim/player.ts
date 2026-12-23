@@ -3,11 +3,19 @@ import { LOOK_PRESETS, LOOK_SLOTS } from "../content/character.ts";
 import { TOUR_STEPS, type Tip, type TourStep } from "./onboarding.ts";
 
 /** The character's slots: each holds one part (a style) in one color. */
-export type LookSlot = "skin" | "hair" | "top" | "bottoms" | "shoes";
+export type LookSlot = "skin" | "hair" | "hat" | "glasses" | "top" | "bottoms" | "shoes";
 export type LookPart = { style: string; color: string };
 export type CharacterLook = Record<LookSlot, LookPart>;
 
-export const LOOK_SLOT_IDS: readonly LookSlot[] = ["skin", "hair", "top", "bottoms", "shoes"];
+export const LOOK_SLOT_IDS: readonly LookSlot[] = [
+  "skin",
+  "hair",
+  "hat",
+  "glasses",
+  "top",
+  "bottoms",
+  "shoes",
+];
 
 /** The saved form: defaults left out. A look stores only the slots that differ from the first preset. */
 export type PlayerJSON = {

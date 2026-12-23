@@ -7,18 +7,28 @@ import { palette } from "./palette.ts";
  * kept for the life of the game.
  */
 
-/** The faint lighter edge on animals: a small rim-light tweak to the standard material. */
-const rim = { value: new Color(palette.sunlight).multiplyScalar(0.22) };
+/**
+ * Animals and the player's character are lit like clay figures in a photo
+ * studio, with two small tweaks to the standard material: a faint lighter edge
+ * (`rim`), and light bouncing back in their own color (`glow`), so the shadow
+ * side stays warm and bright instead of going grey.
+ */
+const rim = { value: new Color(palette.sunlight).multiplyScalar(0.16) };
+const glow = { value: 0.3 };
 
 function withRim(material: MeshStandardMaterial): MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.rimColor = rim;
+    shader.uniforms.glow = glow;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 rimColor;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform vec3 rimColor;\nuniform float glow;",
+      )
       .replace(
         "#include <opaque_fragment>",
         "float rimAmount = 1.0 - saturate(dot(normal, normalize(vViewPosition)));\n" +
-          "outgoingLight += rimColor * pow(rimAmount, 3.0);\n#include <opaque_fragment>",
+          "outgoingLight += rimColor * pow(rimAmount, 3.0) + diffuseColor.rgb * glow;\n#include <opaque_fragment>",
       );
   };
   material.customProgramCacheKey = () => "rim";
@@ -76,7 +86,8 @@ export const depthMaterials = {
   instanced: new MeshDepthMaterial(),
 };
 
-/** Dims the animals' rim light at night (0 night to 1 day). */
+/** Dims the animals' edge light and glow at night (0 night to 1 day). */
 export function setRimLight(daylight: number): void {
-  rim.value.setHex(palette.sunlight).multiplyScalar(0.08 + 0.14 * daylight);
+  rim.value.setHex(palette.sunlight).multiplyScalar(0.07 + 0.09 * daylight);
+  glow.value = 0.06 + 0.24 * daylight;
 }

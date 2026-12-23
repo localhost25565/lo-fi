@@ -37,7 +37,5 @@ export const bettaLook: FishLook = {
     fin: "bettaRed",
     finEdge: "bettaPale",
     blush: 0.8,
-    bands: 0,
-    iris: "irisDark",
   },
 };

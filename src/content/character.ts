@@ -58,6 +58,7 @@ export const LOOK_SLOTS: Readonly<Record<LookSlot, SlotSpec>> = {
       { id: "curly", name: CONTENT_TEXT.character.curly.name },
       { id: "bob", name: CONTENT_TEXT.character.bob.name },
       { id: "ponytail", name: CONTENT_TEXT.character.ponytail.name },
+      { id: "bun", name: CONTENT_TEXT.character.bun.name },
       { id: "long", name: CONTENT_TEXT.character.long.name },
     ],
     colors: [
@@ -69,6 +70,24 @@ export const LOOK_SLOTS: Readonly<Record<LookSlot, SlotSpec>> = {
       { id: "hairBlonde", name: CONTENT_TEXT.character.hairBlonde.name },
       { id: "hairGrey", name: CONTENT_TEXT.character.hairGrey.name },
     ],
+  },
+  hat: {
+    name: CONTENT_TEXT.character.slot_hat.name,
+    styles: [
+      { id: "none", name: CONTENT_TEXT.character.none.name },
+      { id: "cap", name: CONTENT_TEXT.character.cap.name },
+      { id: "beanie", name: CONTENT_TEXT.character.beanie.name },
+    ],
+    colors: CLOTHES,
+  },
+  glasses: {
+    name: CONTENT_TEXT.character.slot_glasses.name,
+    styles: [
+      { id: "none", name: CONTENT_TEXT.character.none.name },
+      { id: "round", name: CONTENT_TEXT.character.round.name },
+      { id: "square", name: CONTENT_TEXT.character.square.name },
+    ],
+    colors: CLOTHES,
   },
   top: {
     name: CONTENT_TEXT.character.slot_top.name,
@@ -101,12 +120,14 @@ export const LOOK_SLOTS: Readonly<Record<LookSlot, SlotSpec>> = {
 
 /**
  * The two starting looks. Only their colors are a small nod to a familiar
- * scheme; the character itself is our own soft-faceted teen design.
+ * scheme; the character itself is our own design.
  */
 export const LOOK_PRESETS: readonly CharacterLook[] = [
   {
     skin: { style: "body", color: "skinMediumTan" },
     hair: { style: "short", color: "hairDarkBrown" },
+    hat: { style: "none", color: "clothNavy" },
+    glasses: { style: "none", color: "clothCharcoal" },
     top: { style: "tee", color: "clothTeal" },
     bottoms: { style: "pants", color: "clothJeans" },
     shoes: { style: "sneakers", color: "clothCharcoal" },
@@ -114,6 +135,8 @@ export const LOOK_PRESETS: readonly CharacterLook[] = [
   {
     skin: { style: "body", color: "skinLight" },
     hair: { style: "long", color: "hairOrange" },
+    hat: { style: "none", color: "clothNavy" },
+    glasses: { style: "none", color: "clothCharcoal" },
     top: { style: "tee", color: "clothGreen" },
     bottoms: { style: "pants", color: "clothBrown" },
     shoes: { style: "sneakers", color: "clothCharcoal" },

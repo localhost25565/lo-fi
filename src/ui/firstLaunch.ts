@@ -229,12 +229,16 @@ export class FirstLaunch {
             )
             .join("")}</div>`
         : "";
-    const colors = `<h3>${T.color}</h3><div class="swatches" role="group" aria-label="${T.color}">${spec.colors
-      .map(
-        (color) =>
-          `<button type="button" class="swatch" data-action="color" data-id="${color.id}" aria-pressed="${color.id === part.color}" aria-label="${escape(color.name)}" title="${escape(color.name)}" style="--swatch:${hexCss(color.id)}">${icon("check")}</button>`,
-      )
-      .join("")}</div>`;
+    // Nothing worn: no color to pick.
+    const colors =
+      part.style === "none"
+        ? ""
+        : `<h3>${T.color}</h3><div class="swatches" role="group" aria-label="${T.color}">${spec.colors
+            .map(
+              (color) =>
+                `<button type="button" class="swatch" data-action="color" data-id="${color.id}" aria-pressed="${color.id === part.color}" aria-label="${escape(color.name)}" title="${escape(color.name)}" style="--swatch:${hexCss(color.id)}">${icon("check")}</button>`,
+            )
+            .join("")}</div>`;
     const done = this.#editing
       ? `<div class="launch-footer launch-actions"><button type="button" class="secondary" data-action="cancel">${T.cancel}</button><button type="button" class="primary" data-action="next" data-autofocus>${T.save}</button></div>`
       : `<div class="launch-footer"><button type="button" class="primary" data-action="next">${T.done}</button></div>`;
