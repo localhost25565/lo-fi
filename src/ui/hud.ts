@@ -56,6 +56,8 @@ export type HudActions = {
   tipsAllowed(): boolean;
   /** Play as a pet. */
   control(petId: string): void;
+  /** The screen for changing how a pet looks. */
+  customize(petId: string): void;
 };
 
 /** Sheets whose content lives in its own chunk, loaded when first opened. */
@@ -540,6 +542,8 @@ export class Hud {
     } else if (action === "play-as" && sheet?.kind === "pet") {
       this.#closeSheet();
       this.#actions.control(sheet.id);
+    } else if (action === "change-look" && sheet?.kind === "pet") {
+      this.#actions.customize(sheet.id);
     } else if (action === "medicine" && sheet?.kind === "pet") {
       const result = this.#world.giveMedicine(sheet.id);
       if (!result.ok) this.toast(FAIL_TEXT[result.reason]);
@@ -812,6 +816,10 @@ export class Hud {
       alive && !animal.away
         ? `<button type="button" class="secondary" data-action="play-as">${icon("gamepad")}<span>${escape(TEXT.playAs(animal.name))}</span></button>`
         : "";
+    const look =
+      alive && !animal.away
+        ? `<button type="button" class="secondary" data-action="change-look">${icon("palette")}<span>${TEXT.changeLook}</span></button>`
+        : "";
     const water = habitat instanceof Tank ? `<p class="about" data-bind="water"></p>` : "";
     return `<div class="sheet-head">${back}<h2>${escape(animal.name)}<small>${escape(animal.breed.fullName ?? animal.breed.name)}</small></h2>
         <button type="button" class="icon-button" data-action="rename" aria-label="${TEXT.rename}">${icon("pencil")}</button>${close}</div>
@@ -820,7 +828,7 @@ export class Hud {
       <div class="health"><span>${TEXT.health}</span><span class="meter" aria-hidden="true"><span class="fill" data-bind="health"></span></span><span data-bind="healthText"></span></div>
       ${growing}
       ${medicine}
-      <div class="pet-actions">${eyes}${outing}${play}</div>
+      <div class="pet-actions">${eyes}${outing}${play}${look}</div>
       ${memorial}
       <h3>${TEXT.needs}</h3><ul class="needs">${needs}</ul>
       <h3>${TEXT.about}</h3>

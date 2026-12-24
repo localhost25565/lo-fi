@@ -1,9 +1,9 @@
 import { Box3, CatmullRomCurve3, type Vector3 } from "three";
-import { type Detail, paintSolid, smoothstep } from "../../kit/paint.ts";
+import { dyedSolid } from "../../kit/dye.ts";
+import { type Detail, smoothstep } from "../../kit/paint.ts";
 import { RigBuilder, type RigModel } from "../../kit/rig.ts";
 import { type Field, Sculpt } from "../../kit/sculpt.ts";
 import { tube } from "../../kit/sweep.ts";
-import { palette } from "../../palette.ts";
 import type { QuadrupedLook } from "../looks.ts";
 import {
   type Marking,
@@ -14,6 +14,7 @@ import {
   addEye,
   addNose,
   area,
+  inked,
   paintedMesh,
   paw,
   pointedEar,
@@ -21,6 +22,7 @@ import {
   trail,
   v,
 } from "./pet.ts";
+import { wearables } from "./wear.ts";
 
 /**
  * A cat: a level back on slim legs, a round head that narrows to a small chin,
@@ -33,7 +35,7 @@ import {
 const CELL = [0.0105, 0.0078, 0.006] as const;
 
 export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
-  const { body, colors, markings: coat } = look;
+  const { body } = look;
   // Written for a body 0.27 long, 0.066 to each side and 0.2 high at its middle.
   const sx = body.width / 0.066;
   const sy = body.elevation / 0.2;
@@ -218,34 +220,40 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
   // Flat on the floor.
   cat.field((_x, y) => y, { ...PLAIN, carve: true, blend: 0.005 });
 
-  // Markings, in the order they lie on the coat.
-  const markings: Marking[] = [];
-  if (coat.belly) markings.push([coat.belly, (_x, y) => y - 0.165 * sy]);
-  if (coat.socks) markings.push([coat.socks, (_x, y) => y - 0.052 * sy]);
-  if (coat.tailTip) {
-    const tip = path[12] as Vector3;
-    markings.push([coat.tailTip, (_x, _y, z) => z - tip.z]);
-  }
-  if (coat.bib)
+  // Every marking a cat can have, in the order they lie on the coat.
+  const tip = path[12] as Vector3;
+  const markings: Marking[] = [
+    ["belly", (_x, y) => y - 0.165 * sy],
+    ["socks", (_x, y) => y - 0.052 * sy],
+    ["tailTip", (_x, _y, z) => z - tip.z],
     // From the chin down over the chest, rounded at the bottom.
-    markings.push([
-      coat.bib,
-      area((a) => a.capsule(h(0, -0.62, 0.3), 0.8 * R, p(0, 0.215, 0.16), 0.05 * s, PLAIN)),
-    ]);
-  if (coat.blaze)
+    ["bib", area((a) => a.capsule(h(0, -0.62, 0.3), 0.8 * R, p(0, 0.215, 0.16), 0.05 * s, PLAIN))],
+    // A colorpoint's dark face, from over the eyes to the chin (its ears are dark too).
+    [
+      "mask",
+      onFace((x, y, z) =>
+        Math.max(
+          0.62 * (Math.hypot(x / 0.66, (y + 0.12) / (y > -0.12 ? 0.56 : 0.46)) - 1),
+          0.1 - z,
+        ),
+      ),
+    ],
     // Cheeks and muzzle, with a peak running up between the eyes.
-    markings.push([
-      coat.blaze,
+    [
+      "blaze",
       onFace((x, y, z) => {
         const cheeks = y + 0.2 - 0.06 * smoothstep(0.35, 0.8, x);
         const peak = roundMax(0.94 * (x - 0.05) - 0.34 * (0.5 - y), y - 0.6, 0.06);
         // Both together, the corner between them softly filled.
         const both = -roundMax(-cheeks, -peak, 0.14);
-        return roundMax(roundMax(both, -0.02 + 0.4 * y - z, 0.15), -0.6 - y, 0.05);
+        const patch = roundMax(roundMax(both, -0.02 + 0.4 * y - z, 0.15), -0.6 - y, 0.05);
+        // On the head only, not on a long coat's ruff behind the cheeks.
+        return fur > 0.4 ? roundMax(patch, Math.hypot(x, z) - 1, 0.1) : patch;
       }),
-    ]);
+    ],
+  ];
 
-  const finish = { coat: colors.back, markings, reach: 0.033 * s };
+  const finish = { coat: "back" as const, markings, reach: 0.033 * s };
   const cell = (CELL[detail] ?? CELL[1]) * s;
   const ankle = 0.04 * sy;
   const zones: Zone[] = [
@@ -279,10 +287,15 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
   for (const side of SIDES) {
     const at = h(side * 0.52, 0.5, -0.04);
     const tip = at.clone().add(v(side * 0.26 * e, e, 0));
-    const ear = pointedEar(at, tip, 0.66 * e, v(side * 0.5, 0.08, 1).normalize(), colors.innerEar);
+    const ear = pointedEar(at, tip, 0.66 * e, v(side * 0.5, 0.08, 1).normalize());
     const earBone = bone(`ear${side < 0 ? "L" : "R"}`, head, at);
     rig.add(
-      paintedMesh(ear.shape, cell * 0.5, { ...finish, markings: ear.markings, body: cat }),
+      paintedMesh(ear.shape, cell * 0.5, {
+        ...finish,
+        coat: ["back", "mask"],
+        markings: ear.markings,
+        body: cat,
+      }),
       earBone,
     );
   }
@@ -301,7 +314,6 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
       0.18 * R,
       side,
       {
-        iris: colors.iris,
         pupil: look.eyes?.pupil ?? 0.52,
         slit: 0.62,
         height: 0.92,
@@ -318,7 +330,6 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
     onto(0, noseY).add(v(0, 0, -0.02 * R)),
     v(0.115 * R, 0.085 * R, 0.06 * R),
     1,
-    colors.nose,
     detail,
   );
 
@@ -333,7 +344,7 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
       );
     }
     const radii = points.map((_, i) => 0.013 * R * Math.min(1, 3 * (1 - i / points.length)));
-    rig.add(paintSolid(tube(points, radii, 6 + detail, v(0, 1, 0.2)), palette[colors.lips]), head);
+    rig.add(inked(tube(points, radii, 6 + detail, v(0, 1, 0.2)), "lips"), head);
 
     for (const [y, rise] of [
       [-0.26, 0.1],
@@ -347,8 +358,20 @@ export function buildCat(look: QuadrupedLook, detail: Detail): RigModel {
           .add(v(side * 0.72 * t, rise * t - 0.06 * t * t, -0.3 * t * t).multiplyScalar(R)),
       );
       const thin = hair.map((_, i) => 0.0075 * R * (1 - 0.28 * i));
-      rig.add(paintSolid(tube(hair, thin, 5, v(0, 1, 0)), palette.whisker), head);
+      rig.add(dyedSolid(tube(hair, thin, 5, v(0, 1, 0)), { always: "whisker" }), head);
     }
   }
-  return rig.build();
+
+  const wear = wearables({
+    body: cat,
+    skin: cat.skin(rig.bones.length, 0.01 * s, [chest, neck, head]),
+    // On a long coat, round the ruff: low at the chest, high behind the head.
+    collar: p(0, 0.272 + 0.008 * fur, 0.107 - 0.007 * fur),
+    bandana: p(0, 0.262 + 0.004 * fur, 0.101 - 0.007 * fur),
+    up: p(0, 0.1, 0.04 + 0.04 * fur).normalize(),
+    fit: 1 - 0.38 * fur,
+    drop: 1.1,
+    detail,
+  });
+  return { ...rig.build(), wear };
 }

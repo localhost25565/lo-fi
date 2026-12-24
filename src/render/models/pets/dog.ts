@@ -1,8 +1,8 @@
 import { Box3, CatmullRomCurve3, type Vector3 } from "three";
-import { type Detail, paintSolid, smoothstep } from "../../kit/paint.ts";
+import { dyedSolid } from "../../kit/dye.ts";
+import { type Detail, smoothstep } from "../../kit/paint.ts";
 import { RigBuilder, type RigModel } from "../../kit/rig.ts";
 import { type Field, Sculpt } from "../../kit/sculpt.ts";
-import { palette } from "../../palette.ts";
 import type { QuadrupedLook } from "../looks.ts";
 import {
   type Marking,
@@ -21,6 +21,7 @@ import {
   trail,
   v,
 } from "./pet.ts";
+import { wearables } from "./wear.ts";
 
 /**
  * A dog: deep chest, level back, tucked-up waist, strong thighs and straight
@@ -33,7 +34,7 @@ import {
 const CELL = [0.022, 0.0165, 0.0125] as const;
 
 export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
-  const { body, colors, markings: coat } = look;
+  const { body } = look;
   // Written for a body 0.64 long, 0.13 to each side and 0.5 high at its middle.
   const sx = body.width / 0.13;
   const sy = body.elevation / 0.5;
@@ -247,15 +248,14 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
   // Flat on the floor.
   dog.field((_x, y) => y, { ...PLAIN, carve: true, blend: 0.012 });
 
-  // Markings, in the order they lie on the coat.
-  const markings: Marking[] = [];
-  if (coat.belly) {
+  // Every marking a dog can have, in the order they lie on the coat.
+  const throat = p(0, 0.7, 0.262);
+  const breast = p(0, 0.47, 0.185);
+  const along = throat.clone().sub(breast).normalize();
+  const markings: Marking[] = [
     // The whole underside, the legs, and up the front of the neck.
-    const throat = p(0, 0.7, 0.262);
-    const breast = p(0, 0.47, 0.185);
-    const along = throat.clone().sub(breast).normalize();
-    markings.push([
-      coat.belly,
+    [
+      "belly",
       (_x, y, z) =>
         Math.max(
           -roundMax(
@@ -266,37 +266,31 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
           // The face has its own markings.
           y - skull.y + 0.6 * R,
         ),
-    ]);
-  }
-  if (coat.socks) markings.push([coat.socks, (_x, y) => y - 0.165 * sy]);
-  if (coat.bib)
-    markings.push([
-      coat.bib,
-      area((a) => a.ellipsoid(p(0, 0.485, 0.37), size(0.074, 0.15, 0.14), PLAIN)),
-    ]);
-  if (coat.tailTip) markings.push([coat.tailTip, past(path, 0.72)]);
-  if (coat.mask)
+    ],
+    ["socks", (_x, y) => y - 0.165 * sy],
+    ["bib", area((a) => a.ellipsoid(p(0, 0.485, 0.37), size(0.074, 0.15, 0.14), PLAIN))],
+    ["tailTip", past(path, 0.72)],
     // A husky's face: light cheeks and muzzle, a dark forehead that runs down the nose, and a spot over each eye.
-    markings.push([
-      coat.mask,
+    [
+      "mask",
       onFace((x, y, z) => {
         const edge = -0.16 + 0.2 * smoothstep(0.1, 0.24, x) - 0.12 * smoothstep(0.62, 0.9, x);
-        const cheeks = roundMax(roundMax(y - edge, -0.02 + 0.5 * y - z, 0.2), -1.05 - y, 0.05);
+        // Down the neck, its edge runs into the chest's.
+        const behind = -0.02 + 0.5 * y + 0.125 * Math.max(0, -0.3 - y) - z;
+        const cheeks = roundMax(roundMax(y - edge, behind, 0.2), -1.05 - y, 0.05);
         const brow = Math.hypot((x - 0.36) / 1.35, y - 0.44 + 0.3 * (x - 0.36)) - 0.115;
         return Math.min(cheeks, Math.max(brow, 0.2 - z));
       }),
-    ]);
-  if (coat.brows)
-    markings.push([
-      coat.brows,
+    ],
+    [
+      "brows",
       onFace((x, y, z) =>
         Math.max(Math.hypot((x - 0.38) / 1.5, y - 0.39 + 0.35 * (x - 0.38)) - 0.1, 0.2 - z),
       ),
-    ]);
-  if (coat.blaze)
+    ],
     // The muzzle and the lips, running up in a stripe between the eyes.
-    markings.push([
-      coat.blaze,
+    [
+      "blaze",
       onFace((x, y, z) => {
         const down = 0.52 - y;
         const width = 0.1 + 0.17 * down + 0.48 * down * Math.abs(down);
@@ -306,10 +300,11 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
           0.1,
         );
       }),
-    ]);
-  markings.push([colors.lips, smile(0.034, corner)]);
+    ],
+    ["lips", smile(0.034, corner)],
+  ];
 
-  const finish = { coat: colors.back, markings, reach: 0.07 * s };
+  const finish = { coat: "back" as const, markings, reach: 0.07 * s };
   const cell = (CELL[detail] ?? CELL[1]) * s;
   const ankle = 0.1 * sy;
   const zones: Zone[] = [
@@ -372,7 +367,7 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
       const at = h(side * 0.46, 0.58, -0.12);
       const tip = at.clone().add(v(side * 0.16 * e, e, -0.02 * e));
       const facing = v(side * 0.3, 0.05, 1).normalize();
-      const ear = pointedEar(at, tip, 0.48 * e, facing, colors.innerEar);
+      const ear = pointedEar(at, tip, 0.48 * e, facing);
       const earBone = bone(`ear${side < 0 ? "L" : "R"}`, head, at);
       rig.add(
         paintedMesh(ear.shape, cell * 0.5, { ...finish, markings: ear.markings, body: dog }),
@@ -394,14 +389,14 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
       out,
       0.145 * R,
       side,
-      { iris: colors.iris, pupil: look.eyes?.pupil ?? 0.62, slit: 1, height: 0.92, slant: 0.1 },
+      { pupil: look.eyes?.pupil ?? 0.62, slit: 1, height: 0.92, slant: 0.1 },
       detail,
     );
   }
 
   // Nose on the end of the muzzle.
   const noseAt = dog.hit(h(0, -0.12, 4), v(0, 0, -1), 4 * R) ?? h(0, -0.12, M);
-  addNose(rig, head, noseAt, v(0.23 * R, 0.19 * R, 0.15 * R), 0.2, colors.nose, detail);
+  addNose(rig, head, noseAt, v(0.23 * R, 0.19 * R, 0.15 * R), 0.2, detail);
 
   // A tongue lying in the open mouth.
   const tongue = new Sculpt();
@@ -410,8 +405,19 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
     ...PLAIN,
     rotation: [-0.04, 0, 0],
   });
-  rig.add(paintSolid(tongue.mesh(cell * 0.45), palette.tongue), head);
-  return rig.build();
+  rig.add(dyedSolid(tongue.mesh(cell * 0.45), { always: "tongue" }), head);
+
+  const wear = wearables({
+    body: dog,
+    skin: dog.skin(rig.bones.length, 0.022 * s, [chest, neck, head]),
+    collar: p(0, 0.69, 0.232),
+    bandana: p(0, 0.655, 0.212),
+    up: p(0, 0.25, 0.115).normalize(),
+    fit: 1,
+    drop: 1.2,
+    detail,
+  });
+  return { ...rig.build(), wear };
 }
 
 /** The end of a tail, from `from` (0 at its root, 1 at its tip) on. */

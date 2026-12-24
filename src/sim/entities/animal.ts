@@ -12,6 +12,14 @@ import type { Breed, Personality, Sex } from "./breed.ts";
 import { Entity, type EntityJSON, type LifeState } from "./entity.ts";
 import type { Food } from "./food.ts";
 import { Need, type NeedId } from "./need.ts";
+import {
+  type PetLook,
+  type PetLookJSON,
+  cleanPetLook,
+  defaultPetLook,
+  petLookFromJSON,
+  petLookToJSON,
+} from "./petLook.ts";
 
 /** What an animal is doing, for the renderer to show. */
 export type Action = "idle" | "move" | "eat" | "sleep" | "play" | "scratch";
@@ -94,6 +102,8 @@ export type AnimalJSON = EntityJSON & {
   medicine?: number;
   /** Game days before it can have young again. */
   breedRest?: number;
+  /** Slots of its look the player changed (none: it looks as its breed does). */
+  look?: PetLookJSON;
   /** Out with the player, and seconds until it's back. */
   away?: Away;
   awayLeft?: number;
@@ -119,6 +129,8 @@ export class Animal extends Entity {
   medicine = 0;
   /** Game days before it can have young again. */
   breedRest = 0;
+
+  #look: PetLook;
 
   /** Position in its habitat (meters) now and at the step before, for smooth drawing. */
   readonly position: Vec3 = vec3();
@@ -169,6 +181,7 @@ export class Animal extends Entity {
   ) {
     super(id, name);
     this.breed = breed;
+    this.#look = defaultPetLook(breed.id);
     this.personality = personality;
     this.sex = options.sex ?? "female";
     this.age = options.age ?? breed.growth.adultAge;
@@ -214,6 +227,16 @@ export class Animal extends Entity {
   /** How much of an adult's space it takes. */
   get spaceScale(): number {
     return BABY_SPACE + (1 - BABY_SPACE) * this.growth;
+  }
+
+  /** Its coat, markings, eyes and what it wears. A new object each time it changes. */
+  get look(): PetLook {
+    return this.#look;
+  }
+
+  /** Sets its look, keeping only what its breed can have. */
+  set look(look: PetLook) {
+    this.#look = cleanPetLook(this.breed.id, look);
   }
 
   /** Gives it a dose of medicine (the player does; see MEDICINE). */
@@ -858,6 +881,8 @@ export class Animal extends Entity {
     if (this.heading !== 0) json.heading = this.heading;
     if (this.medicine > 0) json.medicine = this.medicine;
     if (this.breedRest > 0) json.breedRest = this.breedRest;
+    const look = petLookToJSON(this.breed.id, this.#look);
+    if (look) json.look = look;
     if (this.away) {
       json.away = this.away;
       json.awayLeft = this.#awayLeft;
@@ -884,6 +909,7 @@ export class Animal extends Entity {
     animal.previousHeading = animal.heading;
     animal.medicine = Math.max(0, finite(json.medicine));
     animal.breedRest = Math.max(0, finite(json.breedRest));
+    if (json.look) animal.#look = petLookFromJSON(breed.id, json.look);
     if (json.away) animal.goAway(json.away, finite(json.awayLeft));
     return animal;
   }

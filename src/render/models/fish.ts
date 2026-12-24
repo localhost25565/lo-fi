@@ -1,21 +1,14 @@
-import {
-  type Bone,
-  BufferGeometry,
-  Color,
-  Float32BufferAttribute,
-  SphereGeometry,
-  Vector3,
-} from "three";
+import { type Bone, BufferGeometry, Float32BufferAttribute, SphereGeometry, Vector3 } from "three";
 import type { Breed } from "../../sim/entities/breed.ts";
 import { type Animator, type PoseInput, approach, boneMap } from "../animation/animator.ts";
-import { type Detail, paintSolid, paintVertices, smoothstep } from "../kit/paint.ts";
+import { type Dye, dyeNumber, dyed, dyedSolid } from "../kit/dye.ts";
+import { type Detail, smoothstep } from "../kit/paint.ts";
 import { flatPart } from "../kit/parts.ts";
 import { RigBuilder, type RigModel, chain } from "../kit/rig.ts";
 import { Sculpt } from "../kit/sculpt.ts";
 import { tube } from "../kit/sweep.ts";
-import { palette } from "../palette.ts";
 import type { FishLook, Look } from "./looks.ts";
-import { type Marking, SIDES, area, PLAIN, paintedMesh } from "./pets/pet.ts";
+import { type Marking, SIDES, area, PLAIN, inked, paintedMesh } from "./pets/pet.ts";
 
 /**
  * Fish: a body that bends in a wave from head to tail, with thin fins paler
@@ -35,8 +28,8 @@ function asFish(look: Look): FishLook {
 /**
  * A fin: a thin membrane spread from `base` out to an outline in (z, y),
  * in rings, so its color can change from the body out to the edge. Both
- * faces and the rim are closed; `paint(t, ray, out)` colors it by `t` (0 at
- * the base, 1 at the edge) and `ray` (1 along the fin's rays, 0 between).
+ * faces and the rim are closed; `finDye` colors it by `t` (0 at the base, 1 at
+ * the edge) and `ray` (1 along the fin's rays, 0 between).
  * The outline is resampled finer so the rays read as soft lines.
  */
 function fin(
@@ -44,7 +37,6 @@ function fin(
   base: [number, number],
   thickness: number,
   rings: number,
-  paint: (t: number, ray: number, out: Color) => void,
 ): BufferGeometry {
   const steps = 2 + rings;
   const fine: [number, number][] = [];
@@ -59,7 +51,6 @@ function fin(
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
-  const color = new Color();
   const n = outline.length;
   const point = (i: number, k: number): [number, number] => {
     const [z, y] = outline[((i % n) + n) % n] as [number, number];
@@ -77,8 +68,7 @@ function fin(
   ) => {
     positions.push(x, y, z);
     normals.push(nx, ny, nz);
-    paint(t, ray, color);
-    colors.push(color.r, color.g, color.b);
+    colors.push(...finDye(t, ray));
   };
   for (const side of [-1, 1]) {
     const x = (side * thickness) / 2;
@@ -124,15 +114,21 @@ function fin(
   return geometry;
 }
 
+/** Fins: their own color, paler or deeper toward the edge. */
+const FIN: Dye = { layers: [["fin"]], edge: "finEdge" };
+
+/** A spot on a fin (`t` 0 at the body, 1 at the edge), as `dyed` marks it: its dye, shade and fade. */
+function finDye(t: number, ray: number): [number, number, number] {
+  // Soft rays, a little deeper, fading out toward the pale edge.
+  const shade = 1 - 0.13 * ray * (1 - smoothstep(0.5, 1, t));
+  return [dyeNumber(FIN), shade, smoothstep(0.4, 1, t)];
+}
+
 export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const look = asFish(anyLook);
   const { length: L, height: H, width: W } = look.body;
   const c = look.colors;
   const rig = new RigBuilder();
-  const back = new Color(palette[c.back]);
-  const finColor = new Color(palette[c.fin]);
-  const finEdge = new Color(palette[c.finEdge]);
-  const tint = new Color();
 
   // Spine bones: the body bends at each, in a wave from head to tail.
   const root = rig.bone("root", -1, 0, 0, 0.15 * L);
@@ -170,18 +166,18 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const from = (0.24 - 0.62 * (1 - c.blush)) * L;
   const markings: Marking[] = [
     [
-      c.belly,
+      "belly",
       (_x, y, z) =>
         y + (0.13 - 0.05 * Math.sin((z / L) * 7) - 0.1 * smoothstep(0.2, 0.5, z / L)) * H,
     ],
-    [c.fin, (_x, y, z) => 0.9 * (z - from + 0.1 * L + 0.2 * Math.abs(y + 0.05 * H))],
+    ["fin", (_x, y, z) => 0.9 * (z - from + 0.1 * L + 0.2 * Math.abs(y + 0.05 * H))],
     [
-      c.blush > 0.5 ? c.finEdge : c.belly,
+      c.blush > 0.5 ? "finEdge" : "belly",
       area((a) => a.ellipsoid(v(0, -0.12 * H, 0.52 * L), v(0.3 * W, 0.17 * H, 0.09 * L), PLAIN)),
     ],
   ];
   const body = paintedMesh(sculpt, H * (CELL[detail] ?? CELL[1]), {
-    coat: c.back,
+    coat: "back",
     markings,
     reach: 0.3 * H,
     body: sculpt,
@@ -190,7 +186,6 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   rig.add(body, spine);
 
   // Gills: a thin curved line behind each eye.
-  const gillColor = back.clone().multiplyScalar(0.8).getHex();
   for (const side of SIDES) {
     const line = Array.from({ length: 9 + 3 * detail }, (_, i) => {
       const up = (2 * i) / (8 + 3 * detail) - 1;
@@ -201,7 +196,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       const up = (2 * i) / (line.length - 1) - 1;
       return 0.009 * L * Math.sqrt(1.02 - up * up);
     });
-    rig.add(paintSolid(tube(line, radii, 6, v(1, 0, 0)), gillColor), root);
+    rig.add(inked(tube(line, radii, 6, v(1, 0, 0)), "back", 0.8), root);
   }
 
   // Eyes: plain black, almost flat on the sides of the head.
@@ -216,20 +211,13 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     eye.scale(1, 1.05, 0.4);
     eye.rotateY(Math.atan2(-direction.x, -direction.z));
     eye.translate(at.x, at.y, at.z);
-    rig.add(paintSolid(eye, palette.eyeBlack), root, true);
+    rig.add(dyedSolid(eye, { always: "eyeBlack" }), root, true);
   }
 
   const thickness = 0.06 * W;
   const rings = 2 + detail;
   // Fins are a little see-through above the low setting (one more draw call per fish).
   const sheer = detail > 0 ? "sheer" : false;
-  /** Fin color, paler or deeper toward the edge (`t` 0 at the body, 1 at the edge). */
-  const finPaint = (t: number, ray: number, out: Color) => {
-    out.lerpColors(finColor, finEdge, smoothstep(0.4, 1, t));
-    // Soft rays, a little deeper, fading out toward the pale edge.
-    out.multiplyScalar(1 - 0.13 * ray * (1 - smoothstep(0.5, 1, t)));
-  };
-
   // Tail fin: forked (goldfish) or a soft, drooping veil (betta), with a scalloped edge.
   const TL = look.tail.length;
   const TH = look.tail.height;
@@ -254,7 +242,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     );
   }
   tail.push([0, -0.12 * H]);
-  const tailFin = fin(tail, [0.05 * TL, 0], thickness, rings, finPaint);
+  const tailFin = fin(tail, [0.05 * TL, 0], thickness, rings);
   tailFin.translate(0, 0, -0.5 * L);
   rig.add(tailFin, s3, sheer);
 
@@ -278,7 +266,6 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       [front - 0.5 * spec.length, baseY - up * 0.15 * spec.height],
       thickness,
       rings,
-      finPaint,
     );
     rig.add(geometry, spine, sheer);
   };
@@ -297,7 +284,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       [-0.32 * pelvic, -0.2 * pelvic],
       [-0.25 * pelvic, 0],
     ];
-    const geometry = fin(outline, [-0.12 * pelvic, -0.05 * pelvic], thickness, rings, finPaint);
+    const geometry = fin(outline, [-0.12 * pelvic, -0.05 * pelvic], thickness, rings);
     geometry.rotateZ(side * 0.35);
     geometry.translate(side * 0.18 * W, -0.38 * H, 0.12 * L);
     rig.add(geometry, root, sheer);
@@ -315,10 +302,14 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       ],
       thickness * 0.8,
     );
-    paintVertices(geometry, (p, out) => {
-      finPaint(-p.x / (1.2 * pec), 0, tint);
-      out.copy(tint);
-    });
+    const position = geometry.getAttribute("position");
+    const at = (i: number) => finDye(-position.getX(i) / (1.2 * pec), 0);
+    dyed(
+      geometry,
+      (i) => at(i)[0],
+      (i) => at(i)[1],
+      (i) => at(i)[2],
+    );
     geometry.rotateY(-Math.PI / 2 + side * 0.6);
     geometry.translate(side * 0.42 * W, -0.15 * H, 0.18 * L);
     const pecBone = rig.bone(

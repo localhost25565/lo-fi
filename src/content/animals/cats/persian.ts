@@ -1,6 +1,7 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { CAT_WEAR, type PetOptions, coatMarks, named, region } from "../options.ts";
 
 export const persian: Breed = {
   id: "persian",
@@ -42,4 +43,65 @@ export const persianLook: QuadrupedLook = {
     lips: "whiskerLine",
   },
   markings: {},
+};
+
+const T = CONTENT_TEXT.pets;
+const POINTS = named("sealPoint", "blueCoat", "catChocolate", "catLilac", "catRed");
+
+export const persianOptions: PetOptions = {
+  slots: {
+    coat: region(
+      T.slots.coat,
+      "coat",
+      ["back"],
+      named(
+        "persianCream",
+        "furWhite",
+        "furBlack",
+        "blueCoat",
+        "catRed",
+        "catSilver",
+        "catGolden",
+        "catChocolate",
+      ),
+    ),
+    ...coatMarks(["blaze", "mask", "bib", "belly", "socks", "tailTip"], named("furWhite"), {
+      mask: POINTS,
+      socks: [...named("furWhite"), ...POINTS],
+      tailTip: [...named("furWhite"), ...POINTS],
+    }),
+    eyes: region(
+      T.slots.eyes,
+      "eyes",
+      ["iris"],
+      named("irisCopper", "irisGreen", "irisBlue", "irisGold"),
+    ),
+    ...CAT_WEAR,
+  },
+  varieties: [
+    { name: T.varieties.cream, look: { coat: "persianCream", eyes: "irisCopper" } },
+    { name: T.varieties.white, look: { coat: "furWhite", eyes: "irisBlue" } },
+    { name: T.varieties.silver, look: { coat: "catSilver", eyes: "irisGreen" } },
+    { name: T.varieties.red, look: { coat: "catRed", eyes: "irisCopper" } },
+    {
+      name: T.varieties.blackWhite,
+      look: {
+        coat: "furBlack",
+        blaze: "furWhite",
+        bib: "furWhite",
+        belly: "furWhite",
+        eyes: "irisCopper",
+      },
+    },
+    {
+      name: T.varieties.colorpoint,
+      look: {
+        coat: "persianCream",
+        mask: "sealPoint",
+        socks: "sealPoint",
+        tailTip: "sealPoint",
+        eyes: "irisBlue",
+      },
+    },
+  ],
 };

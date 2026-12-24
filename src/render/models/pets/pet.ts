@@ -1,30 +1,33 @@
-import {
-  type Box3,
-  BufferAttribute,
-  type BufferGeometry,
-  Color,
-  SphereGeometry,
-  Vector3,
-} from "three";
+import { type Box3, type BufferGeometry, SphereGeometry, Vector3 } from "three";
+import { type Dye, type Layer, dyeNumber, dyed, dyedSolid } from "../../kit/dye.ts";
 import { type Mark, cutMarks } from "../../kit/marks.ts";
-import { type Detail, paintSolid, smoothstep } from "../../kit/paint.ts";
+import { type Detail, smoothstep } from "../../kit/paint.ts";
 import type { RigBuilder } from "../../kit/rig.ts";
 import { type Field, Sculpt } from "../../kit/sculpt.ts";
-import { type PaletteColor, palette } from "../../palette.ts";
+import type { Ink } from "../looks.ts";
 
 /**
  * What the pet builders share: smooth seamless bodies, crisp markings, and for
  * dogs and cats folded or pointed ears, paws with toes, and colored eyes, like
- * clean hand-made low-poly models. A coat is one color plus a list of
- * markings, so another coat is only other colors (and, soon, the player's own).
+ * clean hand-made low-poly models. A builder names regions, never colors, and
+ * cuts in every marking its animal can have: which ones show, and in what
+ * colors, is decided afterwards (kit/dye.ts), for each pet.
  */
 
 export const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const SIDES = [-1, 1] as const;
 export type Side = (typeof SIDES)[number];
 
-/** One marking of a coat: its color and where it is (negative inside). Later ones lie over earlier ones. */
-export type Marking = readonly [PaletteColor | Color, Field];
+/**
+ * One marking of a coat: its region, where it is (negative inside), and how
+ * dark it is compared with the region's color. Later ones lie over earlier ones.
+ */
+export type Marking = readonly [ink: Ink, field: Field, tone?: number];
+
+/** A part all in one region. */
+export function inked<T extends BufferGeometry>(geometry: T, ink: Ink, tone?: number): T {
+  return dyedSolid(geometry, { layers: [tone === undefined ? [ink] : [ink, tone]] });
+}
 
 /** A shape used only as a marking's area. */
 export function area(make: (sculpt: Sculpt) => void): Field {
@@ -37,7 +40,8 @@ export function area(make: (sculpt: Sculpt) => void): Field {
 export const PLAIN = { bone: 0, region: 0 };
 
 type Finish = {
-  coat: PaletteColor;
+  /** What lies under the markings: the coat's own region (and what always covers it here). */
+  coat: Ink | readonly Ink[];
   markings: readonly Marking[];
   /** How far around, in meters, other parts of the body softly darken a spot. */
   reach: number;
@@ -58,29 +62,35 @@ export function paintedMesh(
   const mesh = sculpt.mesh(cell, 0, zone?.box);
   if (zone) trim(mesh, zone.keep);
   const marks: Mark[] = markings.map(([, field], region) => ({ region, field }));
-  const { geometry, regions } = cutMarks(mesh, marks);
+  const { geometry, covers } = cutMarks(mesh, marks, (x, y, z) => sculpt.distance(x, y, z));
   mesh.dispose();
-  const base = new Color(palette[coat]);
-  const colors = markings.map(([color]) =>
-    color instanceof Color ? color : new Color(palette[color]),
-  );
+  const under: Layer[] = (typeof coat === "string" ? [coat] : coat).map((ink) => [ink]);
+  const known = new Map<number, number>();
+  /** The dye of a spot, from the markings that cover it. */
+  const dye = (cover: number) => {
+    let number = known.get(cover);
+    if (number === undefined) {
+      const over = markings
+        .filter((_, bit) => cover & (1 << bit))
+        .map(([ink, , tone]): Layer => (tone === undefined ? [ink] : [ink, tone]));
+      number = dyeNumber({ layers: [...under, ...over] });
+      known.set(cover, number);
+    }
+    return number;
+  };
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
-  const out = new Float32Array(position.count * 3);
-  const color = new Color();
-  for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const shade = body.occlusion(x, y, z, normal.getX(i), normal.getY(i), normal.getZ(i), reach);
-    color.copy(colors[regions[i] as number] ?? base);
-    // Creases are softly darker, and so is where the paws meet the floor.
-    const floor = afloat ? 0 : 0.12 * (1 - smoothstep(0, 0.4 * reach, y));
-    color.multiplyScalar((1 - 0.34 * shade) * (1 - floor));
-    out[i * 3] = color.r;
-    out[i * 3 + 1] = color.g;
-    out[i * 3 + 2] = color.b;
-  }
-  geometry.setAttribute("color", new BufferAttribute(out, 3));
-  return geometry;
+  return dyed(
+    geometry,
+    (i) => dye(covers[i] as number),
+    (i) => {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const shade = body.occlusion(x, y, z, normal.getX(i), normal.getY(i), normal.getZ(i), reach);
+      // Creases are softly darker, and so is where the paws meet the floor.
+      const floor = afloat ? 0 : 0.12 * (1 - smoothstep(0, 0.4 * reach, y));
+      return (1 - 0.34 * shade) * (1 - floor);
+    },
+  );
 }
 
 /** Drops every triangle that isn't wholly inside `keep` (negative inside). */
@@ -101,7 +111,8 @@ export type Zone = { inside: Field; boxes: readonly Box3[]; cell: number };
 
 /**
  * Meshes a whole body, some zones finer than the rest. Each piece lies on the
- * very same surface and they overlap a little, so no seam shows. (Each is cut
+ * very same surface and they overlap a little, so no seam shows, even where
+ * both have their longest triangles at the edge. (Each is cut
  * off flat a little further on, and the flat ends dropped.)
  */
 export function addBody(
@@ -115,7 +126,7 @@ export function addBody(
   const skin = body.skin(rig.bones.length, soft);
   const rest = body.copy();
   for (const { inside, boxes, cell: fine } of zones) {
-    rest.field((x, y, z) => inside(x, y, z) + 3 * cell, { ...PLAIN, carve: true, blend: 0 });
+    rest.field((x, y, z) => inside(x, y, z) + 4.5 * cell, { ...PLAIN, carve: true, blend: 0 });
     const part = body
       .copy()
       .field((x, y, z) => 1.5 * fine - inside(x, y, z), { ...PLAIN, carve: true, blend: 0 });
@@ -123,7 +134,7 @@ export function addBody(
       rig.add(paintedMesh(part, fine, { ...finish, body }, { box, keep: inside }), skin);
   }
   const keep: Field = (x, y, z) =>
-    Math.max(...zones.map(({ inside }) => -inside(x, y, z) - 1.5 * cell));
+    Math.max(...zones.map(({ inside }) => -inside(x, y, z) - 3 * cell));
   rig.add(paintedMesh(rest, cell, { ...finish, body }, { keep }), skin);
 }
 
@@ -233,7 +244,6 @@ export function pointedEar(
   tip: Vector3,
   width: number,
   facing: Vector3,
-  inner: PaletteColor,
 ): { shape: Sculpt; markings: Marking[] } {
   const axis = tip.clone().sub(base);
   const length = axis.length();
@@ -260,11 +270,10 @@ export function pointedEar(
     { center: base.clone().addScaledVector(axis, 0.4 * length), reach: 0.75 * length + width },
   );
   const inside: Field = (x, y, z) => Math.max(flat(x, y, z), -p.dot(front) - 0.16 * width);
-  return { shape, markings: [[inner, inside]] };
+  return { shape, markings: [["innerEar", inside]] };
 }
 
 type EyeLook = {
-  iris: PaletteColor;
   /** Pupil size compared with the eye, and how narrow it is (1 round, less for a cat's slit). */
   pupil: number;
   slit: number;
@@ -290,21 +299,21 @@ export function addEye(
   detail: Detail,
 ): void {
   const around = 18 + detail * 6;
-  const place = (geometry: BufferGeometry, color: number) => {
+  const place = (geometry: BufferGeometry, dye: Dye) => {
     geometry.deleteAttribute("uv");
     geometry.scale(1, look.height, 0.5);
     geometry.rotateZ(side * look.slant);
     geometry.rotateX(-Math.asin(out.y));
     geometry.rotateY(Math.atan2(out.x, out.z));
     geometry.translate(at.x, at.y, at.z);
-    rig.add(paintSolid(geometry, color), bone, true);
+    rig.add(dyedSolid(geometry, dye), bone, true);
   };
   /** A piece of the ball, its pole turned to look along +z. */
   const band = (from: number, to: number, rings: number) =>
     new SphereGeometry(radius, around, rings, 0, Math.PI * 2, from, to - from).rotateX(Math.PI / 2);
   const rim = 0.98;
-  place(band(0, rim, 5), palette[look.iris]);
-  place(band(rim, 1.9, 4), palette.eyeBlack);
+  place(band(0, rim, 5), { layers: [["iris"]] });
+  place(band(rim, 1.9, 4), { always: "eyeBlack" });
   /** A round spot lying on the ball. */
   const spot = (x: number, y: number, size: number, narrow: number, lift: number) => {
     const geometry = band(0, Math.asin(size), 4);
@@ -319,8 +328,8 @@ export function addEye(
     }
     return geometry;
   };
-  place(spot(0, 0, look.pupil, look.slit, 1.02), palette.eyeBlack);
-  place(spot(0.24, 0.3, 0.15, 1, 1.04), palette.white);
+  place(spot(0, 0, look.pupil, look.slit, 1.02), { always: "eyeBlack" });
+  place(spot(0.24, 0.3, 0.15, 1, 1.04), { always: "white" });
 }
 
 /** A nose: a rounded pad on the end of the muzzle; `point` pulls it to a soft triangle (a cat's). */
@@ -330,7 +339,6 @@ export function addNose(
   at: Vector3,
   size: Vector3,
   point: number,
-  color: PaletteColor,
   detail: Detail,
 ): void {
   const shape = new Sculpt();
@@ -345,5 +353,5 @@ export function addNose(
     v((0.72 - 0.34 * point) * size.x, 0.74 * size.y, 0.92 * size.z),
     { ...PLAIN, blend: 0.5 * size.x },
   );
-  rig.add(paintSolid(shape.mesh(size.x * (0.26 - 0.05 * detail)), palette[color]), bone);
+  rig.add(inked(shape.mesh(size.x * (0.26 - 0.05 * detail)), "nose"), bone);
 }

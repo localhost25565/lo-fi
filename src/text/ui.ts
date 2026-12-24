@@ -1,5 +1,7 @@
 import { NAME_MAX, type NameCheck } from "../../shared/nameFilter.ts";
+import type { SlotGroup } from "../content/animals/options.ts";
 import type { CharacterPose } from "../render/animation/characterAnimator.ts";
+import type { PetPose } from "../render/views/petStage.ts";
 import type { Animal } from "../sim/entities/animal.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import type { LifeState } from "../sim/entities/entity.ts";
@@ -76,6 +78,7 @@ export const TEXT = {
   outStarted: (name: string) => `${name} is flying about the room with you.`,
   backFromWalk: (name: string) => `${name} is back from a walk, happy and tired.`,
   backFromOuting: (name: string) => `${name} is back in the cage.`,
+  changeLook: "Change look",
   playAs: (name: string) => `Play as ${name}`,
   playing: (name: string) => `Playing as ${name}`,
   leave: "Leave",
@@ -274,6 +277,27 @@ export const LAUNCH_TEXT = {
   tourStep: (n: number, of: number) => `${n} of ${of}`,
   gotIt: "Got it",
   nameSaved: "Name saved.",
+};
+
+/** A pet's customization screen (its options' names are in text/content.ts). */
+export const PET_LOOK_TEXT = {
+  title: (pet: string) => `${pet}'s look`,
+  note: "Drag to turn. Looks never change how a pet feels or what it needs.",
+  varieties: "Varieties",
+  groups: {
+    coat: "Coat",
+    markings: "Markings",
+    eyes: "Eyes",
+    collar: "Collar",
+    bandana: "Bandana",
+    colors: "Colors",
+  } satisfies Record<SlotGroup, string>,
+  poses: {
+    idle: "Awake",
+    move: "Moving",
+    eat: "Eating",
+    sleep: "Sleeping",
+  } satisfies Record<PetPose, string>,
 };
 
 /** The product tour: one short sentence a step (two parts for steps that pick a tool first). */

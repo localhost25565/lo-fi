@@ -1,6 +1,7 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { DOG_WEAR, type PetOptions, coatMarks, named, region } from "../options.ts";
 
 export const goldenRetriever: Breed = {
   id: "goldenRetriever",
@@ -41,4 +42,62 @@ export const goldenRetrieverLook: QuadrupedLook = {
     lips: "mouth",
   },
   markings: { brows: "goldenBrow", blaze: "goldenLight", socks: "goldenLight" },
+};
+
+const T = CONTENT_TEXT.pets;
+
+export const goldenRetrieverOptions: PetOptions = {
+  slots: {
+    coat: region(
+      T.slots.coat,
+      "coat",
+      ["back", "innerEar"],
+      named("goldenCream", "goldenPale", "goldenCoat", "goldenDeep"),
+    ),
+    ...coatMarks(
+      ["blaze", "brows", "bib", "belly", "socks", "tailTip"],
+      named("goldenLight", "goldenCream", "goldenBrow", "goldenPale"),
+    ),
+    eyes: region(T.slots.eyes, "eyes", ["iris"], named("irisBrown", "irisDark")),
+    ...DOG_WEAR,
+  },
+  // The breed is golden, from pale to deep, with lighter fur underneath.
+  varieties: [
+    {
+      name: T.varieties.golden,
+      look: {
+        coat: "goldenCoat",
+        brows: "goldenBrow",
+        blaze: "goldenLight",
+        socks: "goldenLight",
+        eyes: "irisBrown",
+      },
+    },
+    {
+      name: T.varieties.lightGolden,
+      look: {
+        coat: "goldenPale",
+        blaze: "goldenLight",
+        bib: "goldenLight",
+        socks: "goldenLight",
+        tailTip: "goldenLight",
+        eyes: "irisDark",
+      },
+    },
+    {
+      name: T.varieties.darkGolden,
+      look: {
+        coat: "goldenDeep",
+        brows: "goldenPale",
+        blaze: "goldenBrow",
+        bib: "goldenPale",
+        tailTip: "goldenPale",
+        eyes: "irisDark",
+      },
+    },
+    {
+      name: T.varieties.cream,
+      look: { coat: "goldenCream", blaze: "goldenLight", bib: "goldenLight", eyes: "irisDark" },
+    },
+  ],
 };

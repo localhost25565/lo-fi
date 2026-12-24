@@ -1,6 +1,7 @@
 import type { FishLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { type PetOptions, named, region } from "../options.ts";
 
 export const betta: Breed = {
   id: "betta",
@@ -38,4 +39,67 @@ export const bettaLook: FishLook = {
     finEdge: "bettaPale",
     blush: 0.8,
   },
+};
+
+const T = CONTENT_TEXT.pets;
+const COLORS = named(
+  "bettaPearl",
+  "bettaRed",
+  "bettaBlue",
+  "bettaTurquoise",
+  "bettaBlack",
+  "bettaYellow",
+  "bettaLavender",
+);
+
+export const bettaOptions: PetOptions = {
+  slots: {
+    coat: region(T.slots.body, "colors", ["back"], COLORS),
+    belly: region(T.slots.belly, "colors", ["belly"], COLORS),
+    fins: region(T.slots.fins, "colors", ["fin"], COLORS),
+    finEdges: region(
+      T.slots.finEdges,
+      "colors",
+      ["finEdge"],
+      [...named("bettaPale", "bettaSky"), ...COLORS],
+    ),
+  },
+  varieties: [
+    // A pale body with colored fins.
+    {
+      name: T.varieties.cambodian,
+      look: { coat: "bettaPearl", belly: "bettaPearl", fins: "bettaRed", finEdges: "bettaPale" },
+    },
+    {
+      name: T.varieties.royalBlue,
+      look: { coat: "bettaBlue", belly: "bettaBlue", fins: "bettaBlue", finEdges: "bettaSky" },
+    },
+    {
+      name: T.varieties.turquoise,
+      look: {
+        coat: "bettaTurquoise",
+        belly: "bettaTurquoise",
+        fins: "bettaTurquoise",
+        finEdges: "bettaSky",
+      },
+    },
+    {
+      name: T.varieties.red,
+      look: { coat: "bettaRed", belly: "bettaRed", fins: "bettaRed", finEdges: "bettaRed" },
+    },
+    // A dark or blue body with yellow fins.
+    {
+      name: T.varieties.mustardGas,
+      look: { coat: "bettaBlue", belly: "bettaBlue", fins: "bettaYellow", finEdges: "bettaYellow" },
+    },
+    {
+      name: T.varieties.melano,
+      look: {
+        coat: "bettaBlack",
+        belly: "bettaBlack",
+        fins: "bettaBlack",
+        finEdges: "bettaLavender",
+      },
+    },
+  ],
 };

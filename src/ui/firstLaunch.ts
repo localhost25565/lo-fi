@@ -2,20 +2,21 @@ import { NAME_MAX, checkName } from "../../shared/nameFilter.ts";
 import { LOOK_PRESETS, LOOK_SLOTS } from "../content/character.ts";
 import { STARTER_KINDS } from "../content/starters.ts";
 import { CHARACTER_POSES } from "../render/animation/characterAnimator.ts";
-import { palette, type PaletteColor } from "../render/palette.ts";
 import type { QualitySettings } from "../render/quality.ts";
+import type { SceneView } from "../render/scene.ts";
 import { CharacterStage } from "../render/views/characterStage.ts";
 import type { Kind } from "../sim/entities/breed.ts";
 import { type CharacterLook, LOOK_SLOT_IDS, type LookSlot, copyLook } from "../sim/player.ts";
 import { icon } from "./icons.ts";
+import { colorSwatches, presetButton, styleChips } from "./lookChoices.ts";
 import { escape } from "./panel.ts";
 import { KIND_ICON, LAUNCH_TEXT, NAME_TEXT } from "../text/ui.ts";
 
 /** What the screens need from the game around them. */
 export type LaunchHost = {
   quality: QualitySettings;
-  /** Puts the character stage on screen (null: take it off). */
-  showStage(stage: CharacterStage | null): void;
+  /** Puts the character's (or a pet's) stage on screen (null: take it off). */
+  showStage(stage: SceneView | null): void;
 };
 
 export type LaunchResult = { name: string; kind: Kind | null; look: CharacterLook };
@@ -23,11 +24,6 @@ export type LaunchResult = { name: string; kind: Kind | null; look: CharacterLoo
 type Screen = "name" | "kind" | "look";
 
 const T = LAUNCH_TEXT;
-
-function hexCss(id: string): string {
-  const value = palette[id as PaletteColor] ?? palette.ink;
-  return `#${value.toString(16).padStart(6, "0")}`;
-}
 
 /**
  * First launch, one screen at a time: the in-game name (through the name
@@ -208,11 +204,8 @@ export class FirstLaunch {
         (slot) =>
           preset[slot].style === look[slot].style && preset[slot].color === look[slot].color,
       );
-      const swatches = (["skin", "hair", "top", "bottoms"] as const)
-        .map((slot) => `<span style="background:${hexCss(preset[slot].color)}"></span>`)
-        .join("");
-      return `<button type="button" class="preset" data-action="preset" data-index="${i}" aria-pressed="${same}">
-        <span class="preset-swatches" aria-hidden="true">${swatches}</span>${T.look(i + 1)}</button>`;
+      const colors = (["skin", "hair", "top", "bottoms"] as const).map((s) => preset[s].color);
+      return presetButton(i, T.look(i + 1), colors, same);
     }).join("");
     const tabs = LOOK_SLOT_IDS.map(
       (slot) =>
@@ -221,24 +214,10 @@ export class FirstLaunch {
     const spec = LOOK_SLOTS[this.#slot];
     const part = look[this.#slot];
     const styles =
-      spec.styles.length > 1
-        ? `<h3>${T.style}</h3><div class="chips" role="group" aria-label="${T.style}">${spec.styles
-            .map(
-              (style) =>
-                `<button type="button" class="choice-chip" data-action="style" data-id="${style.id}" aria-pressed="${style.id === part.style}">${escape(style.name)}</button>`,
-            )
-            .join("")}</div>`
-        : "";
+      spec.styles.length > 1 ? `<h3>${T.style}</h3>${styleChips(spec.styles, part.style)}` : "";
     // Nothing worn: no color to pick.
     const colors =
-      part.style === "none"
-        ? ""
-        : `<h3>${T.color}</h3><div class="swatches" role="group" aria-label="${T.color}">${spec.colors
-            .map(
-              (color) =>
-                `<button type="button" class="swatch" data-action="color" data-id="${color.id}" aria-pressed="${color.id === part.color}" aria-label="${escape(color.name)}" title="${escape(color.name)}" style="--swatch:${hexCss(color.id)}">${icon("check")}</button>`,
-            )
-            .join("")}</div>`;
+      part.style === "none" ? "" : `<h3>${T.color}</h3>${colorSwatches(spec.colors, part.color)}`;
     const done = this.#editing
       ? `<div class="launch-footer launch-actions"><button type="button" class="secondary" data-action="cancel">${T.cancel}</button><button type="button" class="primary" data-action="next" data-autofocus>${T.save}</button></div>`
       : `<div class="launch-footer"><button type="button" class="primary" data-action="next">${T.done}</button></div>`;
