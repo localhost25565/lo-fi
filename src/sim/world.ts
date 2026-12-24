@@ -16,6 +16,7 @@ import { clean as cleanHabitat, feed as feedFood } from "./care.ts";
 import { DayNight, type DayNightOptions } from "./clock.ts";
 import { Allowance, type AllowanceJSON, Inventory, Wallet } from "./economy.ts";
 import { Animal, type AnimalJSON, type Away } from "./entities/animal.ts";
+import type { PetLook } from "./entities/petLook.ts";
 import type { Kind, Sex } from "./entities/breed.ts";
 import { createHabitat, habitatFromJSON } from "./habitats/factory.ts";
 import type { Habitat, HabitatJSON, HabitatKind } from "./habitats/habitat.ts";
@@ -530,6 +531,14 @@ export class World {
     if (!named.ok) return fail("name");
     animal.name = named.name;
     return ok(named.name);
+  }
+
+  /** Changes how a pet looks: its coat, markings and eyes, and what it wears. */
+  setPetLook(petId: string, look: PetLook): Result {
+    const animal = this.animal(petId);
+    if (!animal) return fail("unknown");
+    animal.look = look;
+    return ok(undefined);
   }
 
   // ---------- Trading with other players ----------

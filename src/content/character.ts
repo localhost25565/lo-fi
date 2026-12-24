@@ -20,7 +20,8 @@ export type SlotSpec = {
   colors: readonly ColorOption[];
 };
 
-const CLOTHES: readonly ColorOption[] = [
+/** Cloth colors, for the character's clothes and what pets wear. */
+export const CLOTHES: readonly ColorOption[] = [
   { id: "clothTeal", name: CONTENT_TEXT.character.clothTeal.name },
   { id: "clothGreen", name: CONTENT_TEXT.character.clothGreen.name },
   { id: "clothSky", name: CONTENT_TEXT.character.clothSky.name },

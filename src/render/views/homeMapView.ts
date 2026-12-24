@@ -10,7 +10,8 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { LOOKS } from "../../content/animals/index.ts";
+import type { Animal } from "../../sim/entities/animal.ts";
+import { petInks } from "../../sim/entities/petLook.ts";
 import type { Habitat, HabitatKind } from "../../sim/habitats/habitat.ts";
 import { type Cell, cellCenter } from "../../sim/home/home.ts";
 import { Random } from "../../sim/random.ts";
@@ -106,12 +107,15 @@ function props(kind: HabitatKind, detail: Detail, random: Random): BufferGeometr
   return parts;
 }
 
-/** A little marker for each pet: a soft blob in its breed's main color (small for babies). */
+function coatColor(animal: Animal): PaletteColor {
+  return (petInks(animal.breed.id, animal.look).back as PaletteColor | undefined) ?? "cream";
+}
+
+/** A little marker for each pet: a soft blob in its coat's color (small for babies). */
 function petMarkers(habitat: Habitat, detail: Detail): BufferGeometry[] {
   const living = habitat.animals.filter((a) => a.alive);
   return living.slice(0, 8).map((animal, i) => {
-    const look = LOOKS[animal.breed.id];
-    const color = look ? palette[look.colors.back as PaletteColor] : palette.cream;
+    const color = palette[coatColor(animal)];
     const r = 0.22 * (0.6 + 0.4 * animal.size);
     const blob = new IcosahedronGeometry(r, detail > 0 ? 1 : 0);
     blob.deleteAttribute("uv");
@@ -184,7 +188,7 @@ export class HomeMapView {
     }
     for (const habitat of habitats) {
       const key = `${habitat.cell.q},${habitat.cell.r}:${habitat.sizeTier.id}:${habitat.animals
-        .map((a) => (a.alive ? `${a.breed.id}${a.size.toFixed(1)}` : "x"))
+        .map((a) => (a.alive ? `${coatColor(a)}${a.size.toFixed(1)}` : "x"))
         .join()}`;
       const existing = this.#cells.get(habitat.id);
       if (existing?.key === key) continue;

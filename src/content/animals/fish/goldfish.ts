@@ -1,6 +1,7 @@
 import type { FishLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { type PetOptions, named, region } from "../options.ts";
 
 export const goldfish: Breed = {
   id: "goldfish",
@@ -38,4 +39,76 @@ export const goldfishLook: FishLook = {
     finEdge: "goldfishBelly",
     blush: 0.2,
   },
+};
+
+const T = CONTENT_TEXT.pets;
+const COLORS = named(
+  "goldfishOrange",
+  "goldfishRed",
+  "goldfishGold",
+  "goldfishYellow",
+  "goldfishWhite",
+  "goldfishBronze",
+);
+
+export const goldfishOptions: PetOptions = {
+  slots: {
+    coat: region(T.slots.body, "colors", ["back"], COLORS),
+    belly: region(T.slots.belly, "colors", ["belly"], [...named("goldfishBelly"), ...COLORS]),
+    fins: region(T.slots.fins, "colors", ["fin"], COLORS),
+    finEdges: region(
+      T.slots.finEdges,
+      "colors",
+      ["finEdge"],
+      [...named("goldfishBelly"), ...COLORS],
+    ),
+  },
+  varieties: [
+    {
+      name: T.varieties.orange,
+      look: {
+        coat: "goldfishOrange",
+        belly: "goldfishBelly",
+        fins: "goldfishGold",
+        finEdges: "goldfishBelly",
+      },
+    },
+    {
+      name: T.varieties.sarasa,
+      look: {
+        coat: "goldfishRed",
+        belly: "goldfishWhite",
+        fins: "goldfishWhite",
+        finEdges: "goldfishWhite",
+      },
+    },
+    {
+      name: T.varieties.white,
+      look: {
+        coat: "goldfishWhite",
+        belly: "goldfishWhite",
+        fins: "goldfishWhite",
+        finEdges: "goldfishWhite",
+      },
+    },
+    {
+      name: T.varieties.yellow,
+      look: {
+        coat: "goldfishYellow",
+        belly: "goldfishBelly",
+        fins: "goldfishYellow",
+        finEdges: "goldfishBelly",
+      },
+    },
+    // The color of their wild relatives, and of most young goldfish.
+    {
+      name: T.varieties.bronze,
+      look: {
+        coat: "goldfishBronze",
+        belly: "goldfishYellow",
+        fins: "goldfishBronze",
+        finEdges: "goldfishGold",
+      },
+    },
+  ],
 };

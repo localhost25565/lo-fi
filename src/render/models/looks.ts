@@ -123,3 +123,23 @@ export type FishLook = {
 };
 
 export type Look = QuadrupedLook | BirdLook | FishLook;
+
+/**
+ * Every region of a model that takes its color from the look, by name: the
+ * fields of the looks above, and what a pet wears. A model only knows which of
+ * these each spot belongs to (kit/dye.ts), so other colors need no new model.
+ */
+export type Ink =
+  | keyof QuadrupedLook["colors"]
+  | keyof Markings
+  | Exclude<keyof BirdLook["colors"], "wingMarkStyle" | "cheekSize">
+  | "beak"
+  | "cere"
+  | "crest"
+  | Exclude<keyof FishLook["colors"], "blush">
+  | "collar"
+  | "bandana"
+  | "dots";
+
+/** The color of each region. One left out isn't there: what lies under it shows. */
+export type Inks = Partial<Record<Ink, PaletteColor>>;

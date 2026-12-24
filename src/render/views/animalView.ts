@@ -1,13 +1,15 @@
-import type { Bone, SkinnedMesh } from "three";
+import { type Bone, SkinnedMesh } from "three";
 import { LOOKS } from "../../content/animals/index.ts";
 import type { Animal } from "../../sim/entities/animal.ts";
 import type { Animator, PoseInput } from "../animation/animator.ts";
 import { smoothstep } from "../kit/paint.ts";
 import type { Detail } from "../kit/paint.ts";
-import { type RigModel, instantiate } from "../kit/rig.ts";
+import { instantiate } from "../kit/rig.ts";
 import { depthMaterials, materials } from "../materials.ts";
 import type { Look } from "../models/looks.ts";
 import type { ModelModule } from "../models/module.ts";
+import { type Dressed, dress, petShape, undress } from "./petDyes.ts";
+import type { PetLook } from "../../sim/entities/petLook.ts";
 
 /** Each model kind's code is its own chunk, loaded the first time it's needed. */
 const loaders: Record<Look["model"], () => Promise<ModelModule>> = {
@@ -16,9 +18,9 @@ const loaders: Record<Look["model"], () => Promise<ModelModule>> = {
   fish: () => import("../models/fish.ts"),
 };
 
+const MATERIALS = [materials.animal, materials.gloss, materials.sheer];
+
 const modules = new Map<Look["model"], Promise<ModelModule>>();
-/** One shape per breed (and detail level), built once and shared by every pet of that breed. */
-const models = new Map<string, RigModel>();
 
 function lookOf(breedId: string): Look {
   const look = LOOKS[breedId];
@@ -52,9 +54,9 @@ function mood(animal: Animal): number {
 }
 
 /**
- * Draws one pet: its own skinned mesh around its breed's shared shape, posed
- * every frame by an animator from what the simulation says. Reads the
- * simulation, never changes it.
+ * Draws one pet: its own skinned mesh around its breed's shared shape, in its
+ * own colors and with what it wears, posed every frame by an animator from
+ * what the simulation says. Reads the simulation, never changes it.
  */
 export class AnimalView {
   /** Dev gallery only: shows this mood instead of the pet's own. */
@@ -67,21 +69,20 @@ export class AnimalView {
   #pose: PoseInput;
   #head: Bone | undefined;
   #shownGrowth = -1;
+  #detail: Detail;
+  #dressed: Dressed;
+  /** The look it was last dressed in (a pet gets a new one whenever its look changes). */
+  #shownLook: PetLook;
+  #worn: SkinnedMesh[] = [];
 
   private constructor(animal: Animal, module: ModelModule, detail: Detail) {
     this.animal = animal;
     const look = lookOf(animal.breed.id);
-    const key = `${animal.breed.id}:${detail}`;
-    let model = models.get(key);
-    if (!model) {
-      model = module.buildModel(look, detail);
-      models.set(key, model);
-    }
-    const { mesh, bones } = instantiate(model, [
-      materials.animal,
-      materials.gloss,
-      materials.sheer,
-    ]);
+    const model = petShape(animal.breed.id, module, detail);
+    this.#detail = detail;
+    this.#shownLook = animal.look;
+    this.#dressed = dress(animal, animal.look, detail);
+    const { mesh, bones } = instantiate({ ...model, geometry: this.#dressed.body }, MATERIALS);
     mesh.castShadow = true;
     mesh.customDepthMaterial = depthMaterials.skinned;
     mesh.name = animal.name;
@@ -101,6 +102,7 @@ export class AnimalView {
       seed: seed / 97,
       mood: 1,
     };
+    this.#putOn();
   }
 
   static async create(animal: Animal, detail: Detail): Promise<AnimalView> {
@@ -136,10 +138,35 @@ export class AnimalView {
     }
   }
 
+  /** Meshes for what it wears, moving with the very same bones. */
+  #putOn(): void {
+    for (const mesh of this.#worn) mesh.removeFromParent();
+    this.#worn = this.#dressed.worn.map((geometry) => {
+      const mesh = new SkinnedMesh(geometry, MATERIALS);
+      mesh.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+      mesh.frustumCulled = false;
+      this.mesh.add(mesh);
+      return mesh;
+    });
+  }
+
+  /** Changes into the pet's look as it is now, if it's another one. */
+  #change(): void {
+    const { animal } = this;
+    if (animal.look === this.#shownLook) return;
+    this.#shownLook = animal.look;
+    const before = this.#dressed;
+    this.#dressed = dress(animal, animal.look, this.#detail);
+    this.mesh.geometry = this.#dressed.body;
+    this.#putOn();
+    undress(before);
+  }
+
   /** `alpha` is how far between the last two simulation steps this frame is. */
   update(alpha: number, dt: number, time: number): void {
     const { animal, mesh } = this;
     this.#grow();
+    this.#change();
     const a = animal.previous;
     const b = animal.position;
     mesh.position.set(
@@ -163,6 +190,7 @@ export class AnimalView {
   }
 
   dispose(): void {
+    undress(this.#dressed);
     this.mesh.skeleton.dispose();
     this.mesh.removeFromParent();
   }

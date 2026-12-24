@@ -112,11 +112,17 @@ tip, and the player does each step for real.
   and brown pants. Only the colors: the characters are our own smooth, rounded design, with no blocky shapes, pixel
   textures, names or logos from any other game, and the store listing never mentions it. Colors come from our own
   palette.
-- **Pet accessories:** some pets can wear accessories, such as collars, bandanas, hats and sweaters for dogs and
-  cats. Each species' data says which accessory slots it has (for example neck, head, body); fish have none.
+- **Pets:** every pet has a look of its own, changed any time from its panel ("Change look"), on a screen like the
+  character's: the pet on a turntable (birds on a perch, fish floating), poses to see it move, eat and sleep, and the
+  choices beside it. Dogs and cats have tabs for coat, markings, eyes, collar and bandana; birds and fish have the
+  color regions they have. Each breed's real varieties are there to start from.
+- **Pet accessories:** some pets can wear accessories. Dogs and cats have a collar (plain, or with a name tag, a bone
+  tag or a bell) and a bandana (plain or dotted) at the neck, worn alone or together, with a line on wearing them
+  safely. Hats, sweaters and something for birds may come later; fish have none.
 - **True to life:** accessories are only ones a real pet could safely wear, and never affect the pet's health or
   needs. Sweaters are for looks (or warmth for short-coated dogs); nothing that hurts or restricts a pet.
-- **From the shop:** clothes and accessories are items, bought with allowance and tradeable with friends.
+- **From the shop:** clothes and accessories are items, bought with allowance and tradeable with friends. (For now
+  every one is free to use, for people and pets.)
 
 ### Where pets come from
 
@@ -325,10 +331,13 @@ Every model is built in code: no model or texture files. To make that look and m
   wings. Each breed is the kit plus numbers:
   proportions, colors and markings live in the breed's data file.
 - **Markings painted in code:** masks, patches, stripes and socks are shapes in space. The surface is cut along their
-  edges, so borders stay crisp without textures. Coats and markings are plain data in the breed's look, which is what
-  pet customization will change.
+  edges, so borders stay crisp without textures.
+- **Shape first, colors after:** a builder names regions (back, blaze, socks, collar), never colors, and cuts in every
+  marking its animal can have. Each pet's look then dyes that one shape, which takes a few milliseconds, so trying
+  colors is instant. Collars and bandanas are fitted to the breed's own body and built the first time they're worn.
 - **Detail scales with the graphics setting:** the same builder makes fewer facets on low and more on high.
-- **One shape per breed is built once** and shared by every pet of that breed.
+- **One shape per breed is built once** and shared by every pet of that breed. Pets that look the same share their
+  colors too, and a look's colors are released when no pet on screen wears it.
 
 ### Animation in code
 
@@ -445,9 +454,10 @@ Animals are animated by rules, not keyframes, so they react to what's happening 
   without touching saves.
 - **Nothing stored twice:** every pet, item and habitat has an id and is stored once; everything else points to
   it by id (a pet's habitat, a trade's pet).
-- **Nothing that can be worked out:** values the game can recompute (a pet's look, a habitat's kind from its water
-  level) aren't saved.
-- **Defaults left out:** fields at their default value aren't written.
+- **Nothing that can be worked out:** values the game can recompute (a habitat's kind from its water level) aren't
+  saved.
+- **Defaults left out:** fields at their default value aren't written. A pet's look stores only the ids of what the
+  player changed; anything else, or an id the game doesn't know, looks as the breed does.
 - **Versioned:** every save has a version number, and old saves are migrated step by step when loaded (tested).
 - **Compressed:** the save is gzipped with the browser's built-in `CompressionStream` before it's stored or sent.
 

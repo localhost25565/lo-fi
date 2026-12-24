@@ -18,13 +18,15 @@ export const UNMARKED = -1;
 /**
  * Cuts an indexed mesh along every marking's edge. Returns the new mesh and
  * each vertex's area; vertices on an edge are doubled, one for each side.
- * Where markings overlap, the later one wins.
+ * Where markings overlap, the later one wins; `covers` has every marking that
+ * covers a vertex (bit 0 for the first), for models that can leave some out.
  */
 export function cutMarks(
   geometry: BufferGeometry,
   marks: readonly Mark[],
-): { geometry: BufferGeometry; regions: Int16Array } {
+): { geometry: BufferGeometry; regions: Int16Array; covers: Uint32Array } {
   if (!geometry.index) throw new Error("cutMarks needs indexed geometry");
+  if (marks.length > 31) throw new Error("cutMarks: too many markings");
   const position = Array.from(geometry.getAttribute("position").array);
   const normal = Array.from(geometry.getAttribute("normal").array);
   let triangles = Array.from(geometry.index.array);
@@ -85,13 +87,14 @@ export function cutMarks(
     triangles = next;
   }
 
-  // Each triangle now lies in one area: its middle says which.
+  // Each triangle now lies wholly inside or outside each marking: its middle says which.
   const ids = new Map<number, number>();
   const outPosition: number[] = [];
   const outNormal: number[] = [];
   const outRegion: number[] = [];
+  const outCovers: number[] = [];
   const index: number[] = [];
-  const highest = marks.reduce((most, mark) => Math.max(most, mark.region), 0) + 2;
+  const combinations = 2 ** marks.length;
   for (let i = 0; i < triangles.length; i += 3) {
     const at = (k: number) => {
       let sum = 0;
@@ -102,10 +105,15 @@ export function cutMarks(
     const y = at(1);
     const z = at(2);
     let region = UNMARKED;
-    for (const mark of marks) if (mark.field(x, y, z) < 0) region = mark.region;
+    let covers = 0;
+    marks.forEach((mark, bit) => {
+      if (mark.field(x, y, z) >= 0) return;
+      region = mark.region;
+      covers += 2 ** bit;
+    });
     for (let j = 0; j < 3; j++) {
       const v = triangles[i + j] as number;
-      const key = v * highest + region + 1;
+      const key = v * combinations + covers;
       let id = ids.get(key);
       if (id === undefined) {
         id = outRegion.length;
@@ -115,6 +123,7 @@ export function cutMarks(
           outNormal.push(normal[v * 3 + k] as number);
         }
         outRegion.push(region);
+        outCovers.push(covers);
       }
       index.push(id);
     }
@@ -123,7 +132,11 @@ export function cutMarks(
   out.setAttribute("position", new BufferAttribute(new Float32Array(outPosition), 3));
   out.setAttribute("normal", new BufferAttribute(new Float32Array(outNormal), 3));
   out.setIndex(index);
-  return { geometry: out, regions: new Int16Array(outRegion) };
+  return {
+    geometry: out,
+    regions: new Int16Array(outRegion),
+    covers: new Uint32Array(outCovers),
+  };
 }
 
 /**

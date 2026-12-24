@@ -1,6 +1,7 @@
 import type { BirdLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { type PetOptions, marking, named, region } from "../options.ts";
 
 export const cockatiel: Breed = {
   id: "cockatiel",
@@ -46,4 +47,83 @@ export const cockatielLook: BirdLook = {
     tail: "cockatielGrey",
     legs: "birdLegs",
   },
+};
+
+const T = CONTENT_TEXT.pets;
+
+export const cockatielOptions: PetOptions = {
+  slots: {
+    coat: region(
+      T.slots.body,
+      "colors",
+      ["back", "nape", "wing"],
+      named("cockatielGrey", "cockatielCinnamon", "cockatielPale", "featherWhite"),
+    ),
+    breast: region(
+      T.slots.breast,
+      "colors",
+      ["belly"],
+      named("cockatielLight", "cockatielFawn", "cockatielPale", "featherWhite"),
+    ),
+    face: region(
+      T.slots.face,
+      "colors",
+      ["head", "crest"],
+      named("cockatielYellow", "cockatielPale", "cockatielLight", "featherWhite"),
+    ),
+    wingMarks: marking(T.slots.wingPatch, "colors", ["wingMark"], named("featherWhite")),
+    cheeks: marking(T.slots.cheeks, "colors", ["cheek"], named("cockatielCheek", "cockatielPeach")),
+    tail: region(
+      T.slots.tail,
+      "colors",
+      ["tail"],
+      named("cockatielGrey", "cockatielCinnamon", "cockatielYellow", "featherWhite"),
+    ),
+  },
+  varieties: [
+    {
+      name: T.varieties.grey,
+      look: {
+        coat: "cockatielGrey",
+        breast: "cockatielLight",
+        face: "cockatielYellow",
+        wingMarks: "featherWhite",
+        cheeks: "cockatielCheek",
+        tail: "cockatielGrey",
+      },
+    },
+    {
+      name: T.varieties.lutino,
+      look: {
+        coat: "cockatielPale",
+        breast: "featherWhite",
+        face: "cockatielYellow",
+        wingMarks: "featherWhite",
+        cheeks: "cockatielCheek",
+        tail: "cockatielYellow",
+      },
+    },
+    {
+      name: T.varieties.cinnamon,
+      look: {
+        coat: "cockatielCinnamon",
+        breast: "cockatielFawn",
+        face: "cockatielYellow",
+        wingMarks: "featherWhite",
+        cheeks: "cockatielCheek",
+        tail: "cockatielCinnamon",
+      },
+    },
+    // The mutation that takes the yellow and orange away.
+    {
+      name: T.varieties.whiteFaced,
+      look: {
+        coat: "cockatielGrey",
+        breast: "cockatielLight",
+        face: "featherWhite",
+        wingMarks: "featherWhite",
+        tail: "cockatielGrey",
+      },
+    },
+  ],
 };

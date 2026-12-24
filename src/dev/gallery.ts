@@ -8,9 +8,13 @@
  * `?people=1` shows characters in a range of looks instead (`&only=3` one of
  * them, `&pose=wave` a pose). `?after=5` starts five seconds in, so poses have
  * settled even where the page isn't drawing (a hidden browser tab).
+ * `?varieties=1` shows every variety of the breeds; `&look=` changes any slot
+ * of the pets shown (`&look=collar:tag/clothRed,bandana:dots/clothNavy`), and
+ * `&baby=1` shows them newly born.
  */
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from "three";
-import { BREEDS, LOOKS } from "../content/animals/index.ts";
+import { BREEDS, LOOKS, PET_OPTIONS } from "../content/animals/index.ts";
+import type { Variety } from "../content/animals/options.ts";
 import { OrbitCamera } from "../render/camera.ts";
 import { CameraGestures } from "../input/cameraGestures.ts";
 import { Lighting } from "../render/lighting.ts";
@@ -23,6 +27,7 @@ import { AnimalView } from "../render/views/animalView.ts";
 import { buildItem } from "../render/views/decor.ts";
 import type { Action } from "../sim/entities/animal.ts";
 import { Animal } from "../sim/entities/animal.ts";
+import { varietyLook } from "../sim/entities/petLook.ts";
 import { LOOK_PRESETS } from "../content/character.ts";
 import { CHARACTER_POSES, type CharacterPose } from "../render/animation/characterAnimator.ts";
 import { CharacterStage } from "../render/views/characterStage.ts";
@@ -118,23 +123,49 @@ if (people) {
 }
 // Show every animal at a similar size: each is scaled to about 1 unit long.
 const views: { view: AnimalView; turntable: Group }[] = [];
+/** What each pet shown is: a breed, and one of its varieties (none: as the breed comes). */
+const shown = ids.flatMap((id): { id: string; variety?: Variety }[] => {
+  const varieties = PET_OPTIONS[id]?.varieties ?? [];
+  if (params.has("varieties")) return varieties.map((variety) => ({ id, variety }));
+  return [{ id }];
+});
+const changes = Object.fromEntries(
+  (params.get("look") ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((part) => part.split(":")),
+) as Record<string, string>;
 const camera = new OrbitCamera();
 new CameraGestures(canvas, camera);
 const spacing = 1.4;
-for (const [i, id] of ids.entries()) {
+for (const [i, { id, variety }] of shown.entries()) {
   const breed = BREEDS[id];
   const look = LOOKS[id];
   if (!breed || !look) continue;
-  const animal = new Animal(`g${i}`, breed.name, breed, "curious");
+  const animal = new Animal(
+    `g${i}`,
+    breed.name,
+    breed,
+    "curious",
+    params.has("baby") ? { age: 0 } : {},
+  );
+  if (variety) animal.look = varietyLook(id, variety, animal.look);
+  const parts = Object.entries(changes).map(([slot, part]) => {
+    const [style, color] = part.split("/");
+    return [slot, { style, color }];
+  });
+  animal.look = { ...animal.look, ...Object.fromEntries(parts) };
+  const started = performance.now();
   const view = await AnimalView.create(animal, quality.detail);
+  console.log(`${id}: ${(performance.now() - started).toFixed(0)} ms`);
   if (params.has("mood")) view.moodOverride = Number(params.get("mood"));
   const turntable = new Group();
   const size = breed.kind === "fish" ? 1.3 / breed.length : 1 / breed.length;
   turntable.scale.setScalar(size);
   turntable.position.set(
-    (i % 4) * spacing - 1.5 * spacing * (ids.length > 1 ? 1 : 0),
+    (i % 4) * spacing - 1.5 * spacing * (shown.length > 1 ? 1 : 0),
     breed.kind === "fish" ? 0.5 : 0,
-    Math.floor(i / 4) * spacing * 1.2 - (ids.length > 4 ? 0.6 : 0),
+    Math.floor(i / 4) * spacing * 1.2 - (shown.length > 4 ? 0.6 : 0),
   );
   turntable.add(view.mesh);
   scene.add(turntable);
@@ -143,7 +174,7 @@ for (const [i, id] of ids.entries()) {
 // `?zoom=2` looks closer (one breed only), `&focus=0.8` aims higher.
 const zoom = Number(params.get("zoom") ?? 1);
 const focus = Number(params.get("focus") ?? 0.5);
-const distance = ids.length > 1 || (people && !params.has("only")) ? 7 : 2.2;
+const distance = shown.length > 1 || (people && !params.has("only")) ? 7 : 2.2;
 // `&tilt=0.05` looks from eye level.
 camera.frame(
   new Vector3(0, focus, 0),

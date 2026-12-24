@@ -1,6 +1,8 @@
 import type { QuadrupedLook } from "../../../render/models/looks.ts";
+import type { PaletteColor } from "../../../render/palette.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { DOG_WEAR, type PetOptions, type Variety, coatMarks, named, region } from "../options.ts";
 
 export const husky: Breed = {
   id: "husky",
@@ -42,3 +44,34 @@ export const huskyLook: QuadrupedLook = {
   },
   markings: { mask: "huskyWhite", belly: "huskyWhite", tailTip: "huskyWhite" },
 };
+
+const T = CONTENT_TEXT.pets;
+
+export const huskyOptions: PetOptions = {
+  slots: {
+    coat: region(
+      T.slots.coat,
+      "coat",
+      ["back"],
+      named("huskyDark", "furBlack", "huskySilver", "huskyRed", "huskySable", "huskyWhite"),
+    ),
+    ...coatMarks(
+      ["mask", "blaze", "brows", "bib", "belly", "socks", "tailTip"],
+      named("huskyWhite", "furCream"),
+    ),
+    eyes: region(T.slots.eyes, "eyes", ["iris"], named("irisBlue", "irisBrown", "irisDark")),
+    ...DOG_WEAR,
+  },
+  // Every color from black to pure white, most often with a white mask and underside.
+  varieties: [
+    { name: T.varieties.greyWhite, look: markedHusky("huskyDark", "irisBlue") },
+    { name: T.varieties.blackWhite, look: markedHusky("furBlack", "irisBlue") },
+    { name: T.varieties.redWhite, look: markedHusky("huskyRed", "irisBrown") },
+    { name: T.varieties.sableWhite, look: markedHusky("huskySable", "irisBrown") },
+    { name: T.varieties.white, look: { coat: "huskyWhite", eyes: "irisBlue" } },
+  ],
+};
+
+function markedHusky(coat: PaletteColor, eyes: PaletteColor): Variety["look"] {
+  return { coat, eyes, mask: "huskyWhite", belly: "huskyWhite", tailTip: "huskyWhite" };
+}

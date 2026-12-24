@@ -22,6 +22,7 @@ import type { BuildMode } from "./ui/build.ts";
 import type { ControlOverlay } from "./ui/control.ts";
 import { isTouch } from "./ui/touch.ts";
 import type { FirstLaunch, LaunchHost } from "./ui/firstLaunch.ts";
+import type { PetLookScreen } from "./ui/petLook.ts";
 import type { Tour, TourSignal } from "./ui/tour.ts";
 import type { DevOverlay } from "./ui/devOverlay.ts";
 import type { PlayerRef } from "../shared/protocol.ts";
@@ -217,8 +218,8 @@ async function loadWorld(): Promise<World | null> {
 
 // ---------- First launch and the character screen ----------
 
-/** The character stage on screen (first launch, or changing the look from Settings). */
-let launch: FirstLaunch | null = null;
+/** The character stage on screen (first launch, or changing the look from Settings), or a pet's. */
+let launch: FirstLaunch | PetLookScreen | null = null;
 
 /** Frames the character in the space the screen's card leaves free. */
 function frameStage(): void {
@@ -448,6 +449,7 @@ const hud = new Hud(document.body, world, {
   opened: (kind: Sheet["kind"] | "none") => tourSignal(`sheet:${kind}`),
   tipsAllowed: () => !tour,
   control: (id) => void takeControl(id),
+  customize: (id) => void editPet(id),
 });
 
 /** Something changed through the HUD: save, and redraw a habitat that was rebuilt. */
@@ -1188,6 +1190,36 @@ async function editCharacter(): Promise<void> {
     void save();
   }
   showMap();
+}
+
+/** A pet's customization screen, from its panel. Afterwards, back to the habitat it lives in. */
+async function editPet(id: string): Promise<void> {
+  const pet = world.animal(id);
+  const home = world.habitats.find((h) => pet && h.animals.includes(pet));
+  if (!pet || !home || launch || opening) return;
+  hud.closeSheet();
+  const { PetLookScreen } = await import("./ui/petLook.ts");
+  if (launch || opening) return;
+  const screen = new PetLookScreen(launchHost, pet);
+  launch = screen;
+  releaseControl();
+  const yaw = camera.yaw;
+  mode = "character";
+  labels.visible = false;
+  gestures.tool = null;
+  document.body.classList.add("launching");
+  const look = await screen.edit();
+  launch = null;
+  document.body.classList.remove("launching");
+  if (look) {
+    const result = world.setPetLook(id, look);
+    if (result.ok) void save();
+    else hud.toast(FAIL_TEXT[result.reason]);
+  }
+  view?.dispose();
+  view = null;
+  camera.setYaw(yaw, true);
+  await openHabitat(home.id);
 }
 
 // ---------- Online (only when the game's server can be reached) ----------

@@ -581,11 +581,12 @@ export class Sculpt {
   /**
    * How the mesh follows the skeleton: each vertex moves with the bones of the
    * shapes it's made of (the two strongest), blending over about `soft` meters.
+   * With `only`, it follows none but those bones (the first where none reaches).
    */
-  skin(bones: number, soft: number): Skin {
+  skin(bones: number, soft: number, only?: readonly number[]): Skin {
     const weights = new Float64Array(bones);
     const add = (bone: number, w: number) => {
-      weights[bone] = (weights[bone] as number) + w;
+      if (!only || only.includes(bone)) weights[bone] = (weights[bone] as number) + w;
     };
     return (x, y, z) => {
       weights.fill(0);
@@ -597,6 +598,7 @@ export class Sculpt {
         if (i !== a && (weights[i] as number) > (weights[b] as number)) b = i;
       const wa = weights[a] as number;
       const wb = weights[b] as number;
+      if (only && wa === 0) return [only[0] as number, only[0] as number, 1];
       return [a, b, wa / (wa + wb || 1)];
     };
   }

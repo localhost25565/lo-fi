@@ -29,6 +29,7 @@ import plus from "./icons/plus.svg" with { type: "text" };
 import settings from "./icons/settings.svg" with { type: "text" };
 import pill from "./icons/pill.svg" with { type: "text" };
 import baby from "./icons/baby.svg" with { type: "text" };
+import palette from "./icons/palette.svg" with { type: "text" };
 import pencil from "./icons/pencil.svg" with { type: "text" };
 import chevronLeft from "./icons/chevron-left.svg" with { type: "text" };
 import mars from "./icons/mars.svg" with { type: "text" };
@@ -66,6 +67,7 @@ const SVG = {
   settings,
   pill,
   baby,
+  palette,
   pencil,
   chevronLeft,
   mars,

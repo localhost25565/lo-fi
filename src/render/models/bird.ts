@@ -1,13 +1,13 @@
-import { type Bone, Color, SphereGeometry, Vector3 } from "three";
+import { type Bone, SphereGeometry, Vector3 } from "three";
 import type { Breed } from "../../sim/entities/breed.ts";
 import { type Animator, type PoseInput, approach, blink, boneMap } from "../animation/animator.ts";
-import { type Detail, paintSolid, smoothstep } from "../kit/paint.ts";
+import { dyedSolid } from "../kit/dye.ts";
+import { type Detail, smoothstep } from "../kit/paint.ts";
 import { RigBuilder, type RigModel } from "../kit/rig.ts";
 import { type Field, Sculpt } from "../kit/sculpt.ts";
 import { tube } from "../kit/sweep.ts";
-import { palette } from "../palette.ts";
 import type { BirdLook, Look } from "./looks.ts";
-import { type Marking, PLAIN, SIDES, area, paintedMesh, roundMax } from "./pets/pet.ts";
+import { type Marking, PLAIN, SIDES, area, inked, paintedMesh, roundMax } from "./pets/pet.ts";
 
 /**
  * Budgies and cockatiels: a perching bird, upright, facing +z, feet on y = 0
@@ -45,7 +45,6 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   const { L, r, hr, legs, axis, center, at, head } = layout(look);
   const c = look.colors;
   const rig = new RigBuilder();
-  const backColor = new Color(palette[c.back]);
   const bars = c.wingMarkStyle === "bars";
   const cell = r * (CELL[detail] ?? CELL[1]);
   const scale = r / 0.023;
@@ -111,7 +110,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   // Colors: a lighter breast, the head's cap (barred at the back on a budgie), round cheeks.
   const markings: Marking[] = [
     [
-      c.belly,
+      "belly",
       area((a) =>
         a.ellipsoid(
           center.clone().add(v(0, -0.15 * r, 1.05 * r)),
@@ -121,11 +120,11 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       ),
     ],
     // The edge of the cap runs lower in front, like a bib.
-    [c.head, (_x, y, z) => 0.94 * (head.y - 0.62 * hr - 0.3 * (z - head.z) - y)],
+    ["head", (_x, y, z) => 0.94 * (head.y - 0.62 * hr - 0.3 * (z - head.z) - y)],
   ];
   if (bars)
     markings.push([
-      c.nape,
+      "nape",
       (_x, y, z) => {
         const up = (y - head.y) / hr;
         const back = (z - head.z) / hr;
@@ -142,10 +141,10 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     ]);
   // Cheeks are round as seen from the side.
   markings.push([
-    c.cheek,
+    "cheek",
     (_x, y, z) => Math.hypot(y - head.y + 0.3 * hr, z - head.z - 0.36 * hr) - c.cheekSize * hr,
   ]);
-  const finish = { coat: c.back, markings, reach: 0.6 * r, body: sculpt };
+  const finish = { coat: "back" as const, markings, reach: 0.6 * r, body: sculpt };
   const body = paintedMesh(sculpt, cell, finish);
   // Blend the head's influence into the body near the neck, so the face color fades down the throat.
   const boneWeights = new Float64Array(8);
@@ -179,7 +178,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     v(1, 0, 0),
     PLAIN,
   );
-  rig.add(paintSolid(beak.mesh(0.6 * cell), palette[look.beak.color]), headBone);
+  rig.add(inked(beak.mesh(0.6 * cell), "beak"), headBone);
   if (look.beak.cere) {
     const cere = new Sculpt(scale);
     for (const s of SIDES)
@@ -188,7 +187,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
         v(0.3 * bs, 0.24 * bs, 0.3 * bs),
         { ...PLAIN, blend: 0.0015 },
       );
-    rig.add(paintSolid(cere.mesh(0.6 * cell), palette[look.beak.cere]), headBone);
+    rig.add(inked(cere.mesh(0.6 * cell), "cere"), headBone);
   }
 
   // Eyes: plain black, almost flat on the sides of the face.
@@ -203,13 +202,12 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     eye.scale(1, 1.1, 0.45);
     eye.rotateY(Math.atan2(-direction.x, -direction.z));
     eye.translate(hit.x, hit.y, hit.z);
-    rig.add(paintSolid(eye, palette.eyeBlack), eyesBone, true);
+    rig.add(dyedSolid(eye, { always: "eyeBlack" }), eyesBone, true);
   }
 
   // Wings folded along the sides: soft, slightly cupped, with barring (budgie)
   // or a white shoulder patch (cockatiel), and darker flight feathers at the tip.
   const wl = look.wing.length;
-  const flight = backColor.clone().multiplyScalar(0.66);
   for (const side of [-1, 1]) {
     const shoulder = at(0.28 * L).add(v(side * 0.68 * r, 0, 0));
     const wingBone = rig.bone(
@@ -268,7 +266,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     const wingMarks: Marking[] = [];
     if (bars)
       wingMarks.push([
-        c.wingMark,
+        "wingMark",
         (x, y, z) => {
           // Scallops: bars that bow toward the tail.
           const bow = ((y - shoulder.y) * 0.78 - (z - shoulder.z) * 0.62) / r;
@@ -278,7 +276,7 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       ]);
     else
       wingMarks.push([
-        c.wingMark,
+        "wingMark",
         (x, y, z) => {
           const t = along(x, y, z);
           return Math.max(
@@ -287,10 +285,10 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
           );
         },
       ]);
-    wingMarks.push([flight, (x, y, z) => wl * (0.62 - along(x, y, z))]);
+    wingMarks.push(["back", (x, y, z) => wl * (0.62 - along(x, y, z)), 0.66]);
     rig.add(
       paintedMesh(wing, cell * 0.6, {
-        coat: c.wing,
+        coat: "wing",
         markings: wingMarks,
         reach: 0.3 * r,
         body: wing,
@@ -330,18 +328,18 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       },
     );
   }
-  const tailTip = new Color(palette[c.tail]).multiplyScalar(0.72);
   rig.add(
     paintedMesh(tailSculpt, cell * 0.7, {
-      coat: c.tail,
+      coat: "tail",
       markings: [
         [
-          tailTip,
+          "tail",
           (x, y, z) =>
             0.68 * tl -
             (x - tailRoot.x) * tailDirection.x -
             (y - tailRoot.y) * tailDirection.y -
             (z - tailRoot.z) * tailDirection.z,
+          0.72,
         ],
       ],
       reach: 0.3 * r,
@@ -351,7 +349,6 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
   );
 
   // Legs and toes gripping the perch.
-  const legColor = palette[c.legs];
   for (const side of [-1, 1]) {
     const x = side * 0.32 * r;
     const leg = tube(
@@ -360,14 +357,14 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
       5,
       v(0, 0, 1),
     );
-    rig.add(paintSolid(leg, legColor), root);
+    rig.add(inked(leg, "legs"), root);
     for (const toe of [-1, 1]) {
       const foot = tube(
         [v(x, 0.01, center.z + 0.15 * r), v(x, 0.005, center.z + 0.15 * r + toe * 0.35 * r)],
         [0.06 * r, 0.04 * r],
         4,
       );
-      rig.add(paintSolid(foot, legColor), root);
+      rig.add(inked(foot, "legs"), root);
     }
   }
 

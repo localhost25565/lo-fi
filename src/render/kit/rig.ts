@@ -20,6 +20,8 @@ export type RigModel = {
   bones: readonly BoneSpec[];
   /** Height of the top of the model, for placing signs above it. */
   height: number;
+  /** What it can wear, fitted to it and moving with its bones, by slot and style (null: nothing). */
+  wear?: (slot: string, style: string) => BufferGeometry | null;
 };
 
 /**
@@ -60,14 +62,13 @@ export class RigBuilder {
 
   build(): RigModel {
     const matte = mergeGeometries(this.#matte);
-    const gloss = mergeGeometries(this.#gloss);
-    if (!matte || !gloss) throw new Error("RigBuilder: could not merge parts");
+    const gloss = this.#gloss.length > 0 ? mergeGeometries(this.#gloss) : null;
     const sheer = this.#sheer.length > 0 ? mergeGeometries(this.#sheer) : null;
-    const geometry = mergeGeometries(sheer ? [matte, gloss, sheer] : [matte, gloss], true);
+    if (!matte || (sheer && !gloss)) throw new Error("RigBuilder: could not merge parts");
+    const groups = [matte, gloss, sheer].filter((group) => group !== null);
+    const geometry = mergeGeometries(groups, true);
     if (!geometry) throw new Error("RigBuilder: could not merge groups");
-    for (const part of [...this.#matte, ...this.#gloss, ...this.#sheer, matte, gloss])
-      part.dispose();
-    sheer?.dispose();
+    for (const part of [...this.#matte, ...this.#gloss, ...this.#sheer, ...groups]) part.dispose();
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return { geometry, bones: this.bones, height: geometry.boundingBox?.max.y ?? 0 };

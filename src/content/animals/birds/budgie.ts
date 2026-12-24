@@ -1,6 +1,7 @@
 import type { BirdLook } from "../../../render/models/looks.ts";
 import type { Breed } from "../../../sim/entities/breed.ts";
 import { CONTENT_TEXT } from "../../../text/content.ts";
+import { type PetOptions, marking, named, region } from "../options.ts";
 
 export const budgie: Breed = {
   id: "budgie",
@@ -45,4 +46,128 @@ export const budgieLook: BirdLook = {
     tail: "budgieCheek",
     legs: "birdLegs",
   },
+};
+
+const T = CONTENT_TEXT.pets;
+
+export const budgieOptions: PetOptions = {
+  slots: {
+    coat: region(
+      T.slots.body,
+      "colors",
+      ["back"],
+      named(
+        "budgieGreen",
+        "budgieSky",
+        "budgieCobalt",
+        "budgieViolet",
+        "budgieGrey",
+        "budgieYellow",
+        "featherWhite",
+      ),
+    ),
+    breast: region(
+      T.slots.breast,
+      "colors",
+      ["belly"],
+      named(
+        "budgieLight",
+        "budgieSkyLight",
+        "budgieVioletLight",
+        "budgieGreyLight",
+        "budgieYellow",
+        "featherWhite",
+      ),
+    ),
+    face: region(
+      T.slots.faceAndWings,
+      "colors",
+      ["head", "wing"],
+      named("budgieYellow", "featherWhite"),
+    ),
+    wingMarks: marking(
+      T.slots.bars,
+      "colors",
+      ["nape", "wingMark"],
+      named("budgieBar", "budgieBarGrey"),
+    ),
+    cheeks: marking(
+      T.slots.cheeks,
+      "colors",
+      ["cheek"],
+      named("budgieCheek", "budgieViolet", "budgieGreyLight", "featherWhite"),
+    ),
+    tail: region(
+      T.slots.tail,
+      "colors",
+      ["tail"],
+      named("budgieCheek", "budgieCobalt", "budgieGrey", "budgieYellow", "featherWhite"),
+    ),
+  },
+  // Wild budgies are green with a yellow face; blue ones have a white face.
+  varieties: [
+    {
+      name: T.varieties.green,
+      look: {
+        coat: "budgieGreen",
+        breast: "budgieLight",
+        face: "budgieYellow",
+        wingMarks: "budgieBar",
+        cheeks: "budgieCheek",
+        tail: "budgieCheek",
+      },
+    },
+    {
+      name: T.varieties.skyBlue,
+      look: {
+        coat: "budgieSky",
+        breast: "budgieSkyLight",
+        face: "featherWhite",
+        wingMarks: "budgieBar",
+        cheeks: "budgieViolet",
+        tail: "budgieCobalt",
+      },
+    },
+    {
+      name: T.varieties.violet,
+      look: {
+        coat: "budgieViolet",
+        breast: "budgieVioletLight",
+        face: "featherWhite",
+        wingMarks: "budgieBar",
+        cheeks: "budgieViolet",
+        tail: "budgieCobalt",
+      },
+    },
+    {
+      name: T.varieties.grey,
+      look: {
+        coat: "budgieGrey",
+        breast: "budgieGreyLight",
+        face: "featherWhite",
+        wingMarks: "budgieBar",
+        cheeks: "budgieGreyLight",
+        tail: "budgieGrey",
+      },
+    },
+    {
+      name: T.varieties.lutino,
+      look: {
+        coat: "budgieYellow",
+        breast: "budgieYellow",
+        face: "budgieYellow",
+        cheeks: "featherWhite",
+        tail: "budgieYellow",
+      },
+    },
+    {
+      name: T.varieties.albino,
+      look: {
+        coat: "featherWhite",
+        breast: "featherWhite",
+        face: "featherWhite",
+        tail: "featherWhite",
+      },
+    },
+  ],
 };

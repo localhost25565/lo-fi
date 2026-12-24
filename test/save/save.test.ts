@@ -4,6 +4,7 @@ import { decode, encode, fromSave, toSave } from "../../src/save/codec.ts";
 import { SAVE_VERSION } from "../../src/save/format.ts";
 import { MIGRATIONS, type Migration, SaveError, migrate } from "../../src/save/migrate.ts";
 import { DEFAULT_SETTINGS, parseSettings, stringifySettings } from "../../src/save/settings.ts";
+import { defaultPetLook } from "../../src/sim/entities/petLook.ts";
 import { createSandbox } from "../../src/sim/sandbox.ts";
 import type { Tank } from "../../src/sim/habitats/tank.ts";
 import type { World } from "../../src/sim/world.ts";
@@ -83,6 +84,18 @@ describe("saving and loading", () => {
     }
   });
 
+  test("a pet's own look comes back; pets that never changed store none", () => {
+    const world = createSandbox();
+    const [dog, other] = world.habitats.find((h) => h.kind === "yard")!.animals;
+    const collar = { style: "tag", color: "clothRed" };
+    world.setPetLook(dog!.id, { ...dog!.look, collar });
+    const save = toSave(world);
+    expect(save.pets.filter((p) => p.look).map((p) => p.id)).toEqual([dog!.id]);
+    const loaded = fromSave(JSON.parse(JSON.stringify(save)));
+    expect(loaded.animal(dog!.id)!.look).toEqual(dog!.look);
+    expect(loaded.animal(other!.id)!.look).toEqual(defaultPetLook(other!.breed.id));
+  });
+
   test("the stored save is gzipped", async () => {
     const save = toSave(playedGame());
     const bytes = await encode(save);
@@ -120,6 +133,9 @@ describe("save versions", () => {
     );
     expect(loaded.wallet.coins).toBe(old.coins);
     expect(loaded.time).toBe(old.time);
+    // Saved before pets had looks of their own: each looks as its breed does.
+    for (const pet of loaded.habitats.flatMap((h) => h.animals))
+      expect(pet.look).toEqual(defaultPetLook(pet.breed.id));
     // No name yet: the game asks for one (and a look), then shows the tour.
     expect(loaded.player.name).toBe("");
     expect(loaded.player.tourStep).toBe("look");
