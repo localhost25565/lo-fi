@@ -62,7 +62,7 @@ export function paintedMesh(
   const mesh = sculpt.mesh(cell, 0, zone?.box);
   if (zone) trim(mesh, zone.keep);
   const marks: Mark[] = markings.map(([, field], region) => ({ region, field }));
-  const { geometry, covers } = cutMarks(mesh, marks);
+  const { geometry, covers } = cutMarks(mesh, marks, (x, y, z) => sculpt.distance(x, y, z));
   mesh.dispose();
   const under: Layer[] = (typeof coat === "string" ? [coat] : coat).map((ink) => [ink]);
   const known = new Map<number, number>();
@@ -111,7 +111,8 @@ export type Zone = { inside: Field; boxes: readonly Box3[]; cell: number };
 
 /**
  * Meshes a whole body, some zones finer than the rest. Each piece lies on the
- * very same surface and they overlap a little, so no seam shows. (Each is cut
+ * very same surface and they overlap a little, so no seam shows, even where
+ * both have their longest triangles at the edge. (Each is cut
  * off flat a little further on, and the flat ends dropped.)
  */
 export function addBody(
@@ -125,7 +126,7 @@ export function addBody(
   const skin = body.skin(rig.bones.length, soft);
   const rest = body.copy();
   for (const { inside, boxes, cell: fine } of zones) {
-    rest.field((x, y, z) => inside(x, y, z) + 3 * cell, { ...PLAIN, carve: true, blend: 0 });
+    rest.field((x, y, z) => inside(x, y, z) + 4.5 * cell, { ...PLAIN, carve: true, blend: 0 });
     const part = body
       .copy()
       .field((x, y, z) => 1.5 * fine - inside(x, y, z), { ...PLAIN, carve: true, blend: 0 });
@@ -133,7 +134,7 @@ export function addBody(
       rig.add(paintedMesh(part, fine, { ...finish, body }, { box, keep: inside }), skin);
   }
   const keep: Field = (x, y, z) =>
-    Math.max(...zones.map(({ inside }) => -inside(x, y, z) - 1.5 * cell));
+    Math.max(...zones.map(({ inside }) => -inside(x, y, z) - 3 * cell));
   rig.add(paintedMesh(rest, cell, { ...finish, body }, { keep }), skin);
 }
 

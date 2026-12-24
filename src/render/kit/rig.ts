@@ -11,8 +11,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 /** A bone of a model's skeleton: its name, parent (index, -1 for the root) and rest position in model space. */
 export type BoneSpec = { name: string; parent: number; x: number; y: number; z: number };
 
-/** How a vertex follows the skeleton: two bones and the first one's weight (0 to 1). */
-export type Skin = (x: number, y: number, z: number) => readonly [number, number, number];
+/** How a vertex follows the skeleton: up to four bones and their weights, which add up to 1. */
+export type Skin = (
+  x: number,
+  y: number,
+  z: number,
+) => readonly (readonly [bone: number, weight: number])[];
 
 /** A built model: one geometry (matte group 0, glossy group 1, see-through group 2 if any) and its skeleton, shared by every pet of a breed. */
 export type RigModel = {
@@ -83,14 +87,14 @@ export function skinGeometry(geometry: BufferGeometry, skin: number | Skin): voi
   const indices = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
   for (let i = 0; i < position.count; i++) {
-    const [first, second, weight] =
+    const follows =
       typeof skin === "number"
-        ? [skin, skin, 1]
+        ? ([[skin, 1]] as const)
         : skin(position.getX(i), position.getY(i), position.getZ(i));
-    indices[i * 4] = first;
-    indices[i * 4 + 1] = second;
-    weights[i * 4] = weight;
-    weights[i * 4 + 1] = 1 - weight;
+    follows.forEach(([bone, weight], k) => {
+      indices[i * 4 + k] = bone;
+      weights[i * 4 + k] = weight;
+    });
   }
   geometry.setAttribute("skinIndex", new BufferAttribute(indices, 4));
   geometry.setAttribute("skinWeight", new BufferAttribute(weights, 4));
@@ -106,19 +110,23 @@ export function chain(axis: "x" | "y" | "z", stops: readonly { at: number; bone:
   return (x, y, z) => {
     const value = axis === "x" ? x : axis === "y" ? y : z;
     const first = stops[0];
-    if (!first) return [0, 0, 1];
+    if (!first) return [[0, 1]];
     for (let i = 0; i < stops.length - 1; i++) {
       const a = stops[i] as { at: number; bone: number };
       const b = stops[i + 1] as { at: number; bone: number };
       const inside = decreasing ? value <= a.at && value >= b.at : value >= a.at && value <= b.at;
       if (inside) {
         const t = (value - a.at) / (b.at - a.at || 1);
-        return [a.bone, b.bone, 1 - t * t * (3 - 2 * t)];
+        const next = t * t * (3 - 2 * t);
+        return [
+          [a.bone, 1 - next],
+          [b.bone, next],
+        ];
       }
     }
     const beforeFirst = decreasing ? value > first.at : value < first.at;
     const last = stops.at(-1) as { at: number; bone: number };
-    return beforeFirst ? [first.bone, first.bone, 1] : [last.bone, last.bone, 1];
+    return [[beforeFirst ? first.bone : last.bone, 1]];
   };
 }
 

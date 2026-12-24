@@ -87,7 +87,10 @@ export function headParts(
       geometry: tinted(dropHidden(headShape.mesh(CELL[detail] ?? 0.02), hidden, 0.012), TINT.skin),
       skin: (_x, y) => {
         const t = smoothstep(0.93, 1.01, y);
-        return [bones.head, bones.spine, t];
+        return [
+          [bones.head, t],
+          [bones.spine, 1 - t],
+        ];
       },
       self: ["head"],
       blush: (p) => {

@@ -162,7 +162,11 @@ export function buildModel(anyLook: Look, detail: Detail): RigModel {
     );
     const b = boneWeights[bodyBone] as number;
     const h = boneWeights[headBone] as number;
-    return [bodyBone, headBone, b / (b + h || 1)];
+    const share = b / (b + h || 1);
+    return [
+      [bodyBone, share],
+      [headBone, 1 - share],
+    ];
   });
 
   // Beak: short and hooked, pointing a little down; a budgie's cere sits above it.

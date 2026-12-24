@@ -275,7 +275,9 @@ export function buildDog(look: QuadrupedLook, detail: Detail): RigModel {
       "mask",
       onFace((x, y, z) => {
         const edge = -0.16 + 0.2 * smoothstep(0.1, 0.24, x) - 0.12 * smoothstep(0.62, 0.9, x);
-        const cheeks = roundMax(roundMax(y - edge, -0.02 + 0.5 * y - z, 0.2), -1.05 - y, 0.05);
+        // Down the neck, its edge runs into the chest's.
+        const behind = -0.02 + 0.5 * y + 0.125 * Math.max(0, -0.3 - y) - z;
+        const cheeks = roundMax(roundMax(y - edge, behind, 0.2), -1.05 - y, 0.05);
         const brow = Math.hypot((x - 0.36) / 1.35, y - 0.44 + 0.3 * (x - 0.36)) - 0.115;
         return Math.min(cheeks, Math.max(brow, 0.2 - z));
       }),

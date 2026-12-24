@@ -580,7 +580,7 @@ export class Sculpt {
 
   /**
    * How the mesh follows the skeleton: each vertex moves with the bones of the
-   * shapes it's made of (the two strongest), blending over about `soft` meters.
+   * shapes it's made of (the four strongest), blending over about `soft` meters.
    * With `only`, it follows none but those bones (the first where none reaches).
    */
   skin(bones: number, soft: number, only?: readonly number[]): Skin {
@@ -591,15 +591,15 @@ export class Sculpt {
     return (x, y, z) => {
       weights.fill(0);
       this.influences(x, y, z, soft, add, () => {});
-      let a = 0;
-      for (let i = 1; i < bones; i++) if ((weights[i] as number) > (weights[a] as number)) a = i;
-      let b = a === 0 ? 1 : 0;
-      for (let i = 0; i < bones; i++)
-        if (i !== a && (weights[i] as number) > (weights[b] as number)) b = i;
-      const wa = weights[a] as number;
-      const wb = weights[b] as number;
-      if (only && wa === 0) return [only[0] as number, only[0] as number, 1];
-      return [a, b, wa / (wa + wb || 1)];
+      const strongest: [number, number][] = [];
+      weights.forEach((weight, bone) => {
+        if (weight > 0) strongest.push([bone, weight]);
+      });
+      strongest.sort((a, b) => b[1] - a[1]);
+      if (strongest.length === 0) return [[only?.[0] ?? 0, 1]];
+      if (strongest.length > 4) strongest.length = 4;
+      const whole = strongest.reduce((sum, [, weight]) => sum + weight, 0);
+      return strongest.map(([bone, weight]) => [bone, weight / whole] as const);
     };
   }
 
