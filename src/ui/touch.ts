@@ -4,9 +4,10 @@ export function isTouch(): boolean {
 }
 
 /**
- * Phone-sized screens, either way up: sheets dock to the bottom edge and the
- * bigger panels are whole pages (style.css, "Phones", uses the same test).
+ * Phones, either way up, and upright tablets: short panels are sheets on the
+ * bottom edge. Wider screens have room for a side panel next to the game
+ * (style.css, "Phones", uses the same test).
  */
 export function isCompact(): boolean {
-  return matchMedia("(max-width: 759px), (max-height: 520px)").matches;
+  return matchMedia("(max-width: 959px), (max-height: 520px)").matches;
 }

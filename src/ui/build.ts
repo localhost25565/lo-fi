@@ -12,8 +12,9 @@ import { icon } from "./icons.ts";
 import { escape } from "./panel.ts";
 import { FAIL_TEXT, TEXT, USE_TEXT } from "../text/ui.ts";
 
-/** Upright phones: the tray docks to the bottom edge (style.css uses the same test). */
-const isUpright = () => matchMedia("(max-width: 759px)").matches;
+/** Upright phones and tablets: the tray docks to the bottom edge (style.css uses the same test). */
+const isUpright = () =>
+  matchMedia("(max-width: 759px), (max-width: 959px) and (min-height: 521px)").matches;
 
 export type BuildHost = {
   world: World;
@@ -86,10 +87,13 @@ export class BuildMode {
   open(): void {
     if (this.isOpen) return;
     this.#tray.hidden = false;
+    document.body.classList.add("panel-open");
     this.#render(true);
   }
 
   close(): void {
+    // Already closed (a side panel may have taken its place): leave the bars alone.
+    if (this.isOpen) document.body.classList.remove("panel-open");
     this.#tray.hidden = true;
     this.#select(null);
   }

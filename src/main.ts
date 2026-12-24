@@ -220,7 +220,7 @@ async function loadWorld(): Promise<World | null> {
 /** The character stage on screen (first launch, or changing the look from Settings). */
 let launch: FirstLaunch | null = null;
 
-/** Frames the character in the space the screen's card leaves free. */
+/** Frames the character in the space the screen's panel leaves free. */
 function frameStage(): void {
   const stage = launch?.stage;
   if (!stage) return;
@@ -228,7 +228,7 @@ function frameStage(): void {
   const yaw = 0.32;
   camera.setYaw(yaw, true);
   if (wide) {
-    // The card is on the right: center the character in the rest.
+    // The panel is on the right: center the character in the rest.
     const distance = 2.7;
     const halfWidth = Math.tan((45 * Math.PI) / 360) * distance * (innerWidth / innerHeight);
     const free = (innerWidth - Math.min(440, innerWidth * 0.45)) / innerWidth;
@@ -236,7 +236,7 @@ function frameStage(): void {
     const target = new Vector3(Math.cos(yaw) * shift, 0.78, -Math.sin(yaw) * shift);
     camera.frame(target, distance, 1.6, 4.5, true, 0, 0.14);
   } else {
-    // The card is at the bottom: the character stands in the top part.
+    // The panel is at the bottom: the character stands in the top part.
     camera.frame(new Vector3(0, -0.43, 0), 4.5, 2.5, 6, true, 0, 0.14);
   }
 }

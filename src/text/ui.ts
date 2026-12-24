@@ -156,6 +156,7 @@ export const TEXT = {
     latest: { title: "Check for updates", note: "You have the latest version." },
     ready: { title: "Restart to update", note: "A new version is ready. Your game is saved." },
     failed: { title: "Check for updates", note: "Couldn't check. Are you online?" },
+    dev: { title: "Check for updates", note: "Dev build: it always runs the latest code." },
   },
   privacy: "Privacy policy",
   startOver: "Start over",

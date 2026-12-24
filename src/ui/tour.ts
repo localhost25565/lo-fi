@@ -34,7 +34,7 @@ const FOLLOW_MS = 200;
 
 /**
  * The product tour: spotlights one part of the real screen at a time with one
- * short sentence, and waits for the player to do it for real (feed, scrub,
+ * short sentence in a panel under the top bar, and waits for the player to do it for real (feed, scrub,
  * open the pet's info). Shop and Home are pointed out, not forced. A Skip
  * button on every step; each step done is saved, so a reload carries on and a
  * finished tour never comes back (Settings can replay it). The dimming is
@@ -44,7 +44,7 @@ export class Tour {
   #host: TourHost;
   #root: HTMLElement;
   #spot: HTMLElement;
-  #bubble: HTMLElement;
+  #strip: HTMLElement;
   #step: TourStep | null;
   #tool: TourTool = "none";
   #sheet = "none";
@@ -58,10 +58,10 @@ export class Tour {
     this.#root = document.createElement("div");
     this.#root.className = "tour";
     this.#root.innerHTML = `<div class="tour-spot" hidden></div>
-      <div class="tour-bubble" role="dialog" aria-live="polite" aria-label="${TOUR_TEXT.label}"></div>`;
+      <div class="tour-strip" role="region" aria-live="polite" aria-label="${TOUR_TEXT.label}"></div>`;
     this.#spot = this.#root.querySelector(".tour-spot") as HTMLElement;
-    this.#bubble = this.#root.querySelector(".tour-bubble") as HTMLElement;
-    this.#bubble.addEventListener("click", (event) => {
+    this.#strip = this.#root.querySelector(".tour-strip") as HTMLElement;
+    this.#strip.addEventListener("click", (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>("[data-tour]")?.dataset
         .tour;
       if (action === "skip") this.#skip();
@@ -173,51 +173,27 @@ export class Tour {
       const next = phase.next
         ? `<button type="button" class="primary small" data-tour="next">${last ? LAUNCH_TEXT.tourDone : LAUNCH_TEXT.tourNext}</button>`
         : "";
-      this.#bubble.innerHTML = `<p>${escape(phase.text)}</p>
+      this.#strip.innerHTML = `<p>${escape(phase.text)}</p>
         <div class="tour-row"><span class="tour-count">${LAUNCH_TEXT.tourStep(number, TOUR_STEPS.length)}</span>
         <button type="button" class="tour-skip" data-tour="skip">${LAUNCH_TEXT.tourSkip}</button>${next}</div>`;
     }
     this.#follow();
   }
 
-  /** Puts the spotlight on the target and the bubble next to it. */
+  /** Puts the spotlight on the target. */
   #follow(): void {
     const target = this.#target ? document.querySelector<HTMLElement>(this.#target) : null;
+    // A page, or a sheet on phones, covers the game: the tour waits, unless it points inside it.
+    const sheet = document.querySelector<HTMLElement>(".sheet:not([hidden])");
+    const covered = sheet !== null && (isCompact() || sheet.dataset.page === "true");
+    this.#root.hidden = covered && !sheet.contains(target);
     const rect = target && target.offsetParent !== null ? target.getBoundingClientRect() : null;
-    const bubble = this.#bubble.style;
-    // On phones a sheet or page covers the game: the tour waits, unless it points inside it.
-    const sheet = document.querySelector(".sheet:not([hidden])");
-    this.#root.hidden = isCompact() && sheet !== null && !sheet.contains(target);
-    if (!rect) {
-      // Nothing to point at (a step on the 3D view): the bubble waits at the top, no dimming.
-      this.#spot.hidden = true;
-      bubble.top = "calc(var(--safe-top) + 66px)";
-      bubble.bottom = "auto";
-      bubble.left = "50%";
-      return;
-    }
+    // Nothing to point at (a step on the 3D view): no dimming.
+    this.#spot.hidden = !rect;
+    if (!rect) return;
     const pad = 6;
-    this.#spot.hidden = false;
     this.#spot.style.transform = `translate(${rect.left - pad}px, ${rect.top - pad}px)`;
     this.#spot.style.width = `${rect.width + pad * 2}px`;
     this.#spot.style.height = `${rect.height + pad * 2}px`;
-    // Next to the target, unless it sits inside an open sheet (then at the top, clear of it).
-    const inSheet = target?.closest(".sheet") !== null;
-    if (inSheet) {
-      bubble.top = "calc(var(--safe-top) + 66px)";
-      bubble.bottom = "auto";
-      bubble.left = "50%";
-    } else {
-      // Above the target; below it when the target is near the top.
-      const nearTop = rect.top + rect.height / 2 < innerHeight / 2;
-      bubble.top = nearTop ? `${rect.bottom + 14}px` : "auto";
-      bubble.bottom = nearTop ? "auto" : `${innerHeight - rect.top + 14}px`;
-      const half = Math.min(innerWidth - 24, 400) / 2;
-      const center = Math.min(
-        innerWidth - half - 12,
-        Math.max(half + 12, rect.left + rect.width / 2),
-      );
-      bubble.left = `${center}px`;
-    }
   }
 }

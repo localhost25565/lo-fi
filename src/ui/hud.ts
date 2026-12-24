@@ -263,6 +263,7 @@ export class Hud {
 
   /** Shows which tool is selected (and a one-line hint for it). */
   setTool(tool: Tool | null): void {
+    if (tool === "build") this.#closeSheet();
     this.#tool = tool;
     for (const button of this.#el.bar.querySelectorAll<HTMLElement>("[data-tool]")) {
       button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
@@ -636,17 +637,22 @@ export class Hud {
   }
 
   #openSheet(sheet: Sheet): void {
+    // One panel at a time: Build's sits in the same place.
+    if (this.#tool === "build") this.#actions.selectTool(null);
     this.#sheet = sheet;
     this.#el.sheet.hidden = false;
     this.#el.scrim.hidden = false;
     this.#el.sheet.dataset.kind = sheet.kind;
     const compact = isCompact();
     const page = isPanel(sheet);
+    // A sheet and a page cover the game; a side panel sits next to it.
+    const covers = compact || page;
     this.#el.sheet.dataset.page = String(page);
-    this.#el.sheet.setAttribute("aria-modal", String(compact));
+    this.#el.sheet.setAttribute("aria-modal", String(covers));
     document.body.classList.add("sheet-open");
     document.body.classList.toggle("page-open", page);
-    if (compact && !this.#inHistory) {
+    document.body.classList.toggle("panel-open", !covers);
+    if (covers && !this.#inHistory) {
       history.pushState({ sheet: true }, "");
       this.#inHistory = true;
     }
@@ -670,9 +676,9 @@ export class Hud {
     const active = document.activeElement;
     if (active instanceof HTMLElement && !this.#el.sheet.contains(active)) this.#opener = active;
     this.#el.sheet.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-    // On phones the sheet covers these: nothing under it takes focus.
-    this.#el.top.inert = compact;
-    this.#el.bar.inert = compact;
+    // Nothing under a sheet or a page takes focus.
+    this.#el.top.inert = covers;
+    this.#el.bar.inert = covers;
     this.#actions.opened(sheet.kind);
   }
 
@@ -683,13 +689,14 @@ export class Hud {
 
   #closeSheet(byBack = false): void {
     const was = this.#sheet;
+    if (!was) return;
     this.#sheet = null;
     this.#sheetKey = "";
     this.#el.sheet.hidden = true;
     this.#el.scrim.hidden = true;
     this.#el.top.inert = false;
     this.#el.bar.inert = false;
-    document.body.classList.remove("sheet-open", "page-open");
+    document.body.classList.remove("sheet-open", "page-open", "panel-open");
     if (this.#inHistory) {
       this.#inHistory = false;
       if (!byBack) {
@@ -700,10 +707,10 @@ export class Hud {
     for (const button of this.#el.root.querySelectorAll<HTMLElement>("[aria-expanded]")) {
       button.setAttribute("aria-expanded", "false");
     }
-    if (was) this.#actions.opened("none");
+    this.#actions.opened("none");
     const opener = this.#opener;
     this.#opener = null;
-    if (was && opener?.isConnected && this.#el.sheet.contains(document.activeElement)) {
+    if (opener?.isConnected && this.#el.sheet.contains(document.activeElement)) {
       opener.focus({ preventScroll: true });
     }
   }

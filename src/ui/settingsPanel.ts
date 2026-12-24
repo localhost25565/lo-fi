@@ -130,9 +130,8 @@ export class SettingsPanel implements Panel {
       <p class="field-note"><a class="text-link" href="./privacy.html" target="_blank" rel="noopener">${TEXT.privacy}</a></p>`;
   }
 
-  /** Looking for a new version. Dev builds have no service worker, so nothing to check. */
+  /** Looking for a new version. */
   #updates(): string {
-    if (process.env.NODE_ENV !== "production") return "";
     const state = updateState();
     const { title, note } = TEXT.update[state];
     return `<h3>${TEXT.updates}</h3>

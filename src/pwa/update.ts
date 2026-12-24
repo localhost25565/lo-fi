@@ -4,8 +4,11 @@
  * restarts. This knows when one is waiting, and can look for one now.
  */
 
-/** "ready": a new version is downloaded, and a restart switches to it. */
-export type UpdateState = "idle" | "checking" | "latest" | "ready" | "failed";
+/**
+ * "ready": a new version is downloaded, and a restart switches to it.
+ * "dev": a dev build, which has no service worker and nothing to download.
+ */
+export type UpdateState = "idle" | "checking" | "latest" | "ready" | "failed" | "dev";
 
 let state: UpdateState = "idle";
 
@@ -35,6 +38,10 @@ function settled(worker: ServiceWorker): Promise<void> {
 
 /** Looks for a new version and downloads it. */
 export async function checkForUpdate(): Promise<void> {
+  if (process.env.NODE_ENV !== "production") {
+    state = "dev";
+    return;
+  }
   if (state === "checking" || state === "ready") return;
   state = "checking";
   let found: UpdateState = "failed";

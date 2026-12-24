@@ -170,7 +170,7 @@ export class FirstLaunch {
       ? `<button type="button" class="pose-button" data-action="pose" aria-label="${T.changePose}">${icon("smile")}<span>${T.changePose}</span></button>
         <p class="visually-hidden" data-pose-status aria-live="polite"></p>`
       : "";
-    this.#root.innerHTML = `${pose}<div class="launch-card${enter ? " entering" : ""}" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+    this.#root.innerHTML = `${pose}<div class="launch-card${enter ? " entering" : ""}" role="region" aria-labelledby="launch-title">
       <div class="launch-head">${this.#editing ? "" : back}${dots}<span class="launch-spacer"></span></div>
       ${body}</div>`;
     this.#showError();
